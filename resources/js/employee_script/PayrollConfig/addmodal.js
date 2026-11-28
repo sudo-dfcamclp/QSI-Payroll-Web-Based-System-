@@ -10,13 +10,18 @@ function isDark() {
     return document.documentElement.classList.contains('dark');
 }
 
-function swalTheme() {
+/**
+ * Shared SweetAlert2 theme (dark-mode aware).
+ * Exported so forms (sss-form.js, pagibig-form.js, etc.) can reuse it
+ * for their own custom dialogs (e.g. delete confirmations).
+ */
+export function swalTheme() {
     const d = isDark();
     return {
         background: d ? DARK.bg : LIGHT.bg,
         color: d ? DARK.fg : LIGHT.fg,
         customClass: {
-            popup: 'dark:bg-gray-800 dark:text-gray-100 rounded-xl',
+            popup: 'dark:bg-gray-700 dark:text-gray-100 rounded-xl',
             title: 'text-base font-semibold text-gray-800 dark:text-gray-100',
             htmlContainer: 'text-sm',
         },
@@ -24,21 +29,40 @@ function swalTheme() {
 }
 
 /* ================================================================== */
-/* 1) Bracket modal — SSS / Pag-IBIG                                  */
+/* 1) Bracket modal — SSS / Pag-IBIG / PhilHealth                     */
 /* ================================================================== */
 /**
  * @param {Object}   opts
- * @param {string}   opts.type      - 'sss' | 'pagibig' | 'philhealth'
- * @param {Array}    opts.fields    - [{ key, label, type, required, step, min, max, default, options }]
- * @param {Function} [opts.validate]- (payload) => string[]
- * @param {Function} [opts.onSaved] - callback after successful save
+ * @param {string}   opts.type        - 'sss' | 'pagibig' | 'philhealth'
+ * @param {Array}    opts.fields      - [{ key, label, type, required, step, min, max, default, options }]
+ * @param {Function} [opts.validate]  - (payload) => string[]
+ * @param {Function} [opts.onSaved]   - callback after successful save
+ * @param {'create'|'edit'} [opts.mode='create']
+ * @param {number|string}   [opts.id]         - required when mode === 'edit'
+ * @param {Object}          [opts.initialData]- current row values for edit
  */
-export async function openAddBracketModal({ type, fields, validate, onSaved }) {
+export async function openAddBracketModal({
+    type,
+    fields,
+    validate,
+    onSaved,
+    mode = 'create',
+    id = null,
+    initialData = null,
+}) {
+    const isEdit = mode === 'edit';
+
+    // Merge initialData into field defaults for rendering
+    const effectiveFields = fields.map(f => ({
+        ...f,
+        default: resolveDefault(f, initialData),
+    }));
+
     const html = `
         <div class="grid grid-cols-2 gap-3 text-left max-h-[60vh] overflow-y-auto pr-1
                     scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100
                     dark:scrollbar-thumb-gray-600 dark:scrollbar-track-gray-800">
-            ${fields.map(f => `
+            ${effectiveFields.map(f => `
                 <label class="flex flex-col gap-1">
                     <span class="text-xs font-medium text-gray-600 dark:text-gray-300">
                         ${f.label}${f.required ? ' <span class="text-red-500">*</span>' : ''}
@@ -50,12 +74,14 @@ export async function openAddBracketModal({ type, fields, validate, onSaved }) {
     `;
 
     const result = await Swal.fire({
-        title: `Add ${type.toUpperCase()} Bracket`,
+        title: isEdit
+            ? `Edit ${type.toUpperCase()} Bracket`
+            : `Add ${type.toUpperCase()} Bracket`,
         html,
         width: 720,
         showCancelButton: true,
-        confirmButtonText: 'Save Bracket',
-        confirmButtonColor: '#16a34a',
+        confirmButtonText: isEdit ? 'Update Bracket' : 'Save Bracket',
+        confirmButtonColor: isEdit ? '#2563eb' : '#16a34a', // blue for edit
         cancelButtonColor: '#6b7280',
         focusConfirm: false,
         didOpen: applyInputClasses,
@@ -67,6 +93,7 @@ export async function openAddBracketModal({ type, fields, validate, onSaved }) {
                 const el = document.getElementById(`ab_${f.key}`);
                 if (!el) continue;
 
+                // Checkbox — read .checked directly
                 if (f.type === 'checkbox') {
                     payload[f.key] = el.checked;
                     continue;
@@ -84,10 +111,15 @@ export async function openAddBracketModal({ type, fields, validate, onSaved }) {
 
                 if (f.type === 'number') {
                     const num = Number(raw);
-                    if (Number.isNaN(num)) errors.push(`${f.label} must be a number.`);
-                    else if (f.min != null && num < f.min) errors.push(`${f.label} must be ≥ ${f.min}.`);
-                    else if (f.max != null && num > f.max) errors.push(`${f.label} must be ≤ ${f.max}.`);
-                    else payload[f.key] = num;
+                    if (Number.isNaN(num)) {
+                        errors.push(`${f.label} must be a number.`);
+                    } else if (f.min != null && num < f.min) {
+                        errors.push(`${f.label} must be ≥ ${f.min}.`);
+                    } else if (f.max != null && num > f.max) {
+                        errors.push(`${f.label} must be ≤ ${f.max}.`);
+                    } else {
+                        payload[f.key] = num;
+                    }
                 } else {
                     payload[f.key] = raw;
                 }
@@ -96,7 +128,7 @@ export async function openAddBracketModal({ type, fields, validate, onSaved }) {
             if (validate) errors.push(...validate(payload));
 
             if (errors.length) {
-                Swal.showValidationMessage(errors.join('<br>'));
+                Swal.showValidationMessage(errors.map(escapeHtml).join('<br>'));
                 return false;
             }
             return payload;
@@ -107,8 +139,14 @@ export async function openAddBracketModal({ type, fields, validate, onSaved }) {
     if (!result.isConfirmed || !result.value) return;
 
     try {
-        await contributionService.saveRow(type, result.value);
-        await showSaveToast(`${type.toUpperCase()} bracket added.`);
+        if (isEdit) {
+            if (id == null) throw new Error('Missing row id for edit.');
+            await contributionService.updateRow(type, id, result.value);
+            await showSaveToast(`${type.toUpperCase()} bracket updated.`);
+        } else {
+            await contributionService.saveRow(type, result.value);
+            await showSaveToast(`${type.toUpperCase()} bracket added.`);
+        }
         onSaved?.();
     } catch (e) {
         const msg = e.data?.errors
@@ -119,11 +157,46 @@ export async function openAddBracketModal({ type, fields, validate, onSaved }) {
 }
 
 /* ================================================================== */
-/* 2) Lightweight top-right toast — for inline-edit saves             */
+/* 2) Delete confirmation helper                                      */
+/* ================================================================== */
+/**
+ * Reusable delete confirmation dialog (dark-mode aware).
+ *
+ * @param {Object} opts
+ * @param {string} opts.title        - dialog title (e.g. "Delete SSS Bracket?")
+ * @param {string} [opts.html]       - custom HTML body (escaped by caller)
+ * @param {string} [opts.text]       - plain text body (alternative to html)
+ * @param {string} [opts.confirmText]- confirm button label (default: "Yes, delete it")
+ * @param {string} [opts.cancelText] - cancel button label (default: "Cancel")
+ * @returns {Promise<import('sweetalert2').SweetAlertResult>}
+ */
+export async function confirmDelete({
+    title,
+    html = null,
+    text = null,
+    confirmText = 'Yes, delete it',
+    cancelText = 'Cancel',
+}) {
+    return Swal.fire({
+        icon: 'warning',
+        title,
+        ...(html ? { html } : { text }),
+        showCancelButton: true,
+        confirmButtonText: confirmText,
+        cancelButtonText: cancelText,
+        confirmButtonColor: '#dc2626',  // red-600
+        cancelButtonColor: '#6b7280',   // gray-500
+        reverseButtons: true,
+        focusCancel: true,
+        ...swalTheme(),
+    });
+}
+
+/* ================================================================== */
+/* 3) Lightweight top-right toast — for inline-edit saves             */
 /* ================================================================== */
 /**
  * Small top-right toast, dark-mode aware.
- * Used by inline-edit forms (e.g. PhilHealth Edit → Save flow).
  *
  * @param {string} message
  */
@@ -147,7 +220,7 @@ export function showSaveToast(message = 'Configuration Saved') {
 }
 
 /* ================================================================== */
-/* 3) Helper: error dialog for inline forms                          */
+/* 4) Helper: error dialog for inline forms                          */
 /* ================================================================== */
 /**
  * Show an error dialog for inline-edit forms that don't use preConfirm.
@@ -166,6 +239,46 @@ export function showSaveError(e, title = 'Save failed') {
 /* ================================================================== */
 /* Internal helpers                                                   */
 /* ================================================================== */
+
+/**
+ * Resolve a field's default value for rendering.
+ * - If initialData has the key, use it (with type coercion)
+ * - Otherwise fall back to f.default
+ */
+function resolveDefault(f, initialData) {
+    if (initialData && Object.prototype.hasOwnProperty.call(initialData, f.key)) {
+        const v = initialData[f.key];
+
+        if (f.type === 'checkbox') {
+            // Laravel boolean cast returns true/false, decimal casts return strings
+            if (v === true || v === 1 || v === '1') return true;
+            if (v === false || v === 0 || v === '0' || v == null) return false;
+            return Boolean(v);
+        }
+
+        if (f.type === 'date') {
+            if (!v) return '';
+            // Accept "YYYY-MM-DD" or "YYYY-MM-DDTHH:mm:ss.000000Z"
+            const s = String(v);
+            const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+            return m ? `${m[1]}-${m[2]}-${m[3]}` : '';
+        }
+
+        if (f.type === 'number') {
+            if (v == null || v === '') return '';
+            const n = Number(v);
+            return Number.isFinite(n) ? String(n) : '';
+        }
+
+        // text / select / textarea
+        return v == null ? '' : String(v);
+    }
+
+    // Fallback to static default
+    if (f.type === 'checkbox') return !!f.default;
+    return f.default ?? '';
+}
+
 function applyInputClasses() {
     document
         .querySelectorAll('.swal2-html-container input, .swal2-html-container select, .swal2-html-container textarea')
@@ -196,7 +309,6 @@ function renderInput(f) {
         'focus:outline-none', 'focus:ring-2', 'focus:ring-green-500',
         'transition-colors',
     ].join(' ');
-    const common = `id="${id}" class="${base}"`;
 
     if (f.type === 'checkbox') {
         return `<input type="checkbox" id="${id}"
@@ -204,26 +316,44 @@ function renderInput(f) {
                            bg-white dark:bg-gray-700 accent-green-600 dark:accent-green-500"
                     ${f.default ? 'checked' : ''}>`;
     }
+
     if (f.type === 'date') {
-        return `<input type="date" ${common} value="${f.default ?? ''}">`;
+        return `<input type="date" id="${id}" class="${base}" value="${escapeAttr(f.default ?? '')}">`;
     }
+
     if (f.type === 'number') {
-        return `<input type="number" ${common}
+        return `<input type="number" id="${id}" class="${base}"
                     step="${f.step ?? '0.01'}"
                     ${f.min != null ? `min="${f.min}"` : ''}
                     ${f.max != null ? `max="${f.max}"` : ''}
-                    value="${f.default ?? ''}">`;
+                    value="${escapeAttr(f.default ?? '')}">`;
     }
+
     if (f.type === 'select') {
         const options = (f.options ?? [])
             .map(o => {
                 const val   = typeof o === 'string' ? o : o.value;
                 const label = typeof o === 'string' ? o : o.label;
-                const sel   = f.default === val ? 'selected' : '';
-                return `<option value="${val}" ${sel}>${label}</option>`;
+                const sel   = String(f.default) === String(val) ? 'selected' : '';
+                return `<option value="${escapeAttr(val)}" ${sel}>${escapeHtml(label)}</option>`;
             })
             .join('');
-        return `<select ${common}>${options}</select>`;
+        return `<select id="${id}" class="${base}">${options}</select>`;
     }
-    return `<input type="text" ${common} value="${f.default ?? ''}">`;
+
+    return `<input type="text" id="${id}" class="${base}" value="${escapeAttr(f.default ?? '')}">`;
+}
+
+function escapeAttr(s) {
+    return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+}
+
+function escapeHtml(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
 }
