@@ -248,9 +248,9 @@ class PayrollContributionConfigController extends Controller
             'pagibig' => $request->validate([
                 'min_wage'       => 'required|numeric|min:0',
                 'max_wage'       => 'required|numeric|min:0',
-                'pagibig_ee'     => 'required|numeric|min:0',
-                'pagibig_er'     => 'required|numeric|min:0',
-                'pagibig_max'    => 'nullable|numeric|min:0',
+                'pagibig_ee'     => 'required|numeric|min:0|max:1',  
+                'pagibig_er'     => 'required|numeric|min:0|max:1',  
+                'mfs'            => 'required|numeric|min:0',          
                 'effective_date' => 'required|date',
                 'end_date'       => 'nullable|date|after_or_equal:effective_date',
                 'is_active'      => 'nullable|boolean',

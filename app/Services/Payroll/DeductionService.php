@@ -34,11 +34,6 @@ class DeductionService
 
         // ============================================================
         // SWITCH RESOLUTION
-        // ------------------------------------------------------------
-        // - $inputs['deduct_sss'] / ['deduct_philhealth'] = per-run checkbox
-        // - $config->withhold_* = global config gate
-        // - $overrides[type] = true means "force manual override path"
-        //   (set by PayrollComputationService when the checkbox is OFF)
         // ============================================================
         $sssChecked        = $this->resolveSwitch($inputs['deduct_sss'] ?? null, $config->withhold_sss ?? null);
         $philhealthChecked = $this->resolveSwitch($inputs['deduct_philhealth'] ?? null, $config->withhold_philhealth ?? null);
@@ -54,7 +49,6 @@ class DeductionService
         // 1. SSS — DYNAMIC (auto-compute when CHECKED)
         // ==========================================
         if ($sssChecked && empty($overrides['sss'])) {
-            // Legacy basis: config->sss_basis_basic_pay ? basic_pay : gross_pay
             $sssBasis = !empty($config->sss_basis_basic_pay) ? $basicPay : $grossPay;
 
             $sssBracket = PayrollSssConfig::query()
@@ -67,17 +61,12 @@ class DeductionService
                 ->first();
 
             if ($sssBracket) {
-                // Legacy formula (frmPayTrans.SSSPayment):
-                //   ee = ee_share + sss_add_on
-                //   er = er_share + ec_share   (ECC separate column)
                 $sssAddOn = (float) ($config->sss_add_on ?? 0);
 
                 $ee = (float) $sssBracket->ee_share + $sssAddOn;
                 $erBase = (float) $sssBracket->er_share;
                 $ecc = (float) $sssBracket->ec_share;
 
-                // Legacy divides by cutoffs only for semi-monthly/weekly
-                // (PayrollComputationService already supplies $ctx['cutoffs']).
                 $ee = $ee / $cutoffs;
                 $erBase = $erBase / $cutoffs;
                 $ecc = $ecc / $cutoffs;
@@ -92,11 +81,23 @@ class DeductionService
         }
 
         // ==========================================
-        // 2. PAG-IBIG — unchanged (as requested)
+        // 2. PAG-IBIG — DYNAMIC (percentage + MFS cap)
+        // ------------------------------------------------------------
+        // 2024 HDMF Circular 460:
+        //   - MFS = ₱10,000 (configurable per rate row via `mfs` column)
+        //   - ≤ ₱1,500 → EE 1%, ER 2%
+        //   - > ₱1,500 → EE 2%, ER 2%
+        //   - Max contribution per side = ₱200
+        //
+        // The MFS ceiling is read from the `mfs` column of the matched
+        // `pagibig_config` row so historical payroll (backpay, late
+        // runs) always uses the MFS that was in effect for that period.
         // ==========================================
         if ($pagibigEnabled && empty($overrides['pagibig'])) {
+            // 1. Monthly basis
             $pagibigBasis = max(0, (float) $rate->monthly_rate);
 
+            // 2. ECOLA inclusion (legacy quirk, kept for compatibility)
             if (empty($config->pagibig_exclude_ecola)) {
                 $ecolaRate = (float) ($ctx['ecola_rate'] ?? 0);
                 $daysPerMonth = (float) ($ctx['days_per_month'] ?? 26);
@@ -105,6 +106,7 @@ class DeductionService
                     : ($ecolaRate * $daysPerMonth);
             }
 
+            // 3. Hanapin ang rate record (kasama ang `mfs` column)
             $bracket = PayrollPagibigConfig::query()
                 ->where('is_active', true)
                 ->where('min_wage', '<=', $pagibigBasis)
@@ -115,15 +117,20 @@ class DeductionService
                 ->first();
 
             if ($bracket) {
-                $max = (float) ($bracket->pagibig_max ?? 0);
-                $over = $pagibigBasis > 5000;
-                $ee = $this->money(($over ? $max : (float) $bracket->pagibig_ee) / $cutoffs);
-                $er = $this->money(($over ? $max : (float) $bracket->pagibig_er) / $cutoffs);
+                // 4. MFS cap mula sa DB (default ₱10,000 kung null)
+                $pagibigMfs = (float) ($bracket->mfs ?? 10000);
+                $pagibigBasis = min($pagibigBasis, $pagibigMfs);
 
+                // 5. Percentage computation
+                $ee = $this->money(($pagibigBasis * (float) $bracket->pagibig_ee) / $cutoffs);
+                $er = $this->money(($pagibigBasis * (float) $bracket->pagibig_er) / $cutoffs);
+
+                // 6. Legacy 0.02 ER workaround (kept)
                 if (number_format($er, 2, '.', '') === '0.02') {
                     $ee = 0.00; $er = 0.00;
                 }
 
+                // 7. Legacy fixed monthly/weekly overrides (kept)
                 if (($ctx['basis'] ?? 'daily') === 'monthly' && (!empty($config->pagibig_half_sss_pay) || !($rate->sss_ded_is_monthly ?? false))) {
                     $ee = $er = (float) ($config->pagibig_fixed_monthly ?? 50.00);
                 }
@@ -140,8 +147,6 @@ class DeductionService
         // 3. PHILHEALTH — DYNAMIC (auto-compute when CHECKED)
         // ==========================================
         if ($philhealthChecked && empty($overrides['philhealth'])) {
-            // Legacy base = gross + absent_deduction + tardiness_deduction
-            // (earnings BEFORE attendance deductions; see legacy note §2)
             $contributionBase = max(0, $grossPay + $absentDeduction + $tardinessDeduction);
 
             if ($contributionBase > 0) {
@@ -157,23 +162,17 @@ class DeductionService
                     $floor   = (float) $cfg->minimum_salary;
                     $ceiling = (float) $cfg->maximum_salary;
 
-                    // 0 / negative ceiling = no cap
                     $effectiveCeiling = $ceiling > 0 ? $ceiling : $contributionBase;
 
                     $base = max($floor, min($effectiveCeiling, $contributionBase));
 
-                    $premiumRate = (float) $cfg->premium_rate;         // e.g. 0.05 (total 5%)
-                    $eeRate      = (float) $cfg->employee_share_rate;  // e.g. 0.02 (EE 2%)
+                    $premiumRate = (float) $cfg->premium_rate;
+                    $eeRate      = (float) $cfg->employee_share_rate;
 
-                    // Legacy order:
-                    //   total = round(base * premium_rate, 2)
-                    //   ee    = round(base * employee_share_rate, 2)
-                    //   er    = round(total - ee, 2)
                     $total = round($base * $premiumRate, 2);
                     $ee    = round($base * $eeRate, 2);
                     $er    = round($total - $ee, 2);
 
-                    // Apply min/max contribution limits if > 0
                     $min = (float) $cfg->minimum_contribution;
                     $max = (float) $cfg->maximum_contribution;
 
@@ -188,11 +187,9 @@ class DeductionService
                         $er    = min($er, $max);
                     }
 
-                    // Divide by cutoffs (legacy does this for semi-monthly / weekly)
                     $ee = round($ee / $cutoffs, 2);
                     $er = round($er / $cutoffs, 2);
 
-                    // Optional add-on (EE only, e.g. legacy "philhealth_add_on")
                     if ($ee > 0 && !empty($config->philhealth_add_on)) {
                         $ee += (float) $config->philhealth_add_on;
                     }
@@ -207,11 +204,6 @@ class DeductionService
 
         // ==========================================
         // 4. MANUAL OVERRIDES (checkbox OFF only)
-        // ------------------------------------------------------------
-        // Legacy: when the MODE checkbox is OFF, whatever number is
-        // in the textbox (or manual input) is used as-is, even 0.
-        // The $overrides[type] flag is set by PayrollComputationService
-        // when the per-employee switch is OFF.
         // ==========================================
         if (!empty($overrides['sss'])) {
             $result['sss_ee']      = $this->money($inputs['sss_ee'] ?? 0);
@@ -236,13 +228,6 @@ class DeductionService
     // HELPERS
     // ============================================================
 
-    /**
-     * Resolve the effective per-run switch.
-     *
-     * - If the request explicitly set `deduct_*` (true/false), trust it.
-     * - Else fall back to the client-level `withhold_*` flag.
-     * - Null => enabled (legacy default).
-     */
     private function resolveSwitch(?bool $runSwitch, $configFlag): bool
     {
         if ($runSwitch !== null) {

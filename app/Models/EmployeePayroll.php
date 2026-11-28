@@ -1,11 +1,15 @@
 <?php
+
 namespace App\Models;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
 class EmployeePayroll extends Model
 {
     protected $table = 'employee_payroll';
     protected $primaryKey = 'payroll_id';
+
     protected $fillable = [
         'period_id',
         'client_id',
@@ -88,6 +92,7 @@ class EmployeePayroll extends Model
         'entry_by',
         'entry_date',
     ];
+
     protected $casts = [
         'days_present' => 'decimal:2',
         'ot_hrs' => 'decimal:2',
@@ -156,19 +161,69 @@ class EmployeePayroll extends Model
         'deduct_tax' => 'boolean',
         'pay_flag_1' => 'boolean',
         'pay_flag_2' => 'boolean',
+        'payroll_status' => 'string',   // ← bagong cast
         'entry_date' => 'datetime',
     ];
-    // Employee payroll belongs to one payroll period.
+
+    // =========================================================
+    // Status helpers (pending / done only)
+    // =========================================================
+
+    public function isPending(): bool
+    {
+        return $this->payroll_status === 'pending';
+    }
+
+    public function isDone(): bool
+    {
+        return $this->payroll_status === 'done';
+    }
+
+    /**
+     * Legacy/migrated rows have NULL status.
+     * Treat them as "done" for list purposes.
+     */
+    public function isLegacy(): bool
+    {
+        return $this->payroll_status === null;
+    }
+
+    // =========================================================
+    // Scopes
+    // =========================================================
+
+    public function scopePending($query)
+    {
+        return $query->where('payroll_status', 'pending');
+    }
+
+    public function scopeDone($query)
+    {
+        return $query->where('payroll_status', 'done');
+    }
+
+    /**
+     * Legacy rows (NULL status) — migrated from old system.
+     */
+    public function scopeLegacy($query)
+    {
+        return $query->whereNull('payroll_status');
+    }
+
+    // =========================================================
+    // Relationships
+    // =========================================================
+
     public function period(): BelongsTo
     {
         return $this->belongsTo(PayrollPeriod::class, 'period_id', 'period_id');
     }
-    // Employee payroll belongs to one client.
+
     public function client(): BelongsTo
     {
         return $this->belongsTo(ClientMaster::class, 'client_id', 'client_id');
     }
-    // Employee payroll belongs to one employee.
+
     public function employee(): BelongsTo
     {
         return $this->belongsTo(EmployeeMaster::class, 'emp_id', 'emp_id');
