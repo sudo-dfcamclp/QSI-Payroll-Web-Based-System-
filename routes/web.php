@@ -13,6 +13,7 @@ use App\Http\Controllers\ClientPayrollController;
 use App\Http\Controllers\PayrollCutoffController;
 use App\Http\Controllers\PayrollEmployeeController;
 use App\Http\Controllers\PayrollComputationController;
+use App\Http\Controllers\PayrollContributionConfigController;
 
 // Login page
 Route::get('/login', function () {
@@ -127,10 +128,6 @@ Route::middleware('auth')->group(function () {
     // EMPLOYEE DEDUCTION
     // =========================================================
 
-    // =========================================================
-    // EMPLOYEE DEDUCTION
-    // =========================================================
-
     // Page
     Route::get('/employee/employee-deduction', function () {
         return view('employee.employee-deduction');
@@ -236,6 +233,28 @@ Route::middleware('auth')->group(function () {
         '/api/employee-payroll/saved',
         [PayrollComputationController::class, 'getSavedPayroll']
     )->name('payroll.saved');
+
+
+          // =========================================================
+    // PAYROLL CONTRIBUTION CONFIG (SSS, Pag-IBIG, PhilHealth)
+    // =========================================================
+        Route::prefix('api/payroll/configuration')->group(function () {
+        Route::get('{type}', [PayrollContributionConfigController::class, 'index'])
+            ->name('api.payroll.configuration.index');
+
+        Route::post('{type}', [PayrollContributionConfigController::class, 'store'])
+            ->name('api.payroll.configuration.store');
+
+        Route::put('{type}/{id}', [PayrollContributionConfigController::class, 'update'])
+            ->name('api.payroll.configuration.update');
+
+        Route::delete('{type}/{id}', [PayrollContributionConfigController::class, 'destroy'])
+            ->name('api.payroll.configuration.destroy');
+
+        Route::post('{type}/compute', [PayrollContributionConfigController::class, 'compute'])
+            ->name('api.payroll.configuration.compute');
+    });
+    
     // =========================================================
     // SETTINGS
     // =========================================================
@@ -350,6 +369,7 @@ Route::middleware('auth')->group(function () {
         })->name('SystemSettings');
 
     });
+
 
     // =========================================================
     // LOGOUT

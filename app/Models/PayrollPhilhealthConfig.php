@@ -9,28 +9,21 @@ class PayrollPhilhealthConfig extends Model
     protected $table = 'philhealth_config';
 
     protected $fillable = [
-        'min_salary',
-        'max_salary',
-        'premium_rate',
-        'employee_share_rate',
-        'employer_share_rate',
-        'min_contribution',
-        'max_contribution',
-        'effective_date',
-        'end_date',
-        'is_active',
+        'effective_from', 'effective_to', 'deduction_frequency', 'premium_rate',
+        'minimum_salary', 'maximum_salary', 'minimum_contribution',
+        'maximum_contribution', 'employee_share_rate', 'created_by',
     ];
 
     protected $casts = [
-        'min_salary' => 'decimal:2',
-        'max_salary' => 'decimal:2',
-        'premium_rate' => 'decimal:4',
-        'employee_share_rate' => 'decimal:4',
-        'employer_share_rate' => 'decimal:4',
-        'min_contribution' => 'decimal:2',
-        'max_contribution' => 'decimal:2',
-        'effective_date' => 'date',
-        'end_date' => 'date',
-        'is_active' => 'boolean',
+        'effective_from'       => 'date',
+        'effective_to'         => 'date',
+        'deduction_frequency'  => 'string',
+        'premium_rate'         => 'decimal:4',
+        'minimum_salary'       => 'decimal:2',
+        'maximum_salary'       => 'decimal:2',
+        'minimum_contribution' => 'decimal:2',
+        'maximum_contribution' => 'decimal:2',
+        'employee_share_rate'  => 'decimal:4',
+        'created_by'           => 'integer',
     ];
 }

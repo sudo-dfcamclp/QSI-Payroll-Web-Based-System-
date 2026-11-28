@@ -561,22 +561,51 @@
 
             <!-- COLUMN 2: EMPLOYEE SIDEBAR (ORDER-1 on Mobile) -->
             <aside class="space-y-5 xl:sticky xl:top-18 xl:self-start order-1 xl:order-2">
-                <section class="flex max-h-200 min-h-0 flex-col rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+                <section class="flex max-h-175 min-h-0 flex-col rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
                     <div class="mb-4 flex shrink-0 items-center justify-between">
-                        <div><h3 class="font-semibold text-gray-900 dark:text-white">Employees</h3><p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Manage payroll employees</p></div>
-                        <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-green-50 text-green-600 dark:bg-green-900/30 dark:text-green-400"><i class="fa-solid fa-users"></i></div>
+                        <div>
+                            <h3 class="font-semibold text-gray-900 dark:text-white">Employees</h3>
+                            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Manage payroll employees</p>
+                        </div>
+                        <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-green-50 text-green-600 dark:bg-green-900/30 dark:text-green-400">
+                            <i class="fa-solid fa-users"></i>
+                        </div>
                     </div>
+
                     <div class="mb-4 grid shrink-0 grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1 dark:bg-gray-900" role="tablist" aria-label="Employee payroll status">
-                        <button type="button" id="payrollPendingTab" role="tab" aria-selected="true" aria-controls="payrollPendingPanel" class="payroll-employee-tab inline-flex min-w-0 items-center justify-center gap-1.5 rounded-md bg-white px-2 py-2.5 text-sm font-semibold text-green-700 shadow-sm transition-colors dark:bg-gray-700 dark:text-green-400 cursor-pointer"><i class="fa-solid fa-clock text-xs"></i><span>Pending</span><span id="payrollPendingCount" class="rounded-full bg-green-100 px-1.5 py-0.5 text-xs font-semibold text-green-700 dark:bg-green-900/50 dark:text-green-300">0</span></button>
-                        <button type="button" id="payrollDoneTab" role="tab" aria-selected="false" aria-controls="payrollDonePanel" class="payroll-employee-tab inline-flex min-w-0 items-center justify-center gap-1.5 rounded-md px-2 py-2.5 text-sm font-medium text-gray-500 transition-colors hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 cursor-pointer"><i class="fa-solid fa-circle-check text-xs"></i><span>Done</span><span id="payrollDoneCount" class="rounded-full bg-gray-200 px-1.5 py-0.5 text-xs font-semibold text-gray-600 dark:bg-gray-700 dark:text-gray-300">0</span></button>
+                        <button type="button" id="payrollPendingTab" role="tab" aria-selected="true" aria-controls="payrollPendingPanel" class="payroll-employee-tab inline-flex min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-md bg-white px-2 py-2.5 text-sm font-semibold text-green-700 shadow-sm transition-colors dark:bg-gray-700 dark:text-green-400">
+                            <i class="fa-solid fa-clock text-xs"></i>
+                            <span>Pending</span>
+                            <span id="payrollPendingCount" class="rounded-full bg-green-100 px-1.5 py-0.5 text-xs font-semibold text-green-700 dark:bg-green-900/50 dark:text-green-300">0</span>
+                        </button>
+
+                        <button type="button" id="payrollDoneTab" role="tab" aria-selected="false" aria-controls="payrollDonePanel" class="payroll-employee-tab inline-flex min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 py-2.5 text-sm font-medium text-gray-500 transition-colors hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
+                            <i class="fa-solid fa-circle-check text-xs"></i>
+                            <span>Done</span>
+                            <span id="payrollDoneCount" class="rounded-full bg-gray-200 px-1.5 py-0.5 text-xs font-semibold text-gray-600 dark:bg-gray-700 dark:text-gray-300">0</span>
+                        </button>
                     </div>
+
                     <div id="payrollPendingPanel" role="tabpanel" aria-labelledby="payrollPendingTab" class="flex min-h-0 flex-1 flex-col">
-                        <div class="relative mb-3 shrink-0"><i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400"></i><input id="payrollEmployeeSearch" type="text" placeholder="Search employee..." autocomplete="off" class="w-full rounded-lg border border-gray-200 bg-gray-50 py-2 pl-9 pr-3 text-sm text-gray-700 outline-none transition-colors focus:border-green-500 focus:ring-2 focus:ring-green-500/20 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"></div>
-                        <div id="payrollPendingEmployees" class="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain"><div class="py-8 text-center text-xs text-gray-400">No employees loaded</div></div>
+                        <div class="relative mb-3 shrink-0">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400"></i>
+                            <input id="payrollEmployeeSearch" type="text" placeholder="Search employee..." autocomplete="off" class="w-full rounded-lg border border-gray-200 bg-gray-50 py-2 pl-9 pr-3 text-sm text-gray-700 outline-none transition-colors focus:border-green-500 focus:ring-2 focus:ring-green-500/20 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+                        </div>
+
+                        <div id="payrollPendingEmployees" class="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100 dark:scrollbar-thumb-gray-600 dark:scrollbar-track-gray-800">
+                            <div class="py-8 text-center text-xs text-gray-400">No employees loaded</div>
+                        </div>
                     </div>
+
                     <div id="payrollDonePanel" role="tabpanel" aria-labelledby="payrollDoneTab" class="hidden min-h-0 flex-1 flex-col">
-                        <div class="relative mb-3 shrink-0"><i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400"></i><input id="payrollDoneSearch" type="text" placeholder="Search completed payroll..." autocomplete="off" class="w-full rounded-lg border border-gray-200 bg-gray-50 py-2 pl-9 pr-3 text-sm text-gray-700 outline-none transition-colors focus:border-green-500 focus:ring-2 focus:ring-green-500/20 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"></div>
-                        <div id="payrollDoneEmployees" class="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain"><div class="py-8 text-center text-xs text-gray-400">No completed payroll</div></div>
+                        <div class="relative mb-3 shrink-0">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400"></i>
+                            <input id="payrollDoneSearch" type="text" placeholder="Search completed payroll..." autocomplete="off" class="w-full rounded-lg border border-gray-200 bg-gray-50 py-2 pl-9 pr-3 text-sm text-gray-700 outline-none transition-colors focus:border-green-500 focus:ring-2 focus:ring-green-500/20 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+                        </div>
+
+                        <div id="payrollDoneEmployees" class="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100 dark:scrollbar-thumb-gray-600 dark:scrollbar-track-gray-800">
+                            <div class="py-8 text-center text-xs text-gray-400">No completed payroll</div>
+                        </div>
                     </div>
                 </section>
             </aside>

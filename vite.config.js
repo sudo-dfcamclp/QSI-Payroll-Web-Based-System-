@@ -3,7 +3,6 @@ import laravel from 'laravel-vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import os from 'os';
 
-// Awtomatikong kunin ang IPv4 address ng kasalukuyang device sa LAN
 function getLocalIp() {
     const interfaces = os.networkInterfaces();
     for (const devName in interfaces) {
@@ -21,6 +20,10 @@ export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, process.cwd(), '');
 
     return {
+        base: mode === 'production'
+            ? '/QSI-Payroll-Web-Based-System-/public/build/'
+            : '/',
+
         plugins: [
             laravel({
                 input: [

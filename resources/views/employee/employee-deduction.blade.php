@@ -155,7 +155,7 @@
                         <!-- Deduction Table Container -->
                         <div class="w-full min-w-0 max-w-full flex-1">
 
-                            <div class="w-full max-w-full min-w-0 overflow-x-auto overflow-y-auto max-h-[250px]">
+                            <div class="w-full max-w-full min-w-0 overflow-x-auto overflow-y-auto max-h-[250px] scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100 dark:scrollbar-thumb-gray-600 dark:scrollbar-track-gray-800">
 
                                 <table class="w-full min-w-[1130px] table-fixed text-left text-sm">
 

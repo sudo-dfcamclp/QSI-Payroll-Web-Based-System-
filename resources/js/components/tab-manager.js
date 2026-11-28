@@ -19,6 +19,7 @@ document.addEventListener('DOMContentLoaded', () => {
         'employee-info': () => import('../employee_script/EmployeeMaster/index.js'),
         'employee-deduction': () => import('../employee_script/EmployeeDeduction/index.js'),
         'employee-payroll': () => import('../employee_script/EmployeePayroll/index.js'),
+        'payroll-config': () => import('../employee_script/PayrollConfig/index.js'),
         'user-management': () => import('../admin_script/UserManagement.js'),
         'role-management': () => import('../admin_script/RoleManagement.js'),
         'system-settings': () => import('../admin_script/SystemSetting/index.js'),
