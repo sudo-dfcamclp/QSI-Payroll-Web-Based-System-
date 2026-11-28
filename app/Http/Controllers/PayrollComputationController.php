@@ -6,6 +6,7 @@ use App\Models\EmployeePayroll;
 use App\Models\PayrollPeriod;
 use App\Services\Payroll\PayrollComputationService;
 use App\Services\Payroll\OtherDeductionService;
+use App\Services\Payroll\PayrollSaveService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -16,7 +17,8 @@ class PayrollComputationController extends Controller
     // Initialize payroll computation service.
     public function __construct(
         private PayrollComputationService $payrollComputationService,
-        private OtherDeductionService $otherDeductionService
+        private OtherDeductionService $otherDeductionService,
+        private PayrollSaveService $payrollSaveService
     ) {}
 
     // Validate inputs and return payroll preview.
@@ -277,6 +279,71 @@ class PayrollComputationController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Unable to retrieve saved payroll. Error: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Save payroll computation and mark as done.
+     */
+    public function save(Request $request)
+    {
+        $validated = $request->validate([
+            'client_id' => ['required', 'integer'],
+            'period_id' => ['required', 'integer'],
+            'emp_id' => ['required', 'integer'],
+            'inputs' => ['nullable', 'array'],
+
+            'inputs.other_deductions' => ['nullable', 'array'],
+            'inputs.other_deductions.*.id' => ['nullable', 'integer', 'min:1'],
+            'inputs.other_deductions.*.type' => ['nullable', 'string', 'max:255'],
+            'inputs.other_deductions.*.amount' => ['required', 'numeric', 'min:0'],
+
+            'inputs.deduct_sss' => ['nullable', 'boolean'],
+            'inputs.deduct_pagibig' => ['nullable', 'boolean'],
+            'inputs.deduct_philhealth' => ['nullable', 'boolean'],
+        ]);
+
+        try {
+            $payroll = $this->payrollSaveService->save($validated);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Payroll saved and marked as done.',
+                'data' => $payroll,
+            ]);
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (Throwable $e) {
+            report($e);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to save payroll. Error: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Reopen payroll (back to pending).
+     */
+    public function reopen(int $payrollId)
+    {
+        try {
+            $payroll = EmployeePayroll::findOrFail($payrollId);
+            $this->payrollSaveService->reopen($payroll);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Payroll reopened.',
+                'data' => $payroll->fresh(),
+            ]);
+        } catch (Throwable $e) {
+            report($e);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to reopen payroll. Error: ' . $e->getMessage(),
             ], 500);
         }
     }

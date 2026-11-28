@@ -177,6 +177,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/api/employee-deduction/payments',
         [EmployeeDeductionController::class, 'payments']
     )->name('api.employee-deduction.payments');
+
     // =========================================================
     // EMPLOYEE PAYROLL
     // =========================================================
@@ -234,11 +235,22 @@ Route::middleware('auth')->group(function () {
         [PayrollComputationController::class, 'getSavedPayroll']
     )->name('payroll.saved');
 
+    // Save payroll and mark as done
+    Route::post(
+        '/api/employee-payroll/save',
+        [PayrollComputationController::class, 'save']
+    )->name('payroll.save');
 
-          // =========================================================
+    // Reopen payroll (back to pending)
+    Route::post(
+        '/api/employee-payroll/{payrollId}/reopen',
+        [PayrollComputationController::class, 'reopen']
+    )->name('payroll.reopen');
+
+    // =========================================================
     // PAYROLL CONTRIBUTION CONFIG (SSS, Pag-IBIG, PhilHealth)
     // =========================================================
-        Route::prefix('api/payroll/configuration')->group(function () {
+    Route::prefix('api/payroll/configuration')->group(function () {
         Route::get('{type}', [PayrollContributionConfigController::class, 'index'])
             ->name('api.payroll.configuration.index');
 
@@ -254,7 +266,7 @@ Route::middleware('auth')->group(function () {
         Route::post('{type}/compute', [PayrollContributionConfigController::class, 'compute'])
             ->name('api.payroll.configuration.compute');
     });
-    
+
     // =========================================================
     // SETTINGS
     // =========================================================
@@ -361,15 +373,13 @@ Route::middleware('auth')->group(function () {
         )->name('api.admin.role-management.update-role');
     });
 
-
-        Route::middleware('can:manage-system-settings')->group(function () {
+    Route::middleware('can:manage-system-settings')->group(function () {
 
         Route::get('/admin/system-settings', function () {
             return view('admin.SystemSetting');
         })->name('SystemSettings');
 
     });
-
 
     // =========================================================
     // LOGOUT

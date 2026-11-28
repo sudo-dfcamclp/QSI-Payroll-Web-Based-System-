@@ -1,3 +1,5 @@
+// payrollcomputation.js
+import Swal from 'sweetalert2';
 
 export function createPayrollComputation({
     panel,
@@ -54,16 +56,10 @@ export function createPayrollComputation({
         payrollLegalHolidayRestDayHours: 'excess_leg_hol_ot_hrs',
         payrollLegalHolidayRestDayOtHours: 'excess_sun_leg_ot_hrs',
 
-        // Sick Leave and Vacation Leave are not included in the UI.
-        // Backend computation remains unchanged.
-
         payrollFixedAllowance: 'allowance',
         payrollLoadAllowance: 'load_allow',
         payrollMealAllowance: 'meal_allow',
         payrollTranspoAllowance: 'transpo_allow',
-
-        // ECOLA is not included in the UI.
-        // Backend computation remains unchanged.
 
         payrollAdjustment: 'salary_adj',
         payrollIncentive: 'incentive_pay',
@@ -156,12 +152,10 @@ export function createPayrollComputation({
             }
         });
 
-        // Contribution switches
         inputs.deduct_sss = switchState.switchSss;
         inputs.deduct_pagibig = switchState.switchPagibig;
         inputs.deduct_philhealth = switchState.switchPhilhealth;
 
-        // Manual contribution overrides
         if (!switchState.switchSss) {
             inputs.sss_ee = get('payrollSss')?.value || '0';
             inputs.sss_er = get('payrollSssEmployer')?.value || '0';
@@ -177,18 +171,11 @@ export function createPayrollComputation({
             inputs.philhealth_er = get('payrollPhilhealthEmployer')?.value || '0';
         }
 
-        // Over / Under Pay
         const overUnder = get('payrollOverUnderPay');
 
         if (overUnder) {
             inputs.over_under_pay = overUnder.value || '0';
         }
-
-        // -----------------------------------------------------
-        // Other Deductions
-        // Send MANUAL deductions only.
-        // Automatic/database deductions are retrieved by backend.
-        // -----------------------------------------------------
 
         inputs.other_deductions = typeof getDeductions === 'function'
             ? getDeductions()
@@ -266,10 +253,8 @@ export function createPayrollComputation({
 
             if (!input) return;
 
-            // Do not overwrite the field currently being edited.
             if (document.activeElement === input) return;
 
-            // Manual contribution values should remain untouched.
             if (!switchState[switchKey]) return;
 
             const source = inputId.includes('Employer')
@@ -506,16 +491,13 @@ export function createPayrollComputation({
             return;
         }
 
-        // Identify the current employee and period.
         const employeeKey = `${clientId}-${periodId}-${employeeId}`;
 
-        // Reset backend switch initialization for a new employee.
         if (activeEmployeeKey !== employeeKey) {
             activeEmployeeKey = employeeKey;
             hasReceivedInitialSwitches = false;
         }
 
-        // Cancel any previous request.
         cancelActiveRequest();
 
         activeController = new AbortController();
@@ -523,14 +505,12 @@ export function createPayrollComputation({
         const controller = activeController;
         const sequence = ++requestSequence;
 
-        // Remember switch values when the request was sent.
         const sentSwitchState = {
             sss: switchState.switchSss,
             pagibig: switchState.switchPagibig,
             philhealth: switchState.switchPhilhealth
         };
 
-        // Check whether restored switch settings should be preserved.
         const shouldSkipBackendSwitches = skipBackendSwitchesOnNextCompute;
 
         skipBackendSwitchesOnNextCompute = false;
@@ -577,12 +557,10 @@ export function createPayrollComputation({
                 throw new Error(getErrorMessage(responseData));
             }
 
-            // Ignore outdated requests.
             if (sequence !== requestSequence) {
                 return;
             }
 
-            // Verify that the selected employee and period are still the same.
             if (
                 view.dataset.selectedEmployeeId !== String(employeeId) ||
                 view.dataset.periodId !== String(periodId) ||
@@ -596,10 +574,6 @@ export function createPayrollComputation({
             if (!result || !result.summary) {
                 throw new Error('Invalid payroll computation response.');
             }
-
-            // -------------------------------------------------
-            // Initialize Contribution Switches from Backend
-            // -------------------------------------------------
 
             if (
                 !hasReceivedInitialSwitches &&
@@ -623,15 +597,10 @@ export function createPayrollComputation({
                 hasReceivedInitialSwitches = true;
             }
 
-            // Check if switches changed while the request was running.
             const switchChangedSinceSend =
                 sentSwitchState.sss !== switchState.switchSss ||
                 sentSwitchState.pagibig !== switchState.switchPagibig ||
                 sentSwitchState.philhealth !== switchState.switchPhilhealth;
-
-            // -------------------------------------------------
-            // Render Result
-            // -------------------------------------------------
 
             if (shouldSkipBackendSwitches || switchChangedSinceSend) {
                 renderEarnings(result.earnings || {});
@@ -647,17 +616,9 @@ export function createPayrollComputation({
                 renderResult(result);
             }
 
-            // -------------------------------------------------
-            // Persist Current State
-            // -------------------------------------------------
-
             if (typeof persistState === 'function') {
                 persistState();
             }
-
-            // -------------------------------------------------
-            // Notify Payroll Form / Other Deduction Manager
-            // -------------------------------------------------
 
             view.dispatchEvent(
                 new CustomEvent('payroll:computed', {
@@ -687,6 +648,124 @@ export function createPayrollComputation({
                     activeController = null;
                 }
             }
+        }
+    }
+
+    // ---------------------------------------------------------
+    // Save Payroll (with SweetAlert2 toast)
+    // ---------------------------------------------------------
+
+    async function savePayroll() {
+        const saveUrl = view.dataset.saveUrl;
+        const clientId = view.dataset.clientId;
+        const periodId = view.dataset.periodId;
+        const employeeId = view.dataset.selectedEmployeeId;
+
+        if (!saveUrl || !clientId || !periodId || !employeeId) {
+            Swal.fire({
+                icon: 'error',
+                title: 'Cannot Save',
+                text: 'Please select an employee first.',
+                toast: true,
+                position: 'top-end',
+                showConfirmButton: false,
+                timer: 2000,
+            });
+            return;
+        }
+
+        clearError();
+
+        const loadingElement = get('payrollComputationLoading');
+        loadingElement?.classList.remove('hidden');
+
+        try {
+            const payload = {
+                client_id: clientId,
+                period_id: periodId,
+                emp_id: employeeId,
+                inputs: collectInputs()
+            };
+
+            const response = await fetch(saveUrl, {
+                method: 'POST',
+
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN':
+                        document.querySelector('meta[name="csrf-token"]')?.content || ''
+                },
+
+                credentials: 'same-origin',
+
+                body: JSON.stringify(payload)
+            });
+
+            let responseData;
+
+            try {
+                responseData = await response.json();
+            } catch {
+                throw new Error('Invalid response received.');
+            }
+
+            if (!response.ok || responseData.success === false) {
+                throw new Error(getErrorMessage(responseData));
+            }
+
+            // ✅ SweetAlert2 toast — top-right, "Payroll Successfully Saved"
+            Swal.fire({
+                toast: true,
+                position: 'top-end',
+                icon: 'success',
+                title: 'Payroll Successfully Saved',
+                showConfirmButton: false,
+                timer: 2000,
+                timerProgressBar: true,
+                didOpen: (toast) => {
+                    toast.addEventListener('mouseenter', Swal.stopTimer);
+                    toast.addEventListener('mouseleave', Swal.resumeTimer);
+                }
+            });
+
+            // Notify form to refresh Done list
+            view.dispatchEvent(new CustomEvent('payroll:saved', {
+                bubbles: true,
+                detail: responseData.data,
+            }));
+
+            view.dispatchEvent(new CustomEvent('payroll:refresh-employees', {
+                bubbles: true,
+            }));
+
+            if (typeof persistState === 'function') {
+                persistState();
+            }
+
+        } catch (error) {
+            if (error.name === 'AbortError') {
+                return;
+            }
+
+            showError(
+                error.message || 'Payroll save failed.'
+            );
+
+            // ✅ SweetAlert2 error toast — top-right
+            Swal.fire({
+                toast: true,
+                position: 'top-end',
+                icon: 'error',
+                title: 'Save Failed',
+                text: error.message || 'Unable to save payroll.',
+                showConfirmButton: false,
+                timer: 3000,
+                timerProgressBar: true,
+            });
+
+        } finally {
+            loadingElement?.classList.add('hidden');
         }
     }
 
@@ -816,6 +895,7 @@ export function createPayrollComputation({
 
     return {
         computePayroll,
+        savePayroll,        // ← bagong method
         scheduleComputation,
         cancelComputation,
         resetPreviews,
