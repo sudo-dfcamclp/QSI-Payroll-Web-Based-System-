@@ -1,57 +1,49 @@
+// philhealthform.js
 import { contributionService } from './contributionservice.js';
+import { showSaveToast, showSaveError } from './addmodal.js';
 
 export function createPhilhealthForm({ panel, get }) {
     function render() {
         return `
             <div class="space-y-4">
-                <h4 class="text-base font-semibold text-gray-800 dark:text-gray-100">PhilHealth Configuration</h4>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Effective from</label>
-                        <input type="date" id="philhealthEffectiveFrom" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200 text-sm">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Effective to (Blank = Open)</label>
-                        <input type="date" id="philhealthEffectiveTo" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200 text-sm">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Deduction Schedule</label>
-                        <input type="text" id="philhealthDeductionSchedule" placeholder="e.g. Monthly" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200 text-sm">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Premium Rate (%)</label>
-                        <input type="number" id="philhealthPremiumRate" value="0.05" step="0.0001" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200 text-sm">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Salary Floor</label>
-                        <input type="number" id="philhealthSalaryFloor" value="10000" step="0.01" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200 text-sm">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Salary Ceiling</label>
-                        <input type="number" id="philhealthSalaryCeiling" value="100000" step="0.01" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200 text-sm">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Min total Contribution</label>
-                        <input type="number" id="philhealthMinContribution" value="0" step="0.01" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200 text-sm">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Max total Contribution</label>
-                        <input type="number" id="philhealthMaxContribution" value="0" step="0.01" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200 text-sm">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Employee share (%)</label>
-                        <input type="number" id="philhealthEmployeeShare" value="0.025" step="0.0001" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200 text-sm">
+                <div class="flex items-center justify-between">
+                    <h4 class="text-base font-semibold text-gray-800 dark:text-gray-100">PhilHealth Configuration</h4>
+                    <div id="philhealthActions" class="flex items-center gap-2">
+                        <button type="button" id="philhealthEditButton"
+                            class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 cursor-pointer">
+                            Edit
+                        </button>
+                        <button type="button" id="philhealthSaveButton" style="display:none"
+                            class="px-3 py-1.5 rounded-lg bg-green-600 text-white text-sm font-medium hover:bg-green-700">
+                            Save
+                        </button>
+                        <button type="button" id="philhealthCancelButton" style="display:none"
+                            class="px-3 py-1.5 rounded-lg bg-gray-500 text-white text-sm font-medium hover:bg-gray-600 cursor-pointer">
+                            Cancel
+                        </button>
                     </div>
                 </div>
-                <div class="flex justify-end pt-2">
-                    <button type="button" id="philhealthSaveButton" class="px-4 py-2 rounded-lg bg-green-600 text-white text-sm font-medium hover:bg-green-700">Save PhilHealth</button>
+
+                <div id="philhealthConfigPanel" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    ${phInput('philhealthEffectiveFrom', 'Effective from', 'date', '')}
+                    ${phInput('philhealthEffectiveTo', 'Effective to (Blank = Open)', 'date', '')}
+                    ${phInput('philhealthDeductionSchedule', 'Deduction Schedule', 'text', '', { placeholder: 'e.g. Monthly' })}
+                    ${phInput('philhealthPremiumRate', 'Premium Rate (%)', 'number', '0', { step: '0.0001' })}
+                    ${phInput('philhealthSalaryFloor', 'Salary Floor', 'number', '0', { step: '0.01' })}
+                    ${phInput('philhealthSalaryCeiling', 'Salary Ceiling', 'number', '0', { step: '0.01' })}
+                    ${phInput('philhealthMinContribution', 'Min total Contribution', 'number', '0', { step: '0.01' })}
+                    ${phInput('philhealthMaxContribution', 'Max total Contribution', 'number', '0', { step: '0.01' })}
+                    ${phInput('philhealthEmployeeShare', 'Employee share (%)', 'number', '0', { step: '0.0001' })}
                 </div>
+
                 <div class="border-t border-gray-200 dark:border-gray-700 pt-4 mt-4">
                     <h5 class="text-sm font-semibold text-gray-800 dark:text-gray-100 mb-3">Test Computation</h5>
                     <div class="space-y-4">
                         <div>
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Monthly Salary</label>
-                            <input type="number" id="philhealthTestSalary" value="0" step="0.01" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200 text-sm">
+                            <input type="number" id="philhealthTestSalary" value="0" step="0.01"
+                                class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600
+                                       bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200 text-sm">
                         </div>
                         <div class="grid grid-cols-3 gap-3">
                             <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-3">
@@ -73,23 +65,101 @@ export function createPhilhealthForm({ panel, get }) {
         `;
     }
 
-    async function handleSave() {
-        const result = await Swal.fire({
-            title: 'Save PhilHealth Configuration?',
-            text: 'This will affect contribution results for future payroll computations.',
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#16a34a',
-            cancelButtonColor: '#6b7280',
-            confirmButtonText: 'Yes, save it!',
-            cancelButtonText: 'No',
-        });
-        if (!result.isConfirmed) return;
+    const CONFIG_IDS = [
+        'philhealthEffectiveFrom',
+        'philhealthEffectiveTo',
+        'philhealthDeductionSchedule',
+        'philhealthPremiumRate',
+        'philhealthSalaryFloor',
+        'philhealthSalaryCeiling',
+        'philhealthMinContribution',
+        'philhealthMaxContribution',
+        'philhealthEmployeeShare',
+    ];
 
+    let editing = false;
+    let snapshot = {};
+    let currentId = null; // id ng active config row (para sa update)
+
+    function setEditing(on) {
+        editing = on;
+        toggle('philhealthEditButton', !on);
+        toggle('philhealthSaveButton', on);
+        toggle('philhealthCancelButton', on);
+
+        CONFIG_IDS.forEach(id => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.readOnly = !on;
+            el.classList.toggle('opacity-70', !on);
+            el.classList.toggle('cursor-not-allowed', !on);
+        });
+    }
+
+    function snapshotValues() {
+        const s = {};
+        CONFIG_IDS.forEach(id => { s[id] = document.getElementById(id)?.value ?? ''; });
+        return s;
+    }
+
+    function restoreValues(s) {
+        CONFIG_IDS.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = s[id] ?? '';
+        });
+    }
+
+    function startEdit() {
+        snapshot = snapshotValues();
+        setEditing(true);
+        document.getElementById('philhealthEffectiveFrom')?.focus();
+    }
+
+    function cancelEdit() {
+        restoreValues(snapshot);
+        setEditing(false);
+    }
+
+    async function loadConfig() {
+        try {
+            const { data } = await contributionService.fetchTable('philhealth');
+            if (!data?.length) return;
+
+            const today = new Date().toISOString().slice(0, 10);
+            const sorted = [...data].sort((a, b) =>
+                b.effective_from > a.effective_from ? 1
+                : b.effective_from < a.effective_from ? -1 : 0
+            );
+            const active =
+                sorted.find(r =>
+                    r.effective_from <= today &&
+                    (!r.effective_to || r.effective_to >= today)
+                ) ?? sorted[0];
+
+            if (!active) return;
+
+            // Normalize date values to yyyy-MM-dd for <input type="date">
+            setVal('philhealthEffectiveFrom', toDateInputValue(active.effective_from));
+            setVal('philhealthEffectiveTo',   toDateInputValue(active.effective_to));
+            setVal('philhealthDeductionSchedule', active.deduction_frequency ?? '');
+            setVal('philhealthPremiumRate',   active.premium_rate ?? 0);
+            setVal('philhealthSalaryFloor',   active.minimum_salary ?? 0);
+            setVal('philhealthSalaryCeiling', active.maximum_salary ?? 0);
+            setVal('philhealthMinContribution', active.minimum_contribution ?? 0);
+            setVal('philhealthMaxContribution', active.maximum_contribution ?? 0);
+            setVal('philhealthEmployeeShare', active.employee_share_rate ?? 0);
+
+            currentId = active.id ?? null;
+        } catch (e) {
+            console.warn('Failed to load PhilHealth config:', e);
+        }
+    }
+
+    async function handleSave() {
         const payload = {
             effective_from:       val('philhealthEffectiveFrom'),
             effective_to:         val('philhealthEffectiveTo') || null,
-            deduction_frequency:  val('philhealthDeductionSchedule'),
+            deduction_frequency:  val('philhealthDeductionSchedule') || null,
             premium_rate:         parseFloat(val('philhealthPremiumRate')) || 0,
             minimum_salary:       parseFloat(val('philhealthSalaryFloor')) || 0,
             maximum_salary:       parseFloat(val('philhealthSalaryCeiling')) || 0,
@@ -98,12 +168,29 @@ export function createPhilhealthForm({ panel, get }) {
             employee_share_rate:  parseFloat(val('philhealthEmployeeShare')) || 0,
         };
 
+        const errs = [];
+        if (!payload.effective_from) errs.push('Effective from is required.');
+        if (payload.maximum_salary > 0 && payload.maximum_salary < payload.minimum_salary)
+            errs.push('Salary Ceiling must be ≥ Salary Floor (or 0 for no cap).');
+        if (payload.premium_rate > 1) errs.push('Premium Rate must be ≤ 1 (e.g. 0.05 = 5%).');
+        if (payload.employee_share_rate > 1) errs.push('Employee share must be ≤ 1.');
+        if (errs.length) {
+            await showSaveError({ message: errs.join(', ') }, 'Invalid input');
+            return;
+        }
+
         try {
-            await contributionService.saveRow('philhealth', payload);
-            Swal.fire({ icon: 'success', title: 'Saved', text: 'PhilHealth configuration updated.', timer: 1800, showConfirmButton: false });
+            if (currentId) {
+                await contributionService.updateRow('philhealth', currentId, payload);
+            } else {
+                const res = await contributionService.saveRow('philhealth', payload);
+                currentId = res?.data?.id ?? null;
+            }
+            setEditing(false);
+            await loadConfig();                       // refresh from DB
+            await showSaveToast('Configuration Saved');
         } catch (e) {
-            const msg = e.data?.errors ? Object.values(e.data.errors).flat().join(', ') : e.message;
-            Swal.fire({ icon: 'error', title: 'Save failed', text: msg });
+            await showSaveError(e);
         }
     }
 
@@ -114,7 +201,7 @@ export function createPhilhealthForm({ panel, get }) {
             set('philhealthTestTotal', r.found ? peso(r.total) : 'No config');
             set('philhealthTestEe',    r.found ? peso(r.ee)    : '—');
             set('philhealthTestEr',    r.found ? peso(r.er)    : '—');
-        } catch (e) {
+        } catch {
             set('philhealthTestTotal', 'Error');
             set('philhealthTestEe', '');
             set('philhealthTestEr', '');
@@ -122,13 +209,47 @@ export function createPhilhealthForm({ panel, get }) {
     }
 
     function mount() {
+        get('philhealthEditButton')?.addEventListener('click', startEdit);
+        get('philhealthCancelButton')?.addEventListener('click', cancelEdit);
         get('philhealthSaveButton')?.addEventListener('click', handleSave);
         get('philhealthTestSalary')?.addEventListener('input', handleCompute);
+        setEditing(false);
+        loadConfig();                                 // ← load existing config from DB
+        handleCompute();
     }
 
     return { render, mount };
 }
 
+function phInput(id, label, type, value = '', opts = {}) {
+    const attrs = [
+        type === 'number' ? `step="${opts.step ?? '0.01'}"` : '',
+        value !== '' ? `value="${value}"` : '',
+        opts.placeholder ? `placeholder="${opts.placeholder}"` : '',
+    ].filter(Boolean).join(' ');
+    return `
+        <div>
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">${label}</label>
+            <input type="${type}" id="${id}" ${attrs}
+                class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600
+                       bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200 text-sm
+                       focus:outline-none focus:ring-2 focus:ring-green-500 transition-colors">
+        </div>
+    `;
+}
+
+function toggle(id, show) {
+    const el = document.getElementById(id);
+    if (el) el.style.display = show ? '' : 'none';
+}
 function val(id) { return document.getElementById(id)?.value ?? ''; }
+function setVal(id, v) { const el = document.getElementById(id); if (el) el.value = v ?? ''; }
 function set(id, v) { const el = document.getElementById(id); if (el) el.textContent = v; }
 function peso(n) { return 'PHP ' + Number(n).toFixed(2); }
+
+function toDateInputValue(v) {
+    if (!v) return '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+    const m = /^(\d{4}-\d{2}-\d{2})/.exec(String(v));
+    return m ? m[1] : '';
+}

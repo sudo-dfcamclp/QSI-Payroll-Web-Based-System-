@@ -74,7 +74,20 @@ class PayrollComputationService {
             }
         }
 
-        $deductions = $this->deductions->compute($rate, $config, $ctx, $e['gross_pay'], $e['basic_pay'], $period, $contributionOverrides, $inputs);
+        // ⬇️ CHANGED: pass absent_deduction and tardy_deduction
+        $deductions = $this->deductions->compute(
+            $rate,
+            $config,
+            $ctx,
+            $e['gross_pay'],
+            $e['basic_pay'],
+            $period,
+            $contributionOverrides,
+            $inputs,
+            $e['absent_deduction'],
+            $e['tardy_deduction']
+        );
+        // ⬆️ END CHANGE
 
         $taxableIncome = $e['gross_pay'];
         if (!empty($config->exclude_sss_pagibig_from_tax)) {

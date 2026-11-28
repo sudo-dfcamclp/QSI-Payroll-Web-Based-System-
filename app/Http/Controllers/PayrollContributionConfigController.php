@@ -5,10 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\PayrollSssConfig;
 use App\Models\PayrollPagibigConfig;
 use App\Models\PayrollPhilhealthConfig;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class PayrollContributionConfigController extends Controller
 {
@@ -87,25 +87,36 @@ class PayrollContributionConfigController extends Controller
     public function compute(Request $request, string $type)
     {
         $this->assertType($type);
+
         $validated = $request->validate([
             'salary' => 'required|numeric|min:0',
+            'as_of'  => 'nullable|date',
         ]);
 
         $salary = (float) $validated['salary'];
+        $asOf   = isset($validated['as_of']) ? Carbon::parse($validated['as_of']) : null;
+
         $result = match ($type) {
-            'sss'        => $this->computeSss($salary),
-            'pagibig'    => $this->computePagibig($salary),
-            'philhealth' => $this->computePhilhealth($salary),
+            'sss'        => $this->computeSss($salary, $asOf),
+            'pagibig'    => $this->computePagibig($salary, $asOf),
+            'philhealth' => $this->computePhilhealth($salary, $asOf),
         };
 
         return response()->json($result);
     }
 
-    private function computeSss(float $salary): array
+    private function computeSss(float $salary, ?Carbon $asOf = null): array
     {
+        $asOf = $asOf ?? now();
+
         $bracket = PayrollSssConfig::where('is_active', true)
             ->where('min_wage', '<=', $salary)
             ->where('max_wage', '>=', $salary)
+            ->where('effective_date', '<=', $asOf)
+            ->where(function ($q) use ($asOf) {
+                $q->whereNull('end_date')->orWhere('end_date', '>=', $asOf);
+            })
+            ->orderByDesc('effective_date')
             ->first();
 
         if (! $bracket) {
@@ -125,11 +136,18 @@ class PayrollContributionConfigController extends Controller
         ];
     }
 
-    private function computePagibig(float $salary): array
+    private function computePagibig(float $salary, ?Carbon $asOf = null): array
     {
+        $asOf = $asOf ?? now();
+
         $cfg = PayrollPagibigConfig::where('is_active', true)
             ->where('min_wage', '<=', $salary)
             ->where('max_wage', '>=', $salary)
+            ->where('effective_date', '<=', $asOf)
+            ->where(function ($q) use ($asOf) {
+                $q->whereNull('end_date')->orWhere('end_date', '>=', $asOf);
+            })
+            ->orderByDesc('effective_date')
             ->first();
 
         if (! $cfg) {
@@ -148,11 +166,13 @@ class PayrollContributionConfigController extends Controller
         ];
     }
 
-    private function computePhilhealth(float $salary): array
+    private function computePhilhealth(float $salary, ?Carbon $asOf = null): array
     {
-        $cfg = PayrollPhilhealthConfig::where('effective_from', '<=', now())
-            ->where(function ($q) {
-                $q->whereNull('effective_to')->orWhere('effective_to', '>=', now());
+        $asOf = $asOf ?? now();
+
+        $cfg = PayrollPhilhealthConfig::where('effective_from', '<=', $asOf)
+            ->where(function ($q) use ($asOf) {
+                $q->whereNull('effective_to')->orWhere('effective_to', '>=', $asOf);
             })
             ->orderByDesc('effective_from')
             ->first();
@@ -163,9 +183,13 @@ class PayrollContributionConfigController extends Controller
 
         $floor   = (float) $cfg->minimum_salary;
         $ceiling = (float) $cfg->maximum_salary;
-        $base    = max($floor, min($ceiling, $salary));
-        $rate    = (float) $cfg->premium_rate;
-        $eeRate  = (float) $cfg->employee_share_rate;
+
+        // 0 or negative ceiling = walang cap (use salary itself)
+        $effectiveCeiling = $ceiling > 0 ? $ceiling : $salary;
+
+        $base   = max($floor, min($effectiveCeiling, $salary));
+        $rate   = (float) $cfg->premium_rate;
+        $eeRate = (float) $cfg->employee_share_rate;
 
         $total = round($base * $rate, 2);
         $ee    = round($base * $eeRate, 2);

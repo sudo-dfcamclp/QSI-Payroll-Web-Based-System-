@@ -1,12 +1,20 @@
+// sss-form.js
 import { contributionService } from './contributionservice.js';
+import { openAddBracketModal } from './addmodal.js';
 
 export function createSssForm({ panel, get }) {
     function render() {
         return `
             <div class="space-y-4">
-                <h4 class="text-base font-semibold text-gray-800 dark:text-gray-100">SSS Contribution Table</h4>
+                <div class="flex items-center justify-between">
+                    <h4 class="text-base font-semibold text-gray-800 dark:text-gray-100">SSS Contribution Table</h4>
+                    <button type="button" id="sssAddBracketButton"
+                        class="px-3 py-1.5 rounded-lg bg-green-600 text-white text-sm font-medium hover:bg-green-700 cursor-pointer">
+                        + Add Bracket
+                    </button>
+                </div>
                 <div class="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
-                    <div class="overflow-x-auto overflow-y-auto max-h-[600px] scrollbar-thin">
+                    <div class="w-full max-w-full min-w-0 overflow-x-auto overflow-y-auto max-h-[250px] scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100 dark:scrollbar-thumb-gray-600 dark:scrollbar-track-gray-800">
                         <table class="w-full min-w-[2200px] text-sm">
                             <thead class="bg-gray-50 dark:bg-gray-800 sticky top-0 z-10">
                                 <tr>
@@ -33,9 +41,6 @@ export function createSssForm({ panel, get }) {
                             </tbody>
                         </table>
                     </div>
-                </div>
-                <div class="flex justify-end pt-2">
-                    <button type="button" id="sssSaveButton" class="px-4 py-2 rounded-lg bg-green-600 text-white text-sm font-medium hover:bg-green-700">Save SSS</button>
                 </div>
             </div>
         `;
@@ -75,35 +80,41 @@ export function createSssForm({ panel, get }) {
         }
     }
 
-    async function handleSave() {
-        const result = await Swal.fire({
-            title: 'Save SSS Configuration?',
-            text: 'This will affect contribution results for future payroll computations.',
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#16a34a',
-            cancelButtonColor: '#6b7280',
-            confirmButtonText: 'Yes, save it!',
-            cancelButtonText: 'No',
+    async function handleAddBracket() {
+        await openAddBracketModal({
+            type: 'sss',
+            fields: [
+                { key: 'min_wage',       label: 'Min Wage',       type: 'number', required: true, min: 0 },
+                { key: 'max_wage',       label: 'Max Wage',       type: 'number', required: true, min: 0 },
+                { key: 'credit',         label: 'Credit',         type: 'number', step: '0.01', min: 0 },
+                { key: 'ec_share',       label: 'EC Share',       type: 'number', step: '0.01', min: 0 },
+                { key: 'er_share',       label: 'ER Share',       type: 'number', required: true, step: '0.01', min: 0 },
+                { key: 'ee_share',       label: 'EE Share',       type: 'number', required: true, step: '0.01', min: 0 },
+                { key: 'med_er',         label: 'Med ER',         type: 'number', step: '0.01', min: 0 },
+                { key: 'er_total',       label: 'ER Total',       type: 'number', step: '0.01', min: 0 },
+                { key: 'med_ee',         label: 'Med EE',         type: 'number', step: '0.01', min: 0 },
+                { key: 'ee_total',       label: 'EE Total',       type: 'number', step: '0.01', min: 0 },
+                { key: 'grand_total',    label: 'Grand Total',    type: 'number', step: '0.01', min: 0 },
+                { key: 'bracket',        label: 'Bracket',        type: 'text' },
+                { key: 'effective_date', label: 'Effective Date', type: 'date',   required: true },
+                { key: 'end_date',       label: 'End Date',       type: 'date' },
+                { key: 'is_active',      label: 'Active',         type: 'checkbox', default: true },
+            ],
+            validate: (p) => {
+                const errs = [];
+                if (p.max_wage != null && p.min_wage != null && p.max_wage < p.min_wage)
+                    errs.push('Max Wage must be ≥ Min Wage.');
+                if (p.end_date && p.effective_date && p.end_date < p.effective_date)
+                    errs.push('End Date must be ≥ Effective Date.');
+                return errs;
+            },
+            onSaved: loadTable,
         });
-        if (!result.isConfirmed) return;
-
-        try {
-            await contributionService.saveRow('sss', {
-                min_wage: 4000, max_wage: 4249.99,
-                ee_share: 180, er_share: 380, ec_share: 30,
-                effective_date: '2024-01-01', is_active: true,
-            });
-            Swal.fire({ icon: 'success', title: 'Saved', text: 'SSS configuration updated.', timer: 1800, showConfirmButton: false });
-            await loadTable();
-        } catch (e) {
-            Swal.fire({ icon: 'error', title: 'Save failed', text: e.message });
-        }
     }
 
     function mount() {
         loadTable();
-        get('sssSaveButton')?.addEventListener('click', handleSave);
+        get('sssAddBracketButton')?.addEventListener('click', handleAddBracket);
     }
 
     return { render, mount };

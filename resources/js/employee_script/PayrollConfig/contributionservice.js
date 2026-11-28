@@ -1,3 +1,5 @@
+// contributionservice.js
+
 const CSRF_TOKEN = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 const APP_URL = () => document.querySelector('meta[name="app-url"]')?.getAttribute('content') || '';
 
@@ -14,12 +16,12 @@ async function request(path, options = {}) {
         },
         credentials: 'same-origin',
     };
-    
+
     const res = await fetch(url, { ...defaults, ...options });
     const text = await res.text();
     let data;
     try { data = text ? JSON.parse(text) : {}; } catch { data = { raw: text }; }
-    
+
     if (!res.ok) {
         const err = new Error(data.message || `Request failed (${res.status})`);
         err.status = res.status;
@@ -29,29 +31,42 @@ async function request(path, options = {}) {
     return data;
 }
 
+const BASE = '/api/payroll/configuration';
+
 export const contributionService = {
+    /** GET /api/payroll/configuration/{type} */
     fetchTable(type) {
-        return request(`/api/payroll/configuration/${type}`);
+        return request(`${BASE}/${type}`);
     },
+
+    /** POST /api/payroll/configuration/{type} */
     saveRow(type, payload) {
-        return request(`/api/payroll/configuration/${type}`, {
+        return request(`${BASE}/${type}`, {
             method: 'POST',
             body: JSON.stringify(payload),
         });
     },
+
+    /** PUT /api/payroll/configuration/{type}/{id} */
     updateRow(type, id, payload) {
-        return request(`/api/payroll/configuration/${type}/${id}`, {
+        return request(`${BASE}/${type}/${id}`, {
             method: 'PUT',
             body: JSON.stringify(payload),
         });
     },
+
+    /** DELETE /api/payroll/configuration/{type}/{id} */
     deleteRow(type, id) {
-        return request(`/api/payroll/configuration/${type}/${id}`, { method: 'DELETE' });
+        return request(`${BASE}/${type}/${id}`, { method: 'DELETE' });
     },
-    compute(type, salary) {
-        return request(`/api/payroll/configuration/${type}/compute`, {
+
+    /** POST /api/payroll/configuration/{type}/compute */
+    compute(type, salary, asOf = null) {
+        const body = { salary };
+        if (asOf) body.as_of = asOf;
+        return request(`${BASE}/${type}/compute`, {
             method: 'POST',
-            body: JSON.stringify({ salary }),
+            body: JSON.stringify(body),
         });
     },
 };
