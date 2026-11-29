@@ -84,7 +84,7 @@
         </div>
     </div>
     <!-- Payroll Form -->
-   <div id="payrollTransactionView" class="hidden" data-employees-url="{{ route('payroll.employees') }}" data-compute-url="{{ route('payroll.compute.preview') }}" data-payroll-retrieval-url="{{ route('payroll.saved') }}" data-save-url="{{ route('payroll.save') }}">
+   <div id="payrollTransactionView" class="hidden" data-employees-url="{{ route('payroll.employees') }}" data-compute-url="{{ route('payroll.compute.preview') }}" data-payroll-retrieval-url="{{ route('payroll.saved') }}" data-save-url="{{ route('payroll.save') }}" data-report-url="{{ url('/api/payroll/report/export') }}">
      <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <!-- Back Button -->
             <div class="flex items-center">
@@ -486,10 +486,9 @@
                         </button>
                     </div>
 
-                    <!-- Deductions Table (scrollable) -->
-                    <div class="payroll-deduction-scroll-wrapper max-h-64 overflow-y-auto overflow-x-hidden rounded-lg border border-gray-200 dark:border-gray-700">
+                    <div class="payroll-deduction-scroll-wrapper max-h-64 overflow-y-auto overflow-x-hidden rounded-md scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100 dark:scrollbar-thumb-gray-600 dark:scrollbar-track-gray-800">
                         <table class="w-full text-left text-sm">
-                            <thead class="sticky top-0 z-10 bg-gray-50 text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-900 dark:text-gray-400">
+                            <thead class="sticky top-0 z-10 bg-gray-50 text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-900 dark:text-gray-100">
                                 <tr>
                                     <th class="px-4 py-3 font-semibold">Deduction Type</th>
                                     <th class="px-4 py-3 text-right font-semibold">Amount</th>
@@ -549,11 +548,12 @@
                     </div>
                 </section>
                                             <!-- Bottom Action Buttons -->
+                <!-- Bottom Action Buttons -->
                 <div class="flex flex-col gap-3 sm:flex-row sm:justify-end mt-4 mb-8">
-                    <button type="button" id="payrollPrintButton" class="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-600 shadow-sm transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700">
-                        <i class="fa-solid fa-print"></i>Print
+                    <button type="button" id="payrollGenerateReportButton" class="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-600 shadow-sm transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 cursor-pointer">
+                        <i class="fa-solid fa-file-excel text-green-600"></i>Generate Report
                     </button>
-                    <button type="button" id="payrollSaveButton" class="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-lg bg-green-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900">
+                    <button type="button" id="payrollSaveButton" class="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-lg bg-green-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900 cursor-pointer">
                         <i class="fa-solid fa-floppy-disk"></i>Save Payroll
                     </button>
                 </div>

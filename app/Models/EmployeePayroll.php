@@ -4,10 +4,12 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class EmployeePayroll extends Model
 {
     protected $table = 'employee_payroll';
+
     protected $primaryKey = 'payroll_id';
 
     protected $fillable = [
@@ -113,6 +115,7 @@ class EmployeePayroll extends Model
         'days_absent' => 'decimal:2',
         'tardy_hrs' => 'decimal:2',
         'excess_sun_sp_hrs' => 'decimal:2',
+
         'basic_pay' => 'decimal:2',
         'ot_pay' => 'decimal:2',
         'excess_ot_pay' => 'decimal:2',
@@ -139,6 +142,7 @@ class EmployeePayroll extends Model
         'meal_allow' => 'decimal:2',
         'transpo_allow' => 'decimal:2',
         'gross_pay' => 'decimal:2',
+
         'absent_ded' => 'decimal:2',
         'tardy_ded' => 'decimal:2',
         'over_under_pay' => 'decimal:2',
@@ -153,15 +157,18 @@ class EmployeePayroll extends Model
         'wtax' => 'decimal:2',
         'total_ded' => 'decimal:2',
         'net_pay' => 'decimal:2',
+
         'deduct_sss' => 'boolean',
         'deduct_pagibig' => 'boolean',
         'deduct_philhealth' => 'boolean',
         'deduct_meal' => 'boolean',
         'deduct_vale' => 'boolean',
         'deduct_tax' => 'boolean',
+
         'pay_flag_1' => 'boolean',
         'pay_flag_2' => 'boolean',
-        'payroll_status' => 'string',   // ← bagong cast
+
+        'payroll_status' => 'string',
         'entry_date' => 'datetime',
     ];
 
@@ -216,16 +223,40 @@ class EmployeePayroll extends Model
 
     public function period(): BelongsTo
     {
-        return $this->belongsTo(PayrollPeriod::class, 'period_id', 'period_id');
+        return $this->belongsTo(
+            PayrollPeriod::class,
+            'period_id',
+            'period_id'
+        );
     }
 
     public function client(): BelongsTo
     {
-        return $this->belongsTo(ClientMaster::class, 'client_id', 'client_id');
+        return $this->belongsTo(
+            ClientMaster::class,
+            'client_id',
+            'client_id'
+        );
     }
 
     public function employee(): BelongsTo
     {
-        return $this->belongsTo(EmployeeMaster::class, 'emp_id', 'emp_id');
+        return $this->belongsTo(
+            EmployeeMaster::class,
+            'emp_id',
+            'emp_id'
+        );
+    }
+
+    /**
+     * Itemized Other Deduction snapshots for this payroll.
+     */
+    public function deductionSnapshots(): HasMany
+    {
+        return $this->hasMany(
+            EmployeePayrollDeduction::class,
+            'employee_payroll_id',
+            'payroll_id'
+        );
     }
 }

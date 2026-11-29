@@ -520,4 +520,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
     handleResponsiveLayout();
 
+    // Clear tab storage on logout (preserve theme & sidebar state)
+    document.querySelectorAll('form[action*="logout"]').forEach(form => {
+        form.addEventListener('submit', () => {
+            Object.keys(localStorage).forEach(key => {
+                if (
+                    key.startsWith('laravel_epayroll_open_tabs') ||
+                    key.startsWith('laravel_epayroll_active_tab')
+                ) {
+                    localStorage.removeItem(key);
+                }
+            });
+
+            Object.keys(sessionStorage).forEach(key => {
+                if (
+                    key.startsWith('epayroll:module:payroll') ||
+                    key.startsWith('payroll_form_')
+                ) {
+                    sessionStorage.removeItem(key);
+                }
+            });
+        });
+    });
+
 });

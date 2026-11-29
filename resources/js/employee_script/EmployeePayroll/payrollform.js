@@ -23,6 +23,7 @@ export function initializePayrollForm(ctx, options = {}) {
     if (options.computeUrl) view.dataset.computeUrl = options.computeUrl;
     if (options.payrollRetrievalUrl) view.dataset.payrollRetrievalUrl = options.payrollRetrievalUrl;
     if (options.saveUrl) view.dataset.saveUrl = options.saveUrl;
+    if (options.reportUrl) view.dataset.reportUrl = options.reportUrl;
 
     // Client header
     if (get('payrollClientName')) get('payrollClientName').value = clientName;
@@ -242,7 +243,137 @@ export function initializePayrollForm(ctx, options = {}) {
             if (event.target.matches('input, select, textarea')) persistState();
         });
         get('payrollRefreshButton')?.addEventListener('click', () => window.location.reload());
-        get('payrollPrintButton')?.addEventListener('click', () => window.print());
+        
+        // ✅ UPDATED: Generate Report Button Logic with Fast Fake Progress
+        get('payrollGenerateReportButton')?.addEventListener('click', async () => {
+            if (!clientId || !periodId) {
+                Swal.fire({ icon: 'warning', title: 'Missing Data', text: 'Please select a client and cutoff first.' });
+                return;
+            }
+
+            // ✅ Checkpoints — mabilis mag-jump 1 → 25 → 50 → 75 → 100
+            // Tapos hold sa 100% hanggang matapos ang backend
+            const checkpoints = [
+                { percent: 1,   delay: 0,    msg: 'Initializing...' },
+                { percent: 25,  delay: 400,  msg: 'Loading payroll records...' },
+                { percent: 50,  delay: 900,  msg: 'Processing employees...' },
+                { percent: 75,  delay: 1700, msg: 'Computing totals...' },
+                { percent: 100, delay: 2600, msg: 'Finalizing file...' },
+            ];
+
+            const timeoutIds = [];
+
+            Swal.fire({
+                title: '<span class="text-lg font-semibold text-gray-800 dark:text-gray-100">Processing Excel file...</span>',
+                html: `
+                    <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-4 mt-3 overflow-hidden">
+                        <div id="swal-progress-bar" class="bg-green-600 h-4 rounded-full transition-all duration-300 ease-out" style="width: 0%"></div>
+                    </div>
+                    <p id="swal-progress-text" class="text-sm font-bold text-green-600 dark:text-green-400 mt-2">0%</p>
+                    <p id="swal-progress-msg" class="text-xs text-gray-500 dark:text-gray-400 mt-1">Starting...</p>
+                `,
+                allowOutsideClick: false,
+                allowEscapeKey: false,
+                showConfirmButton: false,
+                didOpen: () => {
+                    const progressBar = document.getElementById('swal-progress-bar');
+                    const progressText = document.getElementById('swal-progress-text');
+                    const progressMsg = document.getElementById('swal-progress-msg');
+
+                    checkpoints.forEach(({ percent, delay, msg }) => {
+                        const id = setTimeout(() => {
+                            if (progressBar) progressBar.style.width = `${percent}%`;
+                            if (progressText) progressText.textContent = `${percent}%`;
+                            if (progressMsg && msg) progressMsg.textContent = msg;
+                        }, delay);
+                        timeoutIds.push(id);
+                    });
+
+                    // ✅ Subtle "still working" hint pag na-hold sa 100%
+                    const holdId = setTimeout(() => {
+                        if (progressMsg && progressText?.textContent === '100%') {
+                            progressMsg.textContent = 'Almost done, wrapping up...';
+                        }
+                    }, 4000);
+                    timeoutIds.push(holdId);
+
+                    // Store timeout IDs para ma-clear later
+                    Swal.getPopup().dataset.timeoutIds = JSON.stringify(timeoutIds);
+                }
+            });
+
+            const clearAllTimeouts = () => {
+                try {
+                    const ids = JSON.parse(Swal.getPopup()?.dataset.timeoutIds || '[]');
+                    ids.forEach(id => clearTimeout(id));
+                } catch (_) { /* noop */ }
+            };
+
+            try {
+                const reportUrl = view.dataset.reportUrl;
+                if (!reportUrl) throw new Error('Report URL is not configured.');
+
+                const url = new URL(reportUrl, window.location.origin);
+                url.searchParams.set('client_id', clientId);
+                url.searchParams.set('period_id', periodId);
+
+                const response = await fetch(url.toString(), {
+                    method: 'GET',
+                    headers: {
+                        'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
+                    },
+                    credentials: 'same-origin'
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({}));
+                    throw new Error(errorData.message || 'Failed to generate report.');
+                }
+
+                // ✅ Force 100% agad kung nauna pa matapos ang backend
+                clearAllTimeouts();
+                const progressBar = document.getElementById('swal-progress-bar');
+                const progressText = document.getElementById('swal-progress-text');
+                const progressMsg = document.getElementById('swal-progress-msg');
+                if (progressBar) progressBar.style.width = '100%';
+                if (progressText) progressText.textContent = '100%';
+                if (progressMsg) progressMsg.textContent = 'Done!';
+
+                // Trigger browser download
+                const blob = await response.blob();
+                const downloadUrl = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = downloadUrl;
+                a.download = `Payroll_Report_Client${clientId}_Period${periodId}.xlsx`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                window.URL.revokeObjectURL(downloadUrl);
+
+                // Close progress Swal and show success
+                Swal.close();
+                Swal.fire({ 
+                    icon: 'success', 
+                    title: 'Success', 
+                    text: 'Report downloaded successfully.', 
+                    timer: 2000, 
+                    showConfirmButton: false 
+                });
+
+            } catch (error) {
+                console.error('Report generation error:', error);
+                clearAllTimeouts();
+                
+                Swal.close();
+                Swal.fire({ 
+                    icon: 'error', 
+                    title: 'Error', 
+                    text: error.message || 'An error occurred while generating the report.' 
+                });
+            }
+        });
+
         get('payrollEmployeeSearch')?.addEventListener('input', event => filterEmployees(event.target, get('payrollPendingEmployees')));
         get('payrollDoneSearch')?.addEventListener('input', event => filterEmployees(event.target, get('payrollDoneEmployees')));
         get('payrollSaveButton')?.addEventListener('click', async () => {

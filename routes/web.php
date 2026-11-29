@@ -14,6 +14,7 @@ use App\Http\Controllers\PayrollCutoffController;
 use App\Http\Controllers\PayrollEmployeeController;
 use App\Http\Controllers\PayrollComputationController;
 use App\Http\Controllers\PayrollContributionConfigController;
+use App\Http\Controllers\PayrollReportController;
 
 // Login page
 Route::get('/login', function () {
@@ -246,6 +247,9 @@ Route::middleware('auth')->group(function () {
         '/api/employee-payroll/{payrollId}/reopen',
         [PayrollComputationController::class, 'reopen']
     )->name('payroll.reopen');
+
+    Route::get('/api/payroll/report/export', [PayrollReportController::class, 'export'])
+    ->name('payroll.report.export');
 
     // =========================================================
     // PAYROLL CONTRIBUTION CONFIG (SSS, Pag-IBIG, PhilHealth)

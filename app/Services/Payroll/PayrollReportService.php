@@ -1,0 +1,461 @@
+<?php
+
+namespace App\Services\Payroll;
+
+use App\Models\EmployeePayroll;
+use App\Models\ClientMaster;
+use App\Models\PayrollPeriod;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+
+class PayrollReportService
+{
+    private array $columnConfig = [
+        ['key' => 'cellphone',          'h1' => 'Cellphone',        'h2' => 'Number',       'type' => 'text',   'width' => 13, 'total' => false],
+        ['key' => 'employee_name',      'h1' => 'Employee',         'h2' => 'Name',         'type' => 'text',   'width' => 17, 'total' => false],
+        ['key' => 'tax_status',         'h1' => 'Tax',              'h2' => 'Status',       'type' => 'text',   'width' => 5,  'total' => false],
+        ['key' => 'daily_rate',         'h1' => 'Daily',            'h2' => 'Rate',         'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'reg_days',           'h1' => 'Reg.',             'h2' => 'Days',         'type' => 'money',  'width' => 5,  'total' => true],
+        ['key' => 'basic_pay',          'h1' => 'This Pay',         'h2' => 'Period',       'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'absent_deduction',   'h1' => 'Absent',           'h2' => 'Deduction',    'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'tardiness_hours',    'h1' => 'Tardiness',        'h2' => 'Hours',        'type' => 'number', 'width' => 8,  'total' => true],
+        ['key' => 'tardiness_deduction','h1' => 'Tardiness',        'h2' => 'Deduction',    'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'reg_ot_hours',       'h1' => 'Reg OT',           'h2' => 'Hours',        'type' => 'number', 'width' => 6,  'total' => true],
+        ['key' => 'reg_ot_amount',      'h1' => 'Reg OT',           'h2' => 'Amount',       'type' => 'money',  'width' => 6,  'total' => true],
+        ['key' => 'night_diff_hours',   'h1' => 'Night Diff',       'h2' => 'Hours',        'type' => 'number', 'width' => 8,  'total' => true],
+        ['key' => 'night_diff_amount',  'h1' => 'Night Diff',       'h2' => 'Amount',       'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'rest_day_hours',     'h1' => 'Rest Day',         'h2' => 'Hours',        'type' => 'number', 'width' => 8,  'total' => true],
+        ['key' => 'rest_day_amount',    'h1' => 'Rest Day',         'h2' => 'Amount',       'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'rest_day_ot_hours',  'h1' => 'Rest Day OT',      'h2' => 'Hours',        'type' => 'number', 'width' => 8,  'total' => true],
+        ['key' => 'rest_day_ot_amount', 'h1' => 'Rest Day OT',      'h2' => 'Amount',       'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'spl_hol_hours',      'h1' => 'Spl Hol.',         'h2' => 'Hours',        'type' => 'number', 'width' => 8,  'total' => true],
+        ['key' => 'spl_hol_amount',     'h1' => 'Spl Hol.',         'h2' => 'Amount',       'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'spl_hol_ot_hours',   'h1' => 'Spl Hol. OT',      'h2' => 'Hours',        'type' => 'number', 'width' => 8,  'total' => true],
+        ['key' => 'spl_hol_ot_amount',  'h1' => 'Spl Hol. OT',      'h2' => 'Amount',       'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'spl_hol_rd_hours',   'h1' => 'Spl Hol. RD',      'h2' => 'Hours',        'type' => 'number', 'width' => 8,  'total' => true],
+        ['key' => 'spl_hol_rd_amount',  'h1' => 'Spl Hol. RD',      'h2' => 'Amount',       'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'spl_hol_rd_ot_hours','h1' => 'Spl Hol. RD OT',   'h2' => 'Hours',        'type' => 'number', 'width' => 8,  'total' => true],
+        ['key' => 'spl_hol_rd_ot_amt',  'h1' => 'Spl Hol. RD OT',   'h2' => 'Amount',       'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'lgl_hol_hours',      'h1' => 'Lgl Hol.',         'h2' => 'Hours',        'type' => 'number', 'width' => 8,  'total' => true],
+        ['key' => 'lgl_hol_amount',     'h1' => 'Lgl Hol.',         'h2' => 'Amount',       'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'lgl_hol_ot_hours',   'h1' => 'Lgl Hol. OT',      'h2' => 'Hours',        'type' => 'number', 'width' => 8,  'total' => true],
+        ['key' => 'lgl_hol_ot_amount',  'h1' => 'Lgl Hol. OT',      'h2' => 'Amount',       'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'lgl_hol_rd_hours',   'h1' => 'Lgl Hol. RD',      'h2' => 'Hours',        'type' => 'number', 'width' => 8,  'total' => true],
+        ['key' => 'lgl_hol_rd_amount',  'h1' => 'Lgl Hol. RD',      'h2' => 'Amount',       'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'lgl_hol_rd_ot_hrs',  'h1' => 'Lgl Hol. RD OT',   'h2' => 'Hours',        'type' => 'number', 'width' => 8,  'total' => true],
+        ['key' => 'lgl_hol_rd_ot_amt',  'h1' => 'Lgl Hol. RD OT',   'h2' => 'Amount',       'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'allowance',          'h1' => 'Allowance',        'h2' => '',             'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'load_allowance',     'h1' => 'Load',             'h2' => 'Allowance',    'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'meal_allowance',     'h1' => 'Meal',             'h2' => 'Allowance',    'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'transpo_allowance',  'h1' => 'Transpo',          'h2' => 'Allowance',    'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'salary_adjustment',  'h1' => 'Salary',           'h2' => 'Adjustment',   'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'incentive_amount',   'h1' => 'Incentive',        'h2' => 'Amount',       'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'ecola_payment',      'h1' => 'E-cola/Allow.',    'h2' => 'Payment',      'type' => 'money',  'width' => 10, 'total' => true],
+        ['key' => 'gross_pay',          'h1' => 'GROSS PAY',        'h2' => '',             'type' => 'money',  'width' => 9,  'total' => true],
+        ['key' => 'wtax_amount',        'h1' => 'WTAX',             'h2' => 'Amount',       'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'sss_ee',             'h1' => 'Mandatory:',       'h2' => 'SSS',          'type' => 'money',  'width' => 6,  'total' => true],
+        ['key' => 'philhealth_ee',      'h1' => 'Mandatory:',       'h2' => 'PhilHealth',   'type' => 'money',  'width' => 7,  'total' => true],
+        ['key' => 'pagibig_ee',         'h1' => 'Mandatory:',       'h2' => 'Pag-ibig',     'type' => 'money',  'width' => 6,  'total' => true],
+        ['key' => 'auto_savings',       'h1' => 'Auto',             'h2' => 'Savings',      'type' => 'money',  'width' => 7,  'total' => true],
+        ['key' => 'placement_fee',      'h1' => 'Placement',        'h2' => 'Fee',          'type' => 'money',  'width' => 7,  'total' => true],
+        ['key' => 'misc_fee',           'h1' => 'Misc.',            'h2' => 'Fee',          'type' => 'money',  'width' => 7,  'total' => true],
+        ['key' => 'atm_card',           'h1' => 'ATM',              'h2' => 'Card',         'type' => 'money',  'width' => 7,  'total' => true],
+        ['key' => 'insurance',          'h1' => 'Insurance',        'h2' => '',             'type' => 'money',  'width' => 7,  'total' => true],
+        ['key' => 'courier_bill',       'h1' => 'Courier',          'h2' => 'Bill',         'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'electrical_bill',    'h1' => 'Electrical',       'h2' => 'Bill',         'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'water_bill',         'h1' => 'Water',            'h2' => 'Bill',         'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'uniform_charges',    'h1' => 'Uniform',          'h2' => 'Charges',      'type' => 'money',  'width' => 7,  'total' => true],
+        ['key' => 'medical',            'h1' => 'Medical',          'h2' => '',             'type' => 'money',  'width' => 7,  'total' => true],
+        ['key' => 'staff_house',        'h1' => 'Staff',            'h2' => 'House',        'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'canteen',            'h1' => 'Canteen',          'h2' => '',             'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'meal',               'h1' => 'Meal',             'h2' => '',             'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'rice_loan',          'h1' => 'Rice',             'h2' => 'Loan',         'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'salary_loan',        'h1' => 'Salary',           'h2' => 'Loan',         'type' => 'money',  'width' => 7,  'total' => true],
+        ['key' => 'sss_loan',           'h1' => 'SSS',              'h2' => 'Loan',         'type' => 'money',  'width' => 7,  'total' => true],
+        ['key' => 'pbig_loan',          'h1' => 'PBIG',             'h2' => 'Loan',         'type' => 'money',  'width' => 7,  'total' => true],
+        ['key' => 'vale_loan',          'h1' => 'Vale',             'h2' => 'Loan',         'type' => 'money',  'width' => 7,  'total' => true],
+        ['key' => 'over_under_pay',     'h1' => 'Over/Under',       'h2' => 'Pay',          'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'adjustment_audit',   'h1' => 'Adjustment',       'h2' => 'Audit',        'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'variances',          'h1' => 'Variances',        'h2' => '',             'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'other_ded',          'h1' => 'Other',            'h2' => 'Ded.',         'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'sss_calamity',       'h1' => 'SSS',              'h2' => 'Calamity',     'type' => 'money',  'width' => 9,  'total' => true],
+        ['key' => 'pbig_calamity',      'h1' => 'PBIG',             'h2' => 'Calamity',     'type' => 'money',  'width' => 9,  'total' => true],
+        ['key' => 'total_deduction',    'h1' => 'TOTAL',            'h2' => 'Deduction',    'type' => 'money',  'width' => 16, 'total' => true],
+        ['key' => 'net_pay',            'h1' => 'NET PAY',          'h2' => '',             'type' => 'money',  'width' => 9,  'total' => true],
+        ['key' => 'account_no',         'h1' => 'Account',          'h2' => 'Number',       'type' => 'text',   'width' => 18, 'total' => false],
+        ['key' => 'month13_payment',    'h1' => '13thMonth',        'h2' => 'Payment',      'type' => 'money',  'width' => 7,  'total' => true],
+        ['key' => 'sss_er',             'h1' => 'Employer:',        'h2' => 'SSS',          'type' => 'money',  'width' => 7,  'total' => true],
+        ['key' => 'ec_er',              'h1' => 'Employer:',        'h2' => 'EC',           'type' => 'money',  'width' => 7,  'total' => true],
+        ['key' => 'philhealth_er',      'h1' => 'Employer:',        'h2' => 'PhilHealth',   'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'pagibig_er',         'h1' => 'Employer:',        'h2' => 'Pag-ibig',     'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'agency_charge',      'h1' => 'TOTAL',            'h2' => 'Charges',      'type' => 'money',  'width' => 13, 'total' => true],
+        ['key' => 'total_charges_calc', 'h1' => 'TOTAL',            'h2' => 'Charges',      'type' => 'formula','width' => 13, 'total' => false],
+        ['key' => 'gross_billing_calc', 'h1' => 'GROSS',            'h2' => 'BILLING',      'type' => 'formula','width' => 13, 'total' => false],
+        ['key' => 'control_no',         'h1' => 'Control',          'h2' => 'No.',          'type' => 'text',   'width' => 13, 'total' => false],
+        ['key' => 'sss_no',             'h1' => 'SSS',              'h2' => 'No.',          'type' => 'text',   'width' => 13, 'total' => false],
+        ['key' => 'philhealth_no',      'h1' => 'Philhealth',       'h2' => 'No.',          'type' => 'text',   'width' => 13, 'total' => false],
+        ['key' => 'pagibig_no',         'h1' => 'Pagibig',          'h2' => 'No.',          'type' => 'text',   'width' => 13, 'total' => false],
+        ['key' => 'tax_id_no',          'h1' => 'Tax ID',           'h2' => 'No.',          'type' => 'text',   'width' => 13, 'total' => false],
+    ];
+
+    public function generateSpreadsheet(int $clientId, int $periodId): Spreadsheet
+    {
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Payroll Report');
+
+        $period = PayrollPeriod::findOrFail($periodId);
+        $client = ClientMaster::findOrFail($clientId);
+
+        // ✅ Eager load deductionSnapshots + deductionType
+        $payrolls = EmployeePayroll::with([
+            'employee.basicRates' => function ($query) {
+                $query->orderBy('effective_date', 'desc')->limit(1);
+            },
+            'deductionSnapshots.deductionType',
+        ])
+            ->where('client_id', $clientId)
+            ->where('period_id', $periodId)
+            ->get();
+
+        if ($payrolls->isEmpty()) {
+            throw new \Exception('No payroll records found for this client and period.');
+        }
+
+        // Title Cells
+        $sheet->setCellValue('A2', strtoupper($client->client_name ?? 'CLIENT NAME'));
+        $sheet->getStyle('A2')->getFont()->setName('Arial')->setSize(14)->setBold(true);
+
+        $startDate = \Carbon\Carbon::parse($period->start_date)->format('M d');
+        $endDate = \Carbon\Carbon::parse($period->end_date)->format('M d, Y');
+        $sheet->setCellValue('A3', "Payroll Summary Report for Cut-Off {$startDate} - {$endDate}");
+        $sheet->getStyle('A3')->getFont()->setName('Arial')->setSize(10);
+
+        $sheet->setCellValue('BR1', '');
+        $sheet->getStyle('BR1')->getFont()->setName('Arial')->setSize(14)->setBold(true);
+
+        $sheet->setCellValue('BR3', '');
+        $sheet->getStyle('BR3')->getFont()->setName('Arial')->setSize(8);
+
+        $sheet->setCellValue('BR4', now()->format('m/d/Y'));
+        $sheet->getStyle('BR4')->getFont()->setName('Arial')->setSize(8);
+
+        // Headers
+        $colIndex = 1;
+        foreach ($this->columnConfig as $config) {
+            $colLetter = $this->getColumnLetter($colIndex);
+            $sheet->setCellValue("{$colLetter}5", $config['h1'] . ($config['h2'] ? "\n" . $config['h2'] : ''));
+            $sheet->getColumnDimension($colLetter)->setWidth($config['width']);
+            $colIndex++;
+        }
+
+        $lastColLetter = $this->getColumnLetter(count($this->columnConfig));
+        $headerRange = "A5:{$lastColLetter}6";
+
+        $sheet->getStyle($headerRange)->getFont()->setName('Arial')->setSize(8)->setBold(true);
+        $sheet->getStyle($headerRange)->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FFD3D3D3');
+        $sheet->getStyle($headerRange)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER)->setVertical(Alignment::VERTICAL_CENTER)->setWrapText(true);
+        $sheet->getStyle($headerRange)->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+
+        $sheet->mergeCells('AQ5:AS5');
+        $sheet->setCellValue('AQ5', 'Mandatory');
+        $sheet->mergeCells('BV5:BY5');
+        $sheet->setCellValue('BV5', 'Employer');
+        $sheet->mergeCells('BZ5:CA6');
+        $sheet->setCellValue('BZ5', "TOTAL\nCharges");
+
+        // Data Rows
+        $dataStartRow = 7;
+        $rowNum = $dataStartRow;
+
+        foreach ($payrolls as $payroll) {
+            $emp = $payroll->employee;
+            $colIndex = 1;
+
+            foreach ($this->columnConfig as $config) {
+                $colLetter = $this->getColumnLetter($colIndex);
+                $value = $this->extractValue($payroll, $emp, $config['key'], $rowNum, $lastColLetter);
+
+                if ($config['type'] === 'text') {
+                    $sheet->setCellValueExplicit("{$colLetter}{$rowNum}", (string)$value, DataType::TYPE_STRING);
+                } elseif ($config['type'] === 'formula') {
+                    $sheet->setCellValue("{$colLetter}{$rowNum}", $value);
+                } else {
+                    $sheet->setCellValue("{$colLetter}{$rowNum}", (float)$value);
+                }
+                $colIndex++;
+            }
+            $rowNum++;
+        }
+
+        $lastDataRow = $rowNum - 1;
+        $totalRow = $lastDataRow + 2;
+
+        // Number Formatting
+        foreach ($this->columnConfig as $index => $config) {
+            $colLetter = $this->getColumnLetter($index + 1);
+            $range = "{$colLetter}{$dataStartRow}:{$colLetter}{$lastDataRow}";
+
+            if ($config['type'] === 'money') {
+                $sheet->getStyle($range)->getNumberFormat()->setFormatCode('#,##0.00_);(#,##0.00)');
+            } elseif ($config['type'] === 'text') {
+                $sheet->getStyle($range)->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
+            }
+            $sheet->getStyle($range)->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+        }
+
+        // Total Row
+        $sheet->setCellValue("A{$totalRow}", $payrolls->count());
+        $sheet->setCellValue("B{$totalRow}", 'TOTAL');
+        $sheet->getStyle("A{$totalRow}:B{$totalRow}")->getFont()->setBold(true);
+
+        foreach ($this->columnConfig as $index => $config) {
+            if ($config['total']) {
+                $colLetter = $this->getColumnLetter($index + 1);
+                $sheet->setCellValue("{$colLetter}{$totalRow}", "=SUM({$colLetter}{$dataStartRow}:{$colLetter}{$lastDataRow})");
+            }
+        }
+
+        $sheet->getStyle("A{$totalRow}:{$lastColLetter}{$totalRow}")->getFont()->setBold(true);
+        $sheet->getStyle("A{$totalRow}:{$lastColLetter}{$totalRow}")->getBorders()->getTop()->setBorderStyle(Border::BORDER_DOUBLE);
+
+        // ✅ AUTO-FIT COLUMN WIDTHS
+        $this->autoFitColumnWidths($sheet, $dataStartRow, $lastDataRow, $totalRow);
+
+        // Signature Block
+        $sigRow = $totalRow + 4;
+        $signatories = [
+            'B'  => 'Prepared by:',
+            'F'  => 'Checked by: _______________',
+            'AO' => 'Verified by: _______________',
+            'BR' => 'Approved by: _______________',
+            'BS' => 'Noted by: _______________',
+        ];
+
+        foreach ($signatories as $col => $text) {
+            $sheet->setCellValue("{$col}{$sigRow}", $text);
+            $sheet->getStyle("{$col}{$sigRow}")->getFont()->setName('Arial')->setSize(8)->setBold(true);
+            $sheet->getStyle("{$col}" . ($sigRow + 1))->getFont()->setName('Arial')->setSize(8);
+            $sheet->setCellValue("{$col}" . ($sigRow + 1), '_________________________');
+        }
+
+        // Page Setup
+        $sheet->getPageSetup()->setOrientation(\PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::ORIENTATION_LANDSCAPE);
+        $sheet->getPageSetup()->setFitToWidth(1);
+        $sheet->getPageSetup()->setFitToHeight(0);
+        $sheet->getPageSetup()->setPrintArea("A1:{$lastColLetter}" . ($sigRow + 2));
+        $sheet->setShowGridlines(false);
+
+        return $spreadsheet;
+    }
+
+    private function autoFitColumnWidths($sheet, int $dataStartRow, int $lastDataRow, int $totalRow): void
+    {
+        foreach ($this->columnConfig as $index => $config) {
+            $colLetter = $this->getColumnLetter($index + 1);
+
+            $maxLength = max(
+                strlen((string) $config['h1']),
+                strlen((string) $config['h2'])
+            );
+
+            for ($row = $dataStartRow; $row <= $lastDataRow; $row++) {
+                $cell = $sheet->getCell("{$colLetter}{$row}");
+                $value = $cell->getValue();
+
+                if (is_string($value) && str_starts_with($value, '=')) {
+                    $value = $cell->getCalculatedValue();
+                }
+
+                if ($config['type'] === 'money') {
+                    $formatted = number_format((float) $value, 2);
+                } else {
+                    $formatted = (string) $value;
+                }
+
+                $maxLength = max($maxLength, strlen($formatted));
+            }
+
+            if (!empty($config['total'])) {
+                $totalCell = $sheet->getCell("{$colLetter}{$totalRow}");
+                $totalValue = $totalCell->getCalculatedValue();
+                if ($config['type'] === 'money') {
+                    $maxLength = max($maxLength, strlen(number_format((float) $totalValue, 2)));
+                }
+            }
+
+            $isText = ($config['type'] === 'text');
+            $cap = $isText ? 55 : 30;
+
+            $finalWidth = min(max($maxLength + 2, $config['width']), $cap);
+            $sheet->getColumnDimension($colLetter)->setWidth($finalWidth);
+
+            if ($isText && ($maxLength + 2) > $cap) {
+                $range = "{$colLetter}{$dataStartRow}:{$colLetter}{$lastDataRow}";
+                $sheet->getStyle($range)->getAlignment()
+                    ->setWrapText(true)
+                    ->setVertical(Alignment::VERTICAL_CENTER);
+            }
+        }
+
+        foreach ($sheet->getRowDimensions() as $rowDimension) {
+            $rowDimension->setRowHeight(-1);
+        }
+    }
+
+    private function extractValue($payroll, $emp, string $key, int $rowNum, string $lastCol): mixed
+    {
+        if ($key === 'total_charges_calc') {
+            return "=BV{$rowNum}+BW{$rowNum}+BX{$rowNum}+BY{$rowNum}+BZ{$rowNum}";
+        }
+        if ($key === 'gross_billing_calc') {
+            return "=BZ{$rowNum}+CA{$rowNum}";
+        }
+
+        $dailyRate = 0.00;
+        if ($emp && $emp->basicRates && $emp->basicRates->count() > 0) {
+            $dailyRate = (float) ($emp->basicRates->first()->daily_rate ?? 0);
+        }
+
+        $formattedDailyRate = ($dailyRate == floor($dailyRate)) ? (int)$dailyRate : $dailyRate;
+
+        // ✅ PIVOT DEDUCTIONS from snapshot
+        $ded = $this->pivotDeductions($payroll);
+
+        $map = [
+            'cellphone'          => $emp->contact_no ?? '',
+            'employee_name'      => trim(($emp->last_name ?? '') . ', ' . ($emp->first_name ?? '') . ' ' . ($emp->middle_name ?? '')),
+            'tax_status'         => strtoupper($emp->civil_status ?? ''),
+            'daily_rate'         => $formattedDailyRate,
+            'reg_days'           => (float) ($payroll->days_present ?? 0),
+            'basic_pay'          => (float) ($payroll->basic_pay ?? 0),
+            'absent_deduction'   => (float) ($payroll->absent_ded ?? 0),
+            'tardiness_hours'    => (float) ($payroll->tardy_hrs ?? 0),
+            'tardiness_deduction'=> (float) ($payroll->tardy_ded ?? 0),
+            'reg_ot_hours'       => (float) ($payroll->ot_hrs ?? 0),
+            'reg_ot_amount'      => (float) ($payroll->ot_pay ?? 0),
+            'night_diff_hours'   => (float) ($payroll->night_diff_ot ?? 0),
+            'night_diff_amount'  => (float) ($payroll->night_diff_pay ?? 0),
+            'rest_day_hours'     => (float) ($payroll->rest_day_ot_hrs ?? 0),
+            'rest_day_amount'    => (float) ($payroll->rest_day_ot_pay ?? 0),
+            'rest_day_ot_hours'  => (float) ($payroll->sunday_ot ?? 0),
+            'rest_day_ot_amount' => (float) ($payroll->sunday_ot_pay ?? 0),
+            'spl_hol_hours'      => (float) ($payroll->sp_hol_days ?? 0),
+            'spl_hol_amount'     => (float) ($payroll->sp_hol_pay ?? 0),
+            'spl_hol_ot_hours'   => (float) ($payroll->sp_hol_ot_hrs ?? 0),
+            'spl_hol_ot_amount'  => (float) ($payroll->sp_hol_ot_pay ?? 0),
+            'spl_hol_rd_hours'   => (float) ($payroll->excess_sp_hol_ot_hrs ?? 0),
+            'spl_hol_rd_amount'  => (float) ($payroll->excess_sp_hol_ot_pay ?? 0),
+            'spl_hol_rd_ot_hours'=> (float) ($payroll->excess_sun_sp_hrs ?? 0),
+            'spl_hol_rd_ot_amt'  => (float) ($payroll->excess_sun_sp_pay ?? 0),
+            'lgl_hol_hours'      => (float) ($payroll->leg_hol_days ?? 0),
+            'lgl_hol_amount'     => (float) ($payroll->leg_hol_pay ?? 0),
+            'lgl_hol_ot_hours'   => (float) ($payroll->leg_hol_ot_hrs ?? 0),
+            'lgl_hol_ot_amount'  => (float) ($payroll->leg_hol_ot_pay ?? 0),
+            'lgl_hol_rd_hours'   => (float) ($payroll->excess_leg_hol_ot_hrs ?? 0),
+            'lgl_hol_rd_amount'  => (float) ($payroll->excess_leg_hol_ot_pay ?? 0),
+            'lgl_hol_rd_ot_hrs'  => (float) ($payroll->excess_sun_leg_ot_hrs ?? 0),
+            'lgl_hol_rd_ot_amt'  => (float) ($payroll->excess_sun_leg_ot_pay ?? 0),
+            'allowance'          => (float) ($payroll->allowance ?? 0),
+            'load_allowance'     => (float) ($payroll->load_allow ?? 0),
+            'meal_allowance'     => (float) ($payroll->meal_allow ?? 0),
+            'transpo_allowance'  => (float) ($payroll->transpo_allow ?? 0),
+            'salary_adjustment'  => (float) ($payroll->salary_adj ?? 0),
+            'incentive_amount'   => (float) ($payroll->incentive_pay ?? 0),
+            'ecola_payment'      => (float) ($payroll->ecola_pay ?? 0),
+            'gross_pay'          => (float) ($payroll->gross_pay ?? 0),
+            'wtax_amount'        => (float) ($payroll->wtax ?? 0),
+            'sss_ee'             => (float) ($payroll->sss_ee ?? 0),
+            'philhealth_ee'      => (float) ($payroll->philhealth_ee ?? 0),
+            'pagibig_ee'         => (float) ($payroll->pagibig_ee ?? 0),
+            'auto_savings'       => (float) ($payroll->vale_iou ?? 0),
+            'placement_fee'      => $ded['placement fee'] ?? 0,
+            'misc_fee'           => $ded['misc. fee'] ?? 0,
+            'atm_card'           => $ded['atm card'] ?? 0,
+            'insurance'          => $ded['insurance'] ?? 0,
+            'courier_bill'       => $ded['courier bill'] ?? 0,
+            'electrical_bill'    => $ded['electric bill'] ?? 0,
+            'water_bill'         => $ded['water bill'] ?? 0,
+            'uniform_charges'    => $ded['uniform'] ?? 0,
+            'medical'            => $ded['medical'] ?? 0,
+            'staff_house'        => $ded['staff house'] ?? 0,
+            'canteen'            => $ded['canteen'] ?? 0,
+            'meal'               => $ded['meal'] ?? 0,
+            'rice_loan'          => $ded['rice loan'] ?? 0,
+            'salary_loan'        => $ded['salary loan'] ?? 0,
+            'sss_loan'           => $ded['sss loan'] ?? 0,
+            'pbig_loan'          => $ded['pagibig loan'] ?? 0,
+            'vale_loan'          => $ded['vale w/ client'] ?? 0,
+            'over_under_pay'     => $ded['over/under pay'] ?? (float) ($payroll->over_under_pay ?? 0),
+            'adjustment_audit'   => $ded['payroll adj.'] ?? 0,
+            'variances'          => $ded['variances'] ?? 0,
+            'other_ded'          => $ded['others'] ?? $ded['other ded'] ?? 0,
+            'sss_calamity'       => $ded['sss calamity'] ?? 0,
+            'pbig_calamity'      => $ded['pagibig calamity'] ?? 0,
+            'total_deduction'    => (float) ($payroll->total_ded ?? 0),
+            'net_pay'            => (float) ($payroll->net_pay ?? 0),
+            'account_no'         => trim($emp->account_no ?? '') !== '' ? $emp->account_no : 'n/a',
+            'month13_payment'    => (float) ($payroll->m13_pay ?? 0),
+            'sss_er'             => (float) ($payroll->sss_er ?? 0),
+            'ec_er'              => (float) ($payroll->ecc_er ?? 0),
+            'philhealth_er'      => (float) ($payroll->philhealth_er ?? 0),
+            'pagibig_er'         => (float) ($payroll->pagibig_er ?? 0),
+            'agency_charge'      => (float) ($payroll->agency_charge ?? 0),
+            'control_no'         => $payroll->control_no ?? '',
+            'sss_no'             => $emp->sss_no ?? '',
+            'philhealth_no'      => $emp->philhealth_no ?? '',
+            'pagibig_no'         => $emp->pagibig_no ?? '',
+            'tax_id_no'          => $emp->tin_no ?? '',
+        ];
+
+        return $map[$key] ?? 0;
+    }
+
+    /**
+     * Pivot deduction snapshots into a lookup map.
+     * Title (lowercase) => total amount.
+     *
+     * Kung may 2 same-type deductions (e.g., 2 salary loans),
+     * pagsasamahin sila sa isang key.
+     */
+    private function pivotDeductions($payroll): array
+    {
+        $result = [];
+
+        if (!$payroll->relationLoaded('deductionSnapshots')) {
+            return $result;
+        }
+
+        foreach ($payroll->deductionSnapshots as $snap) {
+            $title = strtolower(trim($snap->deductionType->title ?? ''));
+            if ($title === '') {
+                continue;
+            }
+
+            $amount = (float) ($snap->amount ?? 0);
+            if ($amount <= 0) {
+                continue;
+            }
+
+            // If duplicate title (e.g., 2 salary loans), sum them
+            $result[$title] = ($result[$title] ?? 0) + $amount;
+        }
+
+        return $result;
+    }
+
+    private function getColumnLetter(int $columnIndex): string
+    {
+        $columnLetter = '';
+        while ($columnIndex > 0) {
+            $modulo = ($columnIndex - 1) % 26;
+            $columnLetter = chr(65 + $modulo) . $columnLetter;
+            $columnIndex = (int)(($columnIndex - $modulo) / 26);
+        }
+        return $columnLetter;
+    }
+}

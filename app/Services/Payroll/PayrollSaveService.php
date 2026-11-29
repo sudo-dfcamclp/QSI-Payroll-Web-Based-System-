@@ -6,41 +6,81 @@ use App\Models\EmployeePayroll;
 use App\Models\PayrollPeriod;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class PayrollSaveService
 {
     public function __construct(
-        private PayrollComputationService $payrollComputationService
+        private PayrollComputationService $payrollComputationService,
+        private OtherDeductionService $otherDeductionService
     ) {}
 
     /**
      * Save payroll computation as "done".
      *
-     * - Recomputes on server (never trusts client)
-     * - Upserts employee_payroll
-     * - Sets payroll_status = 'done'
+     * Process:
+     * 1. Validate payroll period.
+     * 2. Find and lock existing payroll.
+     * 3. Restore previous Other Deduction snapshots if re-saving.
+     * 4. Recompute payroll using restored balances.
+     * 5. Create or update employee_payroll.
+     * 6. Apply newly computed Other Deductions.
+     * 7. Save new deduction snapshots.
+     *
+     * All operations run inside one database transaction.
      */
     public function save(array $data): EmployeePayroll
     {
         return DB::transaction(function () use ($data) {
-            // 1. Recompute sa server
-            $computed = $this->payrollComputationService->compute($data);
 
-            // 2. Validate period
+            // 1. Validate payroll period.
             $period = PayrollPeriod::query()
                 ->where('period_id', $data['period_id'])
                 ->where('client_id', $data['client_id'])
                 ->firstOrFail();
 
-            // 3. Upsert employee_payroll
-            $payroll = EmployeePayroll::updateOrCreate(
-                [
-                    'client_id' => $data['client_id'],
-                    'period_id' => $data['period_id'],
-                    'emp_id'    => $data['emp_id'],
-                ],
-                $this->buildPayload($computed, $data)
+            // 2. Find and lock existing payroll.
+            // This identifies whether the payroll is a new save
+            // or a re-save of an existing payroll.
+            $payroll = EmployeePayroll::query()
+                ->where('client_id', $data['client_id'])
+                ->where('period_id', $data['period_id'])
+                ->where('emp_id', $data['emp_id'])
+                ->lockForUpdate()
+                ->first();
+
+            // 3. Restore previous Other Deduction snapshots
+            // BEFORE recomputing payroll.
+            if ($payroll) {
+                $this->otherDeductionService
+                    ->restorePreviousPayrollDeductions(
+                        (int) $payroll->payroll_id,
+                        (int) $data['emp_id'],
+                        (int) $data['client_id']
+                    );
+            }
+
+            // 4. Recompute payroll on the server.
+            // The computation now sees the restored employee
+            // deduction balances.
+            $computed = $this->payrollComputationService->compute($data);
+
+            // 5. Build the updated payroll payload.
+            $payload = $this->buildPayload($computed, $data);
+
+            // Update existing payroll or create a new one.
+            if ($payroll) {
+                $payroll->fill($payload);
+                $payroll->save();
+            } else {
+                $payroll = EmployeePayroll::create($payload);
+            }
+
+            // 6. Apply newly computed Other Deductions
+            // and save new snapshots.
+            $this->applyOtherDeductionSnapshots(
+                $payroll,
+                $computed,
+                $data
             );
 
             return $payroll->fresh();
@@ -48,11 +88,39 @@ class PayrollSaveService
     }
 
     /**
+     * Apply newly computed Other Deduction amounts
+     * and save their snapshots.
+     *
+     * Previous snapshots must already have been restored
+     * before this method is called.
+     */
+    private function applyOtherDeductionSnapshots(
+        EmployeePayroll $payroll,
+        array $computed,
+        array $data
+    ): void {
+        $databaseDetails = $computed['other_deduction_details'] ?? [];
+
+        // Call even when empty.
+        // The service will simply return an empty result
+        // if there are no new deductions to apply.
+        $this->otherDeductionService->applyBalancesAfterPayrollSaved(
+            (int) $data['emp_id'],
+            (int) $data['client_id'],
+            $databaseDetails,
+            (int) $payroll->payroll_id
+        );
+    }
+
+    /**
      * Reopen payroll (back to pending).
      */
     public function reopen(EmployeePayroll $payroll): EmployeePayroll
     {
-        $payroll->update(['payroll_status' => 'pending']);
+        $payroll->update([
+            'payroll_status' => 'pending',
+        ]);
+
         return $payroll->fresh();
     }
 
@@ -127,10 +195,10 @@ class PayrollSaveService
             'pagibig_er'    => $contributions['pagibig_er'] ?? 0,
 
             // Tax and totals
-            'wtax'             => $deductions['wtax'] ?? 0,
-            'over_under_pay'   => $deductions['over_under_pay'] ?? 0,
-            'total_ded'        => $summary['total_deductions'] ?? 0,
-            'net_pay'          => $summary['net_pay'] ?? 0,
+            'wtax'           => $deductions['wtax'] ?? 0,
+            'over_under_pay' => $deductions['over_under_pay'] ?? 0,
+            'total_ded'      => $summary['total_deductions'] ?? 0,
+            'net_pay'        => $summary['net_pay'] ?? 0,
 
             // Switches
             'deduct_sss'        => (bool) ($switches['deduct_sss'] ?? true),

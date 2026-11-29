@@ -127,14 +127,14 @@ export function createOtherDeductionManager({
             thead = document.createElement('thead');
             thead.innerHTML = `
                 <tr class="border-b border-gray-200 dark:border-gray-700">
-                    <th class="px-3 py-2 text-left text-xs font-semibold text-gray-600 dark:text-gray-300">Deduction Type</th>
-                    <th class="px-3 py-2 text-right text-xs font-semibold text-gray-600 dark:text-gray-300">Amount</th>
-                    <th class="px-2 py-2 text-center text-xs font-semibold text-gray-600 dark:text-gray-300">Action</th>
+                    <th class="px-3 py-2 text-left text-xs font-semibold text-gray-600 dark:text-gray-100">Deduction Type</th>
+                    <th class="px-3 py-2 text-right text-xs font-semibold text-gray-600 dark:text-gray-100">Amount</th>
+                    <th class="px-2 py-2 text-center text-xs font-semibold text-gray-600 dark:text-gray-100">Action</th>
                 </tr>
             `;
             table.insertBefore(thead, table.firstChild);
         }
-        thead.className = 'sticky top-0 z-10 bg-white dark:bg-gray-800';
+        thead.className = 'sticky top-0 z-10 bg-gray-50 text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-900 dark:text-gray-100';
     }
 
     function initScrollableLayout() {
