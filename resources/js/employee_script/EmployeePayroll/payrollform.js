@@ -5,548 +5,435 @@ import { createOtherDeductionManager } from './otherdeduction.js';
 import { createPayrollRetrieval } from './payrollretrieval.js';
 
 export function initializePayrollForm(ctx, options = {}) {
-    const panel = ctx.panel;
-    const get = id => panel.querySelector(`#${id}`);
-    const view = get('payrollTransactionView');
-    if (!view) return;
-
-    // Resolve context
-    const clientName = options.clientName || get('payrollCutoffListView')?.dataset.clientName || '';
-    const cutoff = options.cutoff || null;
-    const clientId = String(options.clientId || cutoff?.client_id || view.dataset.clientId || '');
-    const periodId = String(options.periodId || cutoff?.period_id || view.dataset.periodId || '');
-    const formStateKey = `payroll_form_${clientId}_${periodId}`;
-
-    // Hydrate dataset
-    if (clientId) view.dataset.clientId = clientId;
-    if (periodId) view.dataset.periodId = periodId;
-    if (options.computeUrl) view.dataset.computeUrl = options.computeUrl;
-    if (options.payrollRetrievalUrl) view.dataset.payrollRetrievalUrl = options.payrollRetrievalUrl;
-    if (options.saveUrl) view.dataset.saveUrl = options.saveUrl;
-    if (options.reportUrl) view.dataset.reportUrl = options.reportUrl;
-
-    // Client header
-    if (get('payrollClientName')) get('payrollClientName').value = clientName;
-    if (get('payrollSidebarClient')) get('payrollSidebarClient').textContent = clientName || '—';
-
-    // Cutoff info
-    if (cutoff) {
-        const formatDate = value => {
-            if (!value) return '';
-            const [year, month, day] = String(value).split('T')[0].split('-');
-            return `${month}/${day}/${year}`;
-        };
-        const start = formatDate(cutoff.start_date);
-        const end = formatDate(cutoff.end_date);
-        const period = start && end ? `${start} - ${end}` : '';
-        if (get('payrollCutoffPeriod')) get('payrollCutoffPeriod').value = period;
-        if (get('payrollCutoffNumber')) get('payrollCutoffNumber').value = cutoff.cutoff_no ?? '';
-        if (get('payrollSidebarCutoff')) get('payrollSidebarCutoff').textContent = period || '—';
-        if (get('payrollPayDate')) get('payrollPayDate').value = cutoff.pay_date || '';
-    }
-
-    // Tab refs
-    const pendingTab = get('payrollPendingTab');
-    const doneTab = get('payrollDoneTab');
-    const pendingPanel = get('payrollPendingPanel');
-    const donePanel = get('payrollDonePanel');
-
-    let computation = null;
-    let otherDeductionManager = null;
-
-    const getDeductions = () => otherDeductionManager?.getDeductions() || [];
-
-    // Persist form state
-    function persistState() {
-        if (!clientId || !periodId) return;
-        const fields = {};
-        panel.querySelectorAll('input[id], select[id], textarea[id]').forEach(input => {
-            if (['payrollClientName','payrollCutoffPeriod','payrollCutoffNumber','payrollPayDate','switchSss','switchPagibig','switchPhilhealth'].includes(input.id)) return;
-            fields[input.id] = input.value;
-        });
-        const switches = {
-            deduct_sss: get('switchSss')?.checked ?? true,
-            deduct_pagibig: get('switchPagibig')?.checked ?? true,
-            deduct_philhealth: get('switchPhilhealth')?.checked ?? true
-        };
-        const data = {
-            clientId, clientName, periodId,
-            cutoff: cutoff ? { period_id: cutoff.period_id, cutoff_no: cutoff.cutoff_no, start_date: cutoff.start_date, end_date: cutoff.end_date, pay_date: cutoff.pay_date } : null,
-            fields, deductions: getDeductions(), switches,
-            activeTab: view.dataset.activePayrollTab || 'pending',
-            selectedEmployeeId: view.dataset.selectedEmployeeId || '',
-            selectedEmployeeRates: view.dataset.selectedEmployeeRates || '[]',
-            selectedPayrollStatus: view.dataset.selectedPayrollStatus || '',
-            savedAt: new Date().toISOString()
-        };
-        saveModuleState(formStateKey, data, 'session');
-    }
-
-    // Init managers
-    otherDeductionManager = createOtherDeductionManager({ panel, get, persistState, scheduleComputation: delay => computation?.scheduleComputation(delay) });
-    const payrollRetrieval = createPayrollRetrieval({ panel, view, get, persistState });
-
-    // Restore manual deductions
-    function restoreOtherDeductions(deductions = []) {
-        const savedDeductions = Array.isArray(deductions) ? deductions : [];
-        otherDeductionManager?.restoreManualDeductions(savedDeductions);
-    }
-
-    // Activate tab
-    function activatePayrollTab(activeTab) {
-        const showPending = activeTab === pendingTab;
-        pendingPanel?.classList.toggle('hidden', !showPending);
-        donePanel?.classList.toggle('hidden', showPending);
-        donePanel?.classList.toggle('flex', !showPending);
-        pendingTab?.setAttribute('aria-selected', String(showPending));
-        doneTab?.setAttribute('aria-selected', String(!showPending));
-        const activeClasses = ['bg-white','font-semibold','text-green-700','shadow-sm','dark:bg-gray-700','dark:text-green-400'];
-        const inactiveClasses = ['font-medium','text-gray-500','dark:text-gray-400'];
-        [pendingTab, doneTab].forEach((tab, index) => {
-            if (!tab) return;
-            const isActive = showPending ? index === 0 : index === 1;
-            tab.classList.remove(...activeClasses, ...inactiveClasses);
-            tab.classList.add(...(isActive ? activeClasses : inactiveClasses));
-        });
-        view.dataset.activePayrollTab = showPending ? 'pending' : 'done';
-        if (view.dataset.payrollFormInitialized === 'true') persistState();
-    }
-
-    // Restore state
-    function restoreState() {
-        const saved = getModuleState(formStateKey, 'session');
-        if (!saved || Object.keys(saved).length === 0) return null;
-        if (String(saved.clientId) !== clientId || String(saved.periodId) !== periodId) return null;
-        Object.entries(saved.fields || {}).forEach(([id, value]) => {
-            const input = get(id);
-            if (input && 'value' in input) input.value = value ?? '';
-        });
-        if (saved.switches) {
-            if (get('switchSss')) get('switchSss').checked = saved.switches.deduct_sss;
-            if (get('switchPagibig')) get('switchPagibig').checked = saved.switches.deduct_pagibig;
-            if (get('switchPhilhealth')) get('switchPhilhealth').checked = saved.switches.deduct_philhealth;
-        }
-        restoreOtherDeductions(saved.deductions || []);
-        view.dataset.selectedEmployeeId = saved.selectedEmployeeId || '';
-        view.dataset.selectedEmployeeRates = saved.selectedEmployeeRates || '[]';
-        view.dataset.selectedPayrollStatus = saved.selectedPayrollStatus || '';
-        view.dataset.activePayrollTab = saved.activeTab || 'pending';
-        return saved;
-    }
-
-    const savedState = restoreState();
-
-    // Init computation
-    computation = createPayrollComputation({ panel, view, get, getDeductions, persistState });
-
-    if (savedState?.switches) {
-        computation.setSwitchState({
-            switchSss: savedState.switches.deduct_sss,
-            switchPagibig: savedState.switches.deduct_pagibig,
-            switchPhilhealth: savedState.switches.deduct_philhealth
-        });
-        computation.skipBackendSwitchesOnce();
-    }
-
-    // Preview mapping
-    const previewMap = {
-        earnings: {
-            basic_pay: 'previewDaysWorked', regular_ot_pay: 'previewRegularOT', night_diff_pay: 'previewNightDiff',
-            rest_day_ot_pay: 'previewRestDay', sunday_ot_pay: 'previewRestDayOT',
-            special_holiday_pay: 'previewSpecialHoliday', special_holiday_ot_pay: 'previewSpecialHolidayOT',
-            excess_ot_pay: 'previewSpecialHolidayRestDay', excess_sun_special_ot_pay: 'previewSpecialHolidayRestDayOT',
-            regular_holiday_pay: 'previewLegalHoliday', regular_holiday_ot_pay: 'previewLegalHolidayOT',
-            excess_legal_hol_ot_pay: 'previewLegalHolidayRestDay', excess_sun_legal_ot_pay: 'previewLegalHolidayRestDayOT',
-            sick_leave_pay: 'previewSickLeave', vacation_leave_pay: 'previewVacationLeave',
-            allowance: 'previewFixedAllowance', load_allow: 'previewLoadAllowance', meal_allow: 'previewMealAllowance', transpo_allow: 'previewTranspoAllowance',
-            salary_adjustment: 'previewAdjustment', incentive_pay: 'previewIncentive', ecola_pay: 'previewEcola', thirteenth_month_pay: 'preview13thMonth'
-        },
-        deductions: { absent_ded: 'previewDaysAbsent', tardy_ded: 'previewLateHours', sss_ee: 'previewSSS', pagibig_ee: 'previewPagibig', philhealth_ee: 'previewPhilhealth', wtax: 'previewWithholdingTax' }
+  const panel = ctx.panel;
+  const get = id => panel.querySelector(`#${id}`);
+  const view = get('payrollTransactionView');
+  if (!view) return;
+  const clientName = options.clientName || get('payrollCutoffListView')?.dataset.clientName || '';
+  const cutoff = options.cutoff || null;
+  const clientId = String(options.clientId || cutoff?.client_id || view.dataset.clientId || '');
+  const periodId = String(options.periodId || cutoff?.period_id || view.dataset.periodId || '');
+  const formStateKey = `payroll_form_${clientId}_${periodId}`;
+  if (clientId) view.dataset.clientId = clientId;
+  if (periodId) view.dataset.periodId = periodId;
+  if (options.computeUrl) view.dataset.computeUrl = options.computeUrl;
+  if (options.payrollRetrievalUrl) view.dataset.payrollRetrievalUrl = options.payrollRetrievalUrl;
+  if (options.saveUrl) view.dataset.saveUrl = options.saveUrl;
+  if (options.reportUrl) view.dataset.reportUrl = options.reportUrl;
+  if (get('payrollClientName')) get('payrollClientName').value = clientName;
+  if (get('payrollSidebarClient')) get('payrollSidebarClient').textContent = clientName || '—';
+  if (cutoff) {
+    const formatDate = value => {
+      if (!value) return '';
+      const [year, month, day] = String(value).split('T')[0].split('-');
+      return `${month}/${day}/${year}`;
     };
-
-    // Money formatter
-    const money = value => new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', minimumFractionDigits: 2 }).format(Number(value) || 0);
-
-    // Render previews
-    function renderPreviews(result) {
-        const earnings = result?.earnings || {};
-        const deductions = result?.deductions || {};
-        Object.entries(previewMap.earnings).forEach(([key, id]) => {
-            const el = get(id);
-            if (el && earnings[key] !== undefined) el.textContent = money(earnings[key]);
-        });
-        Object.entries(previewMap.deductions).forEach(([key, id]) => {
-            const el = get(id);
-            if (el && deductions[key] !== undefined) el.textContent = money(deductions[key]);
-        });
+    const start = formatDate(cutoff.start_date);
+    const end = formatDate(cutoff.end_date);
+    const period = start && end ? `${start} - ${end}` : '';
+    if (get('payrollCutoffPeriod')) get('payrollCutoffPeriod').value = period;
+    if (get('payrollCutoffNumber')) get('payrollCutoffNumber').value = cutoff.cutoff_no ?? '';
+    if (get('payrollSidebarCutoff')) get('payrollSidebarCutoff').textContent = period || '—';
+    if (get('payrollPayDate')) get('payrollPayDate').value = cutoff.pay_date || '';
+  }
+  const pendingTab = get('payrollPendingTab');
+  const doneTab = get('payrollDoneTab');
+  const pendingPanel = get('payrollPendingPanel');
+  const donePanel = get('payrollDonePanel');
+  let computation = null;
+  let otherDeductionManager = null;
+  const getDeductions = () => otherDeductionManager?.getDeductions() || [];
+  function persistState() {
+    if (!clientId || !periodId) return;
+    const fields = {};
+    panel.querySelectorAll('input[id], select[id], textarea[id]').forEach(input => {
+      if (['payrollClientName','payrollCutoffPeriod','payrollCutoffNumber','payrollPayDate','switchSss','switchPagibig','switchPhilhealth'].includes(input.id)) return;
+      fields[input.id] = input.value;
+    });
+    const switches = {
+      deduct_sss: get('switchSss')?.checked ?? true,
+      deduct_pagibig: get('switchPagibig')?.checked ?? true,
+      deduct_philhealth: get('switchPhilhealth')?.checked ?? true
+    };
+    const data = {
+      clientId, clientName, periodId,
+      cutoff: cutoff ? { period_id: cutoff.period_id, cutoff_no: cutoff.cutoff_no, start_date: cutoff.start_date, end_date: cutoff.end_date, pay_date: cutoff.pay_date } : null,
+      fields, deductions: getDeductions(), switches,
+      activeTab: view.dataset.activePayrollTab || 'pending',
+      selectedEmployeeId: view.dataset.selectedEmployeeId || '',
+      selectedEmployeeRates: view.dataset.selectedEmployeeRates || '[]',
+      selectedPayrollStatus: view.dataset.selectedPayrollStatus || '',
+      savedAt: new Date().toISOString()
+    };
+    saveModuleState(formStateKey, data, 'session');
+  }
+  otherDeductionManager = createOtherDeductionManager({
+    panel, get, persistState,
+    scheduleComputation: delay => computation?.scheduleComputation(delay)
+  });
+  const payrollRetrieval = createPayrollRetrieval({
+    panel, view, get, persistState,
+    onSwitchStateChange: state => computation?.setSwitchState(state)
+  });
+  function restoreOtherDeductions(deductions = []) {
+    const savedDeductions = Array.isArray(deductions) ? deductions : [];
+    otherDeductionManager?.restoreManualDeductions(savedDeductions);
+  }
+  function activatePayrollTab(activeTab) {
+    const showPending = activeTab === pendingTab;
+    pendingPanel?.classList.toggle('hidden', !showPending);
+    donePanel?.classList.toggle('hidden', showPending);
+    donePanel?.classList.toggle('flex', !showPending);
+    pendingTab?.setAttribute('aria-selected', String(showPending));
+    doneTab?.setAttribute('aria-selected', String(!showPending));
+    const activeClasses = ['bg-white','font-semibold','text-green-700','shadow-sm','dark:bg-gray-700','dark:text-green-400'];
+    const inactiveClasses = ['font-medium','text-gray-500','dark:text-gray-400'];
+    [pendingTab, doneTab].forEach((tab, index) => {
+      if (!tab) return;
+      const isActive = showPending ? index === 0 : index === 1;
+      tab.classList.remove(...activeClasses, ...inactiveClasses);
+      tab.classList.add(...(isActive ? activeClasses : inactiveClasses));
+    });
+    view.dataset.activePayrollTab = showPending ? 'pending' : 'done';
+    if (view.dataset.payrollFormInitialized === 'true') persistState();
+  }
+  function restoreState() {
+    const saved = getModuleState(formStateKey, 'session');
+    if (!saved || Object.keys(saved).length === 0) return null;
+    if (String(saved.clientId) !== clientId || String(saved.periodId) !== periodId) return null;
+    Object.entries(saved.fields || {}).forEach(([id, value]) => {
+      const input = get(id);
+      if (input && 'value' in input) input.value = value ?? '';
+    });
+    if (saved.switches) {
+      if (get('switchSss')) get('switchSss').checked = saved.switches.deduct_sss;
+      if (get('switchPagibig')) get('switchPagibig').checked = saved.switches.deduct_pagibig;
+      if (get('switchPhilhealth')) get('switchPhilhealth').checked = saved.switches.deduct_philhealth;
     }
-
-    // Reset previews
-    function resetPreviews() {
-        panel.querySelectorAll('[id^="preview"]').forEach(el => { el.textContent = money(0); });
-    }
-
-    // Filter employees
-    function filterEmployees(input, list) {
-        if (!input || !list) return;
-        const query = input.value.trim().toLowerCase();
-        list.querySelectorAll('[data-employee-name]').forEach(item => {
-            const employeeName = (item.dataset.employeeName || '').toLowerCase();
-            item.classList.toggle('hidden', !employeeName.includes(query));
+    restoreOtherDeductions(saved.deductions || []);
+    view.dataset.selectedEmployeeId = saved.selectedEmployeeId || '';
+    view.dataset.selectedEmployeeRates = saved.selectedEmployeeRates || '[]';
+    view.dataset.selectedPayrollStatus = saved.selectedPayrollStatus || '';
+    view.dataset.activePayrollTab = saved.activeTab || 'pending';
+    return saved;
+  }
+  const savedState = restoreState();
+  computation = createPayrollComputation({ panel, view, get, getDeductions, persistState });
+  if (savedState?.switches) {
+    computation.setSwitchState({
+      switchSss: savedState.switches.deduct_sss,
+      switchPagibig: savedState.switches.deduct_pagibig,
+      switchPhilhealth: savedState.switches.deduct_philhealth
+    });
+    computation.skipBackendSwitchesOnce();
+  }
+  const previewMap = {
+    earnings: { basic_pay:'previewDaysWorked', regular_ot_pay:'previewRegularOT', night_diff_pay:'previewNightDiff', rest_day_ot_pay:'previewRestDay', sunday_ot_pay:'previewRestDayOT', special_holiday_pay:'previewSpecialHoliday', special_holiday_ot_pay:'previewSpecialHolidayOT', excess_ot_pay:'previewSpecialHolidayRestDay', excess_sun_special_ot_pay:'previewSpecialHolidayRestDayOT', regular_holiday_pay:'previewLegalHoliday', regular_holiday_ot_pay:'previewLegalHolidayOT', excess_legal_hol_ot_pay:'previewLegalHolidayRestDay', excess_sun_legal_ot_pay:'previewLegalHolidayRestDayOT', sick_leave_pay:'previewSickLeave', vacation_leave_pay:'previewVacationLeave', allowance:'previewFixedAllowance', load_allow:'previewLoadAllowance', meal_allow:'previewMealAllowance', transpo_allow:'previewTranspoAllowance', salary_adjustment:'previewAdjustment', incentive_pay:'previewIncentive', ecola_pay:'previewEcola', thirteenth_month_pay:'preview13thMonth' },
+    deductions: { absent_ded:'previewDaysAbsent', tardy_ded:'previewLateHours', sss_ee:'previewSSS', pagibig_ee:'previewPagibig', philhealth_ee:'previewPhilhealth', wtax:'previewWithholdingTax' }
+  };
+  const money = value => new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', minimumFractionDigits: 2 }).format(Number(value) || 0);
+  function renderPreviews(result) {
+    const earnings = result?.earnings || {};
+    const deductions = result?.deductions || {};
+    Object.entries(previewMap.earnings).forEach(([key, id]) => {
+      const el = get(id);
+      if (el && earnings[key] !== undefined) el.textContent = money(earnings[key]);
+    });
+    Object.entries(previewMap.deductions).forEach(([key, id]) => {
+      const el = get(id);
+      if (el && deductions[key] !== undefined) el.textContent = money(deductions[key]);
+    });
+  }
+  function resetPreviews() {
+    panel.querySelectorAll('[id^="preview"]').forEach(el => { el.textContent = money(0); });
+  }
+  function filterEmployees(input, list) {
+    if (!input || !list) return;
+    const query = input.value.trim().toLowerCase();
+    list.querySelectorAll('[data-employee-name]').forEach(item => {
+      const employeeName = (item.dataset.employeeName || '').toLowerCase();
+      item.classList.toggle('hidden', !employeeName.includes(query));
+    });
+  }
+  if (!view.dataset.payrollComputedListener) {
+    view.dataset.payrollComputedListener = 'true';
+    view.addEventListener('payroll:computed', event => {
+      renderPreviews(event.detail);
+      otherDeductionManager?.render(event.detail);
+    });
+  }
+  if (!view.dataset.payrollSavedRecordListener) {
+    view.dataset.payrollSavedRecordListener = 'true';
+    view.addEventListener('payroll:saved-record-loaded', event => {
+      const { otherDeductions, empId, payroll } = event.detail || {};
+      if (payroll) {
+        computation?.setSwitchState({
+          switchSss: payroll.deduct_sss ?? true,
+          switchPagibig: payroll.deduct_pagibig ?? true,
+          switchPhilhealth: payroll.deduct_philhealth ?? true
         });
-    }
-
-    // Payroll events
-    if (!view.dataset.payrollComputedListener) {
-        view.dataset.payrollComputedListener = 'true';
-        view.addEventListener('payroll:computed', event => {
-            const result = event.detail;
-            renderPreviews(result);
-            otherDeductionManager?.render(result);
-        });
-    }
-
-    if (!view.dataset.payrollSavedRecordListener) {
-        view.dataset.payrollSavedRecordListener = 'true';
-        view.addEventListener('payroll:saved-record-loaded', event => {
-            const { otherDeductions, empId } = event.detail || {};
-            otherDeductionManager?.renderSavedDeductions(otherDeductions, empId);
-            persistState();
-        });
-    }
-
-    if (!view.dataset.payrollSavedListener) {
-        view.dataset.payrollSavedListener = 'true';
-        view.addEventListener('payroll:saved', event => {
-            console.log('Payroll saved:', event.detail);
-        });
-        view.addEventListener('payroll:refresh-employees', () => {
-            view.dataset.employeesLoaded = 'false';
-            loadEmployees();
-        });
-    }
-
-    // Tab events
-    if (!view.dataset.payrollTabsInitialized) {
-        view.dataset.payrollTabsInitialized = 'true';
-        pendingTab?.addEventListener('click', () => activatePayrollTab(pendingTab));
-        doneTab?.addEventListener('click', () => activatePayrollTab(doneTab));
-    }
-
-    // Form events
-    if (!view.dataset.payrollFormInitialized) {
-        view.dataset.payrollFormInitialized = 'true';
-        panel.addEventListener('input', event => {
-            if (event.target.matches('input[id], select[id], textarea[id]')) persistState();
-        });
-        panel.addEventListener('change', event => {
-            if (event.target.matches('input, select, textarea')) persistState();
-        });
-        get('payrollRefreshButton')?.addEventListener('click', () => window.location.reload());
-        
-        // ✅ UPDATED: Generate Report Button Logic with Fast Fake Progress
-        get('payrollGenerateReportButton')?.addEventListener('click', async () => {
-            if (!clientId || !periodId) {
-                Swal.fire({ icon: 'warning', title: 'Missing Data', text: 'Please select a client and cutoff first.' });
-                return;
-            }
-
-            // ✅ Checkpoints — mabilis mag-jump 1 → 25 → 50 → 75 → 100
-            // Tapos hold sa 100% hanggang matapos ang backend
-            const checkpoints = [
-                { percent: 1,   delay: 0,    msg: 'Initializing...' },
-                { percent: 25,  delay: 400,  msg: 'Loading payroll records...' },
-                { percent: 50,  delay: 900,  msg: 'Processing employees...' },
-                { percent: 75,  delay: 1700, msg: 'Computing totals...' },
-                { percent: 100, delay: 2600, msg: 'Finalizing file...' },
-            ];
-
-            const timeoutIds = [];
-
-            Swal.fire({
-                title: '<span class="text-lg font-semibold text-gray-800 dark:text-gray-100">Processing Excel file...</span>',
-                html: `
-                    <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-4 mt-3 overflow-hidden">
-                        <div id="swal-progress-bar" class="bg-green-600 h-4 rounded-full transition-all duration-300 ease-out" style="width: 0%"></div>
-                    </div>
-                    <p id="swal-progress-text" class="text-sm font-bold text-green-600 dark:text-green-400 mt-2">0%</p>
-                    <p id="swal-progress-msg" class="text-xs text-gray-500 dark:text-gray-400 mt-1">Starting...</p>
-                `,
-                allowOutsideClick: false,
-                allowEscapeKey: false,
-                showConfirmButton: false,
-                didOpen: () => {
-                    const progressBar = document.getElementById('swal-progress-bar');
-                    const progressText = document.getElementById('swal-progress-text');
-                    const progressMsg = document.getElementById('swal-progress-msg');
-
-                    checkpoints.forEach(({ percent, delay, msg }) => {
-                        const id = setTimeout(() => {
-                            if (progressBar) progressBar.style.width = `${percent}%`;
-                            if (progressText) progressText.textContent = `${percent}%`;
-                            if (progressMsg && msg) progressMsg.textContent = msg;
-                        }, delay);
-                        timeoutIds.push(id);
-                    });
-
-                    // ✅ Subtle "still working" hint pag na-hold sa 100%
-                    const holdId = setTimeout(() => {
-                        if (progressMsg && progressText?.textContent === '100%') {
-                            progressMsg.textContent = 'Almost done, wrapping up...';
-                        }
-                    }, 4000);
-                    timeoutIds.push(holdId);
-
-                    // Store timeout IDs para ma-clear later
-                    Swal.getPopup().dataset.timeoutIds = JSON.stringify(timeoutIds);
-                }
-            });
-
-            const clearAllTimeouts = () => {
-                try {
-                    const ids = JSON.parse(Swal.getPopup()?.dataset.timeoutIds || '[]');
-                    ids.forEach(id => clearTimeout(id));
-                } catch (_) { /* noop */ }
-            };
-
-            try {
-                const reportUrl = view.dataset.reportUrl;
-                if (!reportUrl) throw new Error('Report URL is not configured.');
-
-                const url = new URL(reportUrl, window.location.origin);
-                url.searchParams.set('client_id', clientId);
-                url.searchParams.set('period_id', periodId);
-
-                const response = await fetch(url.toString(), {
-                    method: 'GET',
-                    headers: {
-                        'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
-                    },
-                    credentials: 'same-origin'
-                });
-
-                if (!response.ok) {
-                    const errorData = await response.json().catch(() => ({}));
-                    throw new Error(errorData.message || 'Failed to generate report.');
-                }
-
-                // ✅ Force 100% agad kung nauna pa matapos ang backend
-                clearAllTimeouts();
-                const progressBar = document.getElementById('swal-progress-bar');
-                const progressText = document.getElementById('swal-progress-text');
-                const progressMsg = document.getElementById('swal-progress-msg');
-                if (progressBar) progressBar.style.width = '100%';
-                if (progressText) progressText.textContent = '100%';
-                if (progressMsg) progressMsg.textContent = 'Done!';
-
-                // Trigger browser download
-                const blob = await response.blob();
-                const downloadUrl = window.URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = downloadUrl;
-                a.download = `Payroll_Report_Client${clientId}_Period${periodId}.xlsx`;
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                window.URL.revokeObjectURL(downloadUrl);
-
-                // Close progress Swal and show success
-                Swal.close();
-                Swal.fire({ 
-                    icon: 'success', 
-                    title: 'Success', 
-                    text: 'Report downloaded successfully.', 
-                    timer: 2000, 
-                    showConfirmButton: false 
-                });
-
-            } catch (error) {
-                console.error('Report generation error:', error);
-                clearAllTimeouts();
-                
-                Swal.close();
-                Swal.fire({ 
-                    icon: 'error', 
-                    title: 'Error', 
-                    text: error.message || 'An error occurred while generating the report.' 
-                });
-            }
-        });
-
-        get('payrollEmployeeSearch')?.addEventListener('input', event => filterEmployees(event.target, get('payrollPendingEmployees')));
-        get('payrollDoneSearch')?.addEventListener('input', event => filterEmployees(event.target, get('payrollDoneEmployees')));
-        get('payrollSaveButton')?.addEventListener('click', async () => {
-            persistState();
-            await computation.savePayroll();
-        });
-    }
-
-    // Boot
-    activatePayrollTab(savedState?.activeTab === 'done' ? doneTab : pendingTab);
-    loadEmployees();
-
-    // Load employees
-    async function loadEmployees() {
-        const pendingList = get('payrollPendingEmployees');
-        const doneList = get('payrollDoneEmployees');
-        const pendingCount = get('payrollPendingCount');
-        const doneCount = get('payrollDoneCount');
-        if (!pendingList || !doneList) return;
-
-        if (!clientId || !periodId) {
-            view.dataset.employeesLoaded = 'false';
-            pendingList.textContent = 'Please select a client and cutoff first.';
-            doneList.replaceChildren();
-            if (pendingCount) pendingCount.textContent = '0';
-            if (doneCount) doneCount.textContent = '0';
-            return;
+      }
+      otherDeductionManager?.renderSavedDeductions(otherDeductions, empId);
+      persistState();
+    });
+  }
+  if (!view.dataset.payrollSavedListener) {
+    view.dataset.payrollSavedListener = 'true';
+    view.addEventListener('payroll:saved', event => { console.log('Payroll saved:', event.detail); });
+    view.addEventListener('payroll:refresh-employees', () => {
+      view.dataset.employeesLoaded = 'false';
+      loadEmployees();
+    });
+  }
+  if (!view.dataset.payrollTabsInitialized) {
+    view.dataset.payrollTabsInitialized = 'true';
+    pendingTab?.addEventListener('click', () => activatePayrollTab(pendingTab));
+    doneTab?.addEventListener('click', () => activatePayrollTab(doneTab));
+  }
+  if (!view.dataset.payrollFormInitialized) {
+    view.dataset.payrollFormInitialized = 'true';
+    panel.addEventListener('input', event => {
+      if (event.target.matches('input[id], select[id], textarea[id]')) persistState();
+    });
+    panel.addEventListener('change', event => {
+      if (event.target.matches('input, select, textarea')) persistState();
+    });
+    get('payrollRefreshButton')?.addEventListener('click', () => { window.location.reload(); });
+    get('payrollGenerateReportButton')?.addEventListener('click', async () => {
+      const activeClientId = String(view.dataset.clientId || '');
+      const activePeriodId = String(view.dataset.periodId || '');
+      if (!activeClientId || !activePeriodId) {
+        Swal.fire({ icon: 'warning', title: 'Missing Data', text: 'Please select a client and cutoff first.' });
+        return;
+      }
+      const checkpoints = [
+        { percent: 1, delay: 0, msg: 'Initializing...' },
+        { percent: 25, delay: 400, msg: 'Loading payroll records...' },
+        { percent: 50, delay: 900, msg: 'Processing employees...' },
+        { percent: 75, delay: 1700, msg: 'Computing totals...' },
+        { percent: 100, delay: 2600, msg: 'Finalizing file...' }
+      ];
+      const timeoutIds = [];
+      Swal.fire({
+        title: '<span class="text-lg font-semibold text-gray-800 dark:text-gray-100">Processing Excel file...</span>',
+        html: `<div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-4 mt-3 overflow-hidden"><div id="swal-progress-bar" class="bg-green-600 dark:bg-green-500 h-4 rounded-full transition-all duration-300 ease-out" style="width: 0%"></div></div><p id="swal-progress-text" class="text-sm font-bold text-green-600 dark:text-green-400 mt-2">0%</p><p id="swal-progress-msg" class="text-xs text-gray-500 dark:text-gray-400 mt-1">Starting...</p>`,
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        showConfirmButton: false,
+        didOpen: () => {
+          const progressBar = document.getElementById('swal-progress-bar');
+          const progressText = document.getElementById('swal-progress-text');
+          const progressMsg = document.getElementById('swal-progress-msg');
+          checkpoints.forEach(({ percent, delay, msg }) => {
+            const id = setTimeout(() => {
+              if (progressBar) progressBar.style.width = `${percent}%`;
+              if (progressText) progressText.textContent = `${percent}%`;
+              if (progressMsg && msg) progressMsg.textContent = msg;
+            }, delay);
+            timeoutIds.push(id);
+          });
+          const holdId = setTimeout(() => {
+            if (progressMsg && progressText?.textContent === '100%') progressMsg.textContent = 'Almost done, wrapping up...';
+          }, 4000);
+          timeoutIds.push(holdId);
+          Swal.getPopup().dataset.timeoutIds = JSON.stringify(timeoutIds);
         }
-
-        const requestKey = `${clientId}:${periodId}`;
-        if (view.dataset.employeesLoaded === 'true' && view.dataset.employeeRequestKey === requestKey) return;
-        view.dataset.employeesLoaded = 'false';
-        view.dataset.employeeRequestKey = requestKey;
-
-        const savedSelectedEmployeeId = view.dataset.selectedEmployeeId || '';
-        pendingList.replaceChildren();
-        doneList.replaceChildren();
-
-        const loading = document.createElement('div');
-        loading.className = 'p-3 text-sm text-gray-500 dark:text-gray-400';
-        loading.textContent = 'Loading employees...';
-        pendingList.appendChild(loading);
-        doneList.appendChild(loading.cloneNode(true));
-        if (pendingCount) pendingCount.textContent = '0';
-        if (doneCount) doneCount.textContent = '0';
-
+      });
+      const clearAllTimeouts = () => {
         try {
-            const employeesUrl = view.dataset.employeesUrl;
-            if (!employeesUrl) throw new Error('Employee API URL is missing.');
-
-            const url = new URL(employeesUrl, window.location.origin);
-            url.searchParams.set('client_id', clientId);
-            url.searchParams.set('period_id', periodId);
-
-            const response = await fetch(url.toString(), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
-            const result = await response.json();
-            if (!response.ok) throw new Error(result.message || `Failed to load employees. HTTP ${response.status}`);
-
-            // Guard stale
-            if (view.dataset.clientId !== clientId || view.dataset.periodId !== periodId || view.dataset.employeeRequestKey !== requestKey) return;
-            if (!result || !Array.isArray(result.pending) || !Array.isArray(result.done)) throw new Error('Invalid Pending/Done API response.');
-
-            pendingList.replaceChildren();
-            doneList.replaceChildren();
-            if (pendingCount) pendingCount.textContent = String(result.pending_count ?? result.pending.length);
-            if (doneCount) doneCount.textContent = String(result.done_count ?? result.done.length);
-
-            // Render employee
-            function renderEmployee(employee, list, status) {
-                const button = document.createElement('button');
-                const name = [employee.last_name, employee.first_name, employee.middle_name].filter(Boolean).join(', ');
-                button.type = 'button';
-                button.dataset.employeeName = name;
-                button.dataset.employeeId = String(employee.emp_id ?? '');
-                button.dataset.payrollListStatus = status;
-                button.className = ['w-full rounded-lg border border-transparent p-3','text-left transition hover:border-green-200 hover:bg-green-50','dark:hover:border-green-800 dark:hover:bg-green-900/20','cursor-pointer'].join(' ');
-
-                const title = document.createElement('div');
-                title.className = 'text-sm font-medium text-gray-800 dark:text-gray-200';
-                title.textContent = name || 'Unnamed employee';
-
-                const subtitle = document.createElement('div');
-                subtitle.className = 'mt-1 text-xs text-gray-500 dark:text-gray-400';
-                subtitle.textContent = `Employee ID: ${employee.emp_id ?? '—'}`;
-
-                button.append(title, subtitle);
-
-                button.addEventListener('click', async () => {
-                    computation.cancelComputation();
-                    const employeeId = String(employee.emp_id ?? '');
-                    const isNewEmployee = view.dataset.selectedEmployeeId !== employeeId;
-
-                    if (isNewEmployee) {
-                        panel.querySelectorAll('.payroll-number, .payroll-money').forEach(input => { input.value = '0'; });
-                        if (get('switchSss')) get('switchSss').checked = true;
-                        if (get('switchPagibig')) get('switchPagibig').checked = true;
-                        if (get('switchPhilhealth')) get('switchPhilhealth').checked = true;
-                        otherDeductionManager?.reset();
-                        resetPreviews();
-                    }
-
-                    view.dataset.selectedEmployeeId = employeeId;
-                    view.dataset.selectedEmployeeRates = JSON.stringify(employee.basic_rates || []);
-                    view.dataset.selectedPayrollStatus = status;
-
-                    if (get('payrollSidebarEmployee')) get('payrollSidebarEmployee').textContent = name || 'Unnamed employee';
-
-                    panel.querySelectorAll('#payrollPendingEmployees button, #payrollDoneEmployees button').forEach(item => {
-                        item.classList.remove('border-green-300','bg-green-50','dark:bg-green-900/20');
-                    });
-                    button.classList.add('border-green-300','bg-green-50','dark:bg-green-900/20');
-
-                    persistState();
-
-                    if (status === 'pending') {
-                        payrollRetrieval.cancel();
-                        await computation.computePayroll();
-                    } else {
-                        await payrollRetrieval.load({ clientId, periodId, empId: employeeId });
-                    }
-                });
-
-                list.appendChild(button);
-            }
-
-            // Render list
-            function renderList(employees, list, status, message) {
-                if (!employees.length) {
-                    const empty = document.createElement('div');
-                    empty.className = 'p-3 text-sm text-gray-500 dark:text-gray-400';
-                    empty.textContent = message;
-                    list.appendChild(empty);
-                    return;
-                }
-                employees.forEach(employee => renderEmployee(employee, list, status));
-            }
-
-            renderList(result.pending, pendingList, 'pending', 'No pending employees for this cutoff.');
-            renderList(result.done, doneList, 'done', 'No completed payroll records for this cutoff.');
-
-            filterEmployees(get('payrollEmployeeSearch'), pendingList);
-            filterEmployees(get('payrollDoneSearch'), doneList);
-
-            view.dataset.employeesLoaded = 'true';
-
-            // Restore selected
-            if (savedSelectedEmployeeId) {
-                activatePayrollTab(view.dataset.selectedPayrollStatus === 'done' ? doneTab : pendingTab);
-                const selectedButton = [...panel.querySelectorAll('[data-employee-id]')].find(button => button.dataset.employeeId === savedSelectedEmployeeId);
-                if (selectedButton) {
-                    selectedButton.click();
-                } else {
-                    view.dataset.selectedEmployeeId = '';
-                    view.dataset.selectedEmployeeRates = '[]';
-                    view.dataset.selectedPayrollStatus = '';
-                }
-            } else {
-                view.dataset.selectedEmployeeId = '';
-                view.dataset.selectedEmployeeRates = '[]';
-                view.dataset.selectedPayrollStatus = '';
-            }
-
-        } catch (error) {
-            if (view.dataset.employeeRequestKey !== requestKey) return;
-            view.dataset.employeesLoaded = 'false';
-            pendingList.replaceChildren();
-            doneList.replaceChildren();
-            const message = document.createElement('div');
-            message.className = 'p-3 text-sm text-red-600 dark:text-red-400';
-            message.textContent = 'Unable to load employees. Please refresh and try again.';
-            pendingList.appendChild(message);
-            doneList.appendChild(message.cloneNode(true));
-            console.error('Payroll employee loading error:', error);
+          const ids = JSON.parse(Swal.getPopup()?.dataset.timeoutIds || '[]');
+          ids.forEach(id => clearTimeout(id));
+        } catch (_) {}
+      };
+      try {
+        const reportUrl = view.dataset.reportUrl;
+        if (!reportUrl) throw new Error('Report URL is not configured.');
+        const url = new URL(reportUrl, window.location.origin);
+        url.searchParams.set('client_id', activeClientId);
+        url.searchParams.set('period_id', activePeriodId);
+        const response = await fetch(url.toString(), {
+          method: 'GET',
+          headers: {
+            'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
+          },
+          credentials: 'same-origin'
+        });
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(errorData.message || 'Failed to generate report.');
         }
+        clearAllTimeouts();
+        const progressBar = document.getElementById('swal-progress-bar');
+        const progressText = document.getElementById('swal-progress-text');
+        const progressMsg = document.getElementById('swal-progress-msg');
+        if (progressBar) progressBar.style.width = '100%';
+        if (progressText) progressText.textContent = '100%';
+        if (progressMsg) progressMsg.textContent = 'Done!';
+        const blob = await response.blob();
+        const downloadUrl = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = downloadUrl;
+        a.download = `Payroll_Report_Client${activeClientId}_Period${activePeriodId}.xlsx`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(downloadUrl);
+        Swal.close();
+        Swal.fire({ icon: 'success', title: 'Success', text: 'Report downloaded successfully.', timer: 2000, showConfirmButton: false });
+      } catch (error) {
+        console.error('Report generation error:', error);
+        clearAllTimeouts();
+        Swal.close();
+        Swal.fire({ icon: 'error', title: 'Error', text: error.message || 'An error occurred while generating the report.' });
+      }
+    });
+    get('payrollEmployeeSearch')?.addEventListener('input', event => { filterEmployees(event.target, get('payrollPendingEmployees')); });
+    get('payrollDoneSearch')?.addEventListener('input', event => { filterEmployees(event.target, get('payrollDoneEmployees')); });
+    get('payrollSaveButton')?.addEventListener('click', async () => {
+      persistState();
+      await computation.savePayroll();
+    });
+  }
+  activatePayrollTab(savedState?.activeTab === 'done' ? doneTab : pendingTab);
+  loadEmployees();
+  async function loadEmployees() {
+    const pendingList = get('payrollPendingEmployees');
+    const doneList = get('payrollDoneEmployees');
+    const pendingCount = get('payrollPendingCount');
+    const doneCount = get('payrollDoneCount');
+    if (!pendingList || !doneList) return;
+    if (!clientId || !periodId) {
+      view.dataset.employeesLoaded = 'false';
+      pendingList.textContent = 'Please select a client and cutoff first.';
+      doneList.replaceChildren();
+      if (pendingCount) pendingCount.textContent = '0';
+      if (doneCount) doneCount.textContent = '0';
+      return;
     }
+    const requestKey = `${clientId}:${periodId}`;
+    if (view.dataset.employeesLoaded === 'true' && view.dataset.employeeRequestKey === requestKey) return;
+    view.dataset.employeesLoaded = 'false';
+    view.dataset.employeeRequestKey = requestKey;
+    const savedSelectedEmployeeId = view.dataset.selectedEmployeeId || '';
+    pendingList.replaceChildren();
+    doneList.replaceChildren();
+    const loading = document.createElement('div');
+    loading.className = 'p-3 text-sm text-gray-500 dark:text-gray-400';
+    loading.textContent = 'Loading employees...';
+    pendingList.appendChild(loading);
+    doneList.appendChild(loading.cloneNode(true));
+    if (pendingCount) pendingCount.textContent = '0';
+    if (doneCount) doneCount.textContent = '0';
+    try {
+      const employeesUrl = view.dataset.employeesUrl;
+      if (!employeesUrl) throw new Error('Employee API URL is missing.');
+      const url = new URL(employeesUrl, window.location.origin);
+      url.searchParams.set('client_id', clientId);
+      url.searchParams.set('period_id', periodId);
+      const response = await fetch(url.toString(), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || `Failed to load employees. HTTP ${response.status}`);
+      if (view.dataset.clientId !== clientId || view.dataset.periodId !== periodId || view.dataset.employeeRequestKey !== requestKey) return;
+      if (!result || !Array.isArray(result.pending) || !Array.isArray(result.done)) throw new Error('Invalid Pending/Done API response.');
+      pendingList.replaceChildren();
+      doneList.replaceChildren();
+      if (pendingCount) pendingCount.textContent = String(result.pending_count ?? result.pending.length);
+      if (doneCount) doneCount.textContent = String(result.done_count ?? result.done.length);
+      function renderEmployee(employee, list, status) {
+        const button = document.createElement('button');
+        const name = [employee.last_name, employee.first_name, employee.middle_name].filter(Boolean).join(', ');
+        button.type = 'button';
+        button.dataset.employeeName = name;
+        button.dataset.employeeId = String(employee.emp_id ?? '');
+        button.dataset.payrollListStatus = status;
+        button.className = ['w-full rounded-lg border border-transparent p-3','text-left transition hover:border-green-200 hover:bg-green-50','dark:hover:border-green-800 dark:hover:bg-green-900/20','cursor-pointer'].join(' ');
+        const title = document.createElement('div');
+        title.className = 'text-sm font-medium text-gray-800 dark:text-gray-200';
+        title.textContent = name || 'Unnamed employee';
+        const subtitle = document.createElement('div');
+        subtitle.className = 'mt-1 text-xs text-gray-500 dark:text-gray-400';
+        subtitle.textContent = `Employee ID: ${employee.emp_id ?? '—'}`;
+        button.append(title, subtitle);
+        button.addEventListener('click', async () => {
+          computation.cancelComputation();
+          const employeeId = String(employee.emp_id ?? '');
+          const isNewEmployee = view.dataset.selectedEmployeeId !== employeeId;
+          if (isNewEmployee) {
+            panel.querySelectorAll('.payroll-number, .payroll-money').forEach(input => { input.value = '0'; });
+            computation.resetForNewEmployee();
+            computation.setSwitchState({ switchSss: true, switchPagibig: true, switchPhilhealth: true });
+            otherDeductionManager?.reset();
+            resetPreviews();
+          }
+          view.dataset.selectedEmployeeId = employeeId;
+          view.dataset.selectedEmployeeRates = JSON.stringify(employee.basic_rates || []);
+          view.dataset.selectedPayrollStatus = status;
+          if (get('payrollSidebarEmployee')) get('payrollSidebarEmployee').textContent = name || 'Unnamed employee';
+          panel.querySelectorAll('#payrollPendingEmployees button, #payrollDoneEmployees button').forEach(item => {
+            item.classList.remove('border-green-300','bg-green-50','dark:bg-green-900/20');
+          });
+          button.classList.add('border-green-300','bg-green-50','dark:bg-green-900/20');
+          persistState();
+          if (status === 'pending') {
+            payrollRetrieval.cancel();
+            await computation.computePayroll();
+          } else {
+            const record = await payrollRetrieval.load({ clientId, periodId, empId: employeeId });
+            if (record) {
+              computation.resetForNewEmployee();
+              computation.setSwitchState({
+                switchSss: record.deduct_sss ?? true,
+                switchPagibig: record.deduct_pagibig ?? true,
+                switchPhilhealth: record.deduct_philhealth ?? true
+              });
+              await computation.computePayroll();
+            }
+          }
+        });
+        list.appendChild(button);
+      }
+      function renderList(employees, list, status, message) {
+        if (!employees.length) {
+          const empty = document.createElement('div');
+          empty.className = 'p-3 text-sm text-gray-500 dark:text-gray-400';
+          empty.textContent = message;
+          list.appendChild(empty);
+          return;
+        }
+        employees.forEach(employee => { renderEmployee(employee, list, status); });
+      }
+      renderList(result.pending, pendingList, 'pending', 'No pending employees for this cutoff.');
+      renderList(result.done, doneList, 'done', 'No completed payroll records for this cutoff.');
+      filterEmployees(get('payrollEmployeeSearch'), pendingList);
+      filterEmployees(get('payrollDoneSearch'), doneList);
+      view.dataset.employeesLoaded = 'true';
+      if (savedSelectedEmployeeId) {
+        activatePayrollTab(view.dataset.selectedPayrollStatus === 'done' ? doneTab : pendingTab);
+        const selectedButton = [...panel.querySelectorAll('[data-employee-id]')].find(button => button.dataset.employeeId === savedSelectedEmployeeId);
+        if (selectedButton) {
+          selectedButton.click();
+        } else {
+          view.dataset.selectedEmployeeId = '';
+          view.dataset.selectedEmployeeRates = '[]';
+          view.dataset.selectedPayrollStatus = '';
+        }
+      } else {
+        view.dataset.selectedEmployeeId = '';
+        view.dataset.selectedEmployeeRates = '[]';
+        view.dataset.selectedPayrollStatus = '';
+      }
+    } catch (error) {
+      if (view.dataset.employeeRequestKey !== requestKey) return;
+      view.dataset.employeesLoaded = 'false';
+      pendingList.replaceChildren();
+      doneList.replaceChildren();
+      const message = document.createElement('div');
+      message.className = 'p-3 text-sm text-red-600 dark:text-red-400';
+      message.textContent = 'Unable to load employees. Please refresh and try again.';
+      pendingList.appendChild(message);
+      doneList.appendChild(message.cloneNode(true));
+      console.error('Payroll employee loading error:', error);
+    }
+  }
 }

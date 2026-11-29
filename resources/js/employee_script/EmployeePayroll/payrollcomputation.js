@@ -9,10 +9,10 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
     const switchState = { switchSss: true, switchPagibig: true, switchPhilhealth: true };
     let skipBackendSwitchesOnNextCompute = false;
     let hasReceivedInitialSwitches = false;
+    let userSetSwitchIntent = false;
 
     const money = value => new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', minimumFractionDigits: 2 }).format(Number(value) || 0);
 
-    // Input ID to backend field mapping
     const fieldMap = {
         payrollDaysWorked: 'days_present', payrollDaysAbsent: 'days_absent', payrollHoursWorked: 'hours_worked',
         payrollRegularHours: 'ot_hrs', payrollNightDiffHours: 'night_diff_ot',
@@ -25,7 +25,6 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         payrollAdjustment: 'salary_adj', payrollIncentive: 'incentive_pay', payrollThirteenthMonth: 'thirteenth_month_pay', payrollLateHours: 'tardy_hrs'
     };
 
-    // Preview ID to backend field mapping
     const previewMap = {
         previewDaysWorked: ['basic_pay'], previewRegularOT: ['regular_ot_pay'], previewNightDiff: ['night_diff_pay'],
         previewRestDay: ['rest_day_ot_pay'], previewRestDayOT: ['sunday_ot_pay'],
@@ -37,7 +36,6 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         previewAdjustment: ['salary_adjustment'], previewIncentive: ['incentive_pay'], preview13thMonth: ['thirteenth_month_pay']
     };
 
-    // Input ID to result key mapping (for syncing input values after compute)
     const inputValueMap = {
         payrollDaysWorked: 'days_present', payrollDaysAbsent: 'days_absent',
         payrollRegularHours: 'ot_hrs', payrollNightDiffHours: 'night_diff_ot',
@@ -54,6 +52,7 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         if (typeof newState.switchSss === 'boolean') switchState.switchSss = newState.switchSss;
         if (typeof newState.switchPagibig === 'boolean') switchState.switchPagibig = newState.switchPagibig;
         if (typeof newState.switchPhilhealth === 'boolean') switchState.switchPhilhealth = newState.switchPhilhealth;
+        userSetSwitchIntent = true;
         applySwitchStateToDOM();
     }
 
@@ -62,6 +61,13 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
     }
 
     function skipBackendSwitchesOnce() { skipBackendSwitchesOnNextCompute = true; }
+
+    function resetForNewEmployee() {
+        hasReceivedInitialSwitches = false;
+        activeEmployeeKey = null;
+        skipBackendSwitchesOnNextCompute = false;
+        userSetSwitchIntent = false;
+    }
 
     function collectInputs() {
         const inputs = {};
@@ -109,7 +115,7 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         Object.entries(mapping).forEach(([inputId, [key, switchKey]]) => {
             const input = get(inputId);
             if (!input) return;
-            if (document.activeElement === input) return;
+            if (document.activeElement === input && !input.disabled) return;
             if (!switchState[switchKey]) return;
             const source = inputId.includes('Employer') ? contributions : deductions;
             input.value = getNumericValue(source, [key]).toFixed(2);
@@ -151,7 +157,6 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         });
     }
 
-    // Sync input values from computed result so collectInputs() has data on save
     function syncInputValues(inputs = {}) {
         Object.entries(inputValueMap).forEach(([inputId, key]) => {
             const input = get(inputId);
@@ -237,12 +242,12 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
             const result = responseData.data;
             if (!result || !result.summary) throw new Error('Invalid payroll computation response.');
 
-            if (!hasReceivedInitialSwitches && result.switches && !shouldSkipBackendSwitches) {
+            if (!hasReceivedInitialSwitches && result.switches && !shouldSkipBackendSwitches && !userSetSwitchIntent) {
                 if (typeof result.switches.deduct_sss === 'boolean') switchState.switchSss = result.switches.deduct_sss;
                 if (typeof result.switches.deduct_pagibig === 'boolean') switchState.switchPagibig = result.switches.deduct_pagibig;
                 if (typeof result.switches.deduct_philhealth === 'boolean') switchState.switchPhilhealth = result.switches.deduct_philhealth;
                 hasReceivedInitialSwitches = true;
-            } else if (shouldSkipBackendSwitches) {
+            } else if (shouldSkipBackendSwitches || userSetSwitchIntent) {
                 hasReceivedInitialSwitches = true;
             }
 
@@ -346,6 +351,7 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         element.addEventListener('change', event => {
             switchState[id] = event.target.checked;
             hasReceivedInitialSwitches = true;
+            userSetSwitchIntent = true;
             applySwitchStateToDOM();
             if (typeof persistState === 'function') persistState();
             scheduleComputation(50);
@@ -385,6 +391,7 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
 
     return {
         computePayroll, savePayroll, scheduleComputation, cancelComputation,
-        resetPreviews, setSwitchState, getSwitchState, skipBackendSwitchesOnce
+        resetPreviews, setSwitchState, getSwitchState, skipBackendSwitchesOnce,
+        resetForNewEmployee
     };
 }
