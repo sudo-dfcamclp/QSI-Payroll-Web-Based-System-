@@ -57,9 +57,9 @@ class PayrollReportService
         ['key' => 'ecola_payment',      'h1' => 'E-cola/Allow.',    'h2' => 'Payment',      'type' => 'money',  'width' => 10, 'total' => true],
         ['key' => 'gross_pay',          'h1' => 'GROSS PAY',        'h2' => '',             'type' => 'money',  'width' => 9,  'total' => true],
         ['key' => 'wtax_amount',        'h1' => 'WTAX',             'h2' => 'Amount',       'type' => 'money',  'width' => 8,  'total' => true],
-        ['key' => 'sss_ee',             'h1' => 'Mandatory:',       'h2' => 'SSS',          'type' => 'money',  'width' => 6,  'total' => true],
-        ['key' => 'philhealth_ee',      'h1' => 'Mandatory:',       'h2' => 'PhilHealth',   'type' => 'money',  'width' => 7,  'total' => true],
-        ['key' => 'pagibig_ee',         'h1' => 'Mandatory:',       'h2' => 'Pag-ibig',     'type' => 'money',  'width' => 6,  'total' => true],
+        ['key' => 'sss_ee',             'h1' => '',                 'h2' => 'SSS',          'type' => 'money',  'width' => 6,  'total' => true, 'group' => 'mandatory'],
+        ['key' => 'philhealth_ee',      'h1' => '',                 'h2' => 'PhilHealth',   'type' => 'money',  'width' => 7,  'total' => true, 'group' => 'mandatory'],
+        ['key' => 'pagibig_ee',         'h1' => '',                 'h2' => 'Pag-ibig',     'type' => 'money',  'width' => 6,  'total' => true, 'group' => 'mandatory'],
         ['key' => 'auto_savings',       'h1' => 'Auto',             'h2' => 'Savings',      'type' => 'money',  'width' => 7,  'total' => true],
         ['key' => 'placement_fee',      'h1' => 'Placement',        'h2' => 'Fee',          'type' => 'money',  'width' => 7,  'total' => true],
         ['key' => 'misc_fee',           'h1' => 'Misc.',            'h2' => 'Fee',          'type' => 'money',  'width' => 7,  'total' => true],
@@ -88,10 +88,10 @@ class PayrollReportService
         ['key' => 'net_pay',            'h1' => 'NET PAY',          'h2' => '',             'type' => 'money',  'width' => 9,  'total' => true],
         ['key' => 'account_no',         'h1' => 'Account',          'h2' => 'Number',       'type' => 'text',   'width' => 18, 'total' => false],
         ['key' => 'month13_payment',    'h1' => '13thMonth',        'h2' => 'Payment',      'type' => 'money',  'width' => 7,  'total' => true],
-        ['key' => 'sss_er',             'h1' => 'Employer:',        'h2' => 'SSS',          'type' => 'money',  'width' => 7,  'total' => true],
-        ['key' => 'ec_er',              'h1' => 'Employer:',        'h2' => 'EC',           'type' => 'money',  'width' => 7,  'total' => true],
-        ['key' => 'philhealth_er',      'h1' => 'Employer:',        'h2' => 'PhilHealth',   'type' => 'money',  'width' => 8,  'total' => true],
-        ['key' => 'pagibig_er',         'h1' => 'Employer:',        'h2' => 'Pag-ibig',     'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'sss_er',             'h1' => '',                 'h2' => 'SSS',          'type' => 'money',  'width' => 7,  'total' => true, 'group' => 'employer'],
+        ['key' => 'ec_er',              'h1' => '',                 'h2' => 'EC',           'type' => 'money',  'width' => 7,  'total' => true, 'group' => 'employer'],
+        ['key' => 'philhealth_er',      'h1' => '',                 'h2' => 'PhilHealth',   'type' => 'money',  'width' => 8,  'total' => true, 'group' => 'employer'],
+        ['key' => 'pagibig_er',         'h1' => '',                 'h2' => 'Pag-ibig',     'type' => 'money',  'width' => 8,  'total' => true, 'group' => 'employer'],
         ['key' => 'agency_charge',      'h1' => 'TOTAL',            'h2' => 'Charges',      'type' => 'money',  'width' => 13, 'total' => true],
         ['key' => 'total_charges_calc', 'h1' => 'TOTAL',            'h2' => 'Charges',      'type' => 'formula','width' => 13, 'total' => false],
         ['key' => 'gross_billing_calc', 'h1' => 'GROSS',            'h2' => 'BILLING',      'type' => 'formula','width' => 13, 'total' => false],
@@ -100,6 +100,11 @@ class PayrollReportService
         ['key' => 'philhealth_no',      'h1' => 'Philhealth',       'h2' => 'No.',          'type' => 'text',   'width' => 13, 'total' => false],
         ['key' => 'pagibig_no',         'h1' => 'Pagibig',          'h2' => 'No.',          'type' => 'text',   'width' => 13, 'total' => false],
         ['key' => 'tax_id_no',          'h1' => 'Tax ID',           'h2' => 'No.',          'type' => 'text',   'width' => 13, 'total' => false],
+    ];
+
+    private array $groupLabels = [
+        'mandatory' => 'Mandatory',
+        'employer'  => 'Employer',
     ];
 
     public function generateSpreadsheet(int $clientId, int $periodId): Spreadsheet
@@ -111,7 +116,6 @@ class PayrollReportService
         $period = PayrollPeriod::findOrFail($periodId);
         $client = ClientMaster::findOrFail($clientId);
 
-        // ✅ Eager load deductionSnapshots + deductionType
         $payrolls = EmployeePayroll::with([
             'employee.basicRates' => function ($query) {
                 $query->orderBy('effective_date', 'desc')->limit(1);
@@ -126,7 +130,6 @@ class PayrollReportService
             throw new \Exception('No payroll records found for this client and period.');
         }
 
-        // Title Cells
         $sheet->setCellValue('A2', strtoupper($client->client_name ?? 'CLIENT NAME'));
         $sheet->getStyle('A2')->getFont()->setName('Arial')->setSize(14)->setBold(true);
 
@@ -144,29 +147,81 @@ class PayrollReportService
         $sheet->setCellValue('BR4', now()->format('m/d/Y'));
         $sheet->getStyle('BR4')->getFont()->setName('Arial')->setSize(8);
 
-        // Headers
+        // ============================================================
+        // TWO-ROW HEADER
+        // Row 5: group name ("Mandatory", "Employer") or h1
+        // Row 6: sub-header (h2) for grouped columns, or h2/h1 for normal
+        // ============================================================
         $colIndex = 1;
+        $groupStarts = [];
+        $groupEnds = [];
+
         foreach ($this->columnConfig as $config) {
             $colLetter = $this->getColumnLetter($colIndex);
-            $sheet->setCellValue("{$colLetter}5", $config['h1'] . ($config['h2'] ? "\n" . $config['h2'] : ''));
+            $group = $config['group'] ?? null;
+
+            if ($group) {
+                if (!isset($groupStarts[$group])) {
+                    $groupStarts[$group] = $colLetter;
+                }
+                $groupEnds[$group] = $colLetter;
+            } else {
+                $sheet->setCellValue("{$colLetter}5", $config['h1']);
+                if ($config['h2'] !== '') {
+                    $sheet->setCellValue("{$colLetter}6", $config['h2']);
+                }
+            }
+
             $sheet->getColumnDimension($colLetter)->setWidth($config['width']);
             $colIndex++;
         }
 
         $lastColLetter = $this->getColumnLetter(count($this->columnConfig));
-        $headerRange = "A5:{$lastColLetter}6";
 
+        // Merge at isulat ang group headers sa row 5
+        foreach ($groupStarts as $group => $startCol) {
+            $endCol = $groupEnds[$group];
+            if ($startCol !== $endCol) {
+                $sheet->mergeCells("{$startCol}5:{$endCol}5");
+            }
+            $sheet->setCellValue("{$startCol}5", $this->groupLabels[$group] ?? ucfirst($group));
+        }
+
+        // Sub-headers sa row 6 para sa grouped columns
+        $colIndex = 1;
+        foreach ($this->columnConfig as $config) {
+            $colLetter = $this->getColumnLetter($colIndex);
+            if (!empty($config['group']) && $config['h2'] !== '') {
+                $sheet->setCellValue("{$colLetter}6", $config['h2']);
+            }
+            $colIndex++;
+        }
+
+        // "TOTAL Charges" special merge (BZ5:CA6) — dalawang column na pinagsama
+        $totalChargesStart = null;
+        $totalChargesEnd = null;
+        $colIndex = 1;
+        foreach ($this->columnConfig as $config) {
+            $colLetter = $this->getColumnLetter($colIndex);
+            if ($config['key'] === 'agency_charge') {
+                $totalChargesStart = $colLetter;
+            }
+            if ($config['key'] === 'total_charges_calc') {
+                $totalChargesEnd = $colLetter;
+            }
+            $colIndex++;
+        }
+        if ($totalChargesStart && $totalChargesEnd) {
+            $sheet->mergeCells("{$totalChargesStart}5:{$totalChargesEnd}6");
+            $sheet->setCellValue("{$totalChargesStart}5", "TOTAL\nCharges");
+        }
+
+        // Style ng header
+        $headerRange = "A5:{$lastColLetter}6";
         $sheet->getStyle($headerRange)->getFont()->setName('Arial')->setSize(8)->setBold(true);
         $sheet->getStyle($headerRange)->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FFD3D3D3');
         $sheet->getStyle($headerRange)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER)->setVertical(Alignment::VERTICAL_CENTER)->setWrapText(true);
         $sheet->getStyle($headerRange)->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
-
-        $sheet->mergeCells('AQ5:AS5');
-        $sheet->setCellValue('AQ5', 'Mandatory');
-        $sheet->mergeCells('BV5:BY5');
-        $sheet->setCellValue('BV5', 'Employer');
-        $sheet->mergeCells('BZ5:CA6');
-        $sheet->setCellValue('BZ5', "TOTAL\nCharges");
 
         // Data Rows
         $dataStartRow = 7;
@@ -195,7 +250,6 @@ class PayrollReportService
         $lastDataRow = $rowNum - 1;
         $totalRow = $lastDataRow + 2;
 
-        // Number Formatting
         foreach ($this->columnConfig as $index => $config) {
             $colLetter = $this->getColumnLetter($index + 1);
             $range = "{$colLetter}{$dataStartRow}:{$colLetter}{$lastDataRow}";
@@ -208,7 +262,6 @@ class PayrollReportService
             $sheet->getStyle($range)->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
         }
 
-        // Total Row
         $sheet->setCellValue("A{$totalRow}", $payrolls->count());
         $sheet->setCellValue("B{$totalRow}", 'TOTAL');
         $sheet->getStyle("A{$totalRow}:B{$totalRow}")->getFont()->setBold(true);
@@ -223,10 +276,8 @@ class PayrollReportService
         $sheet->getStyle("A{$totalRow}:{$lastColLetter}{$totalRow}")->getFont()->setBold(true);
         $sheet->getStyle("A{$totalRow}:{$lastColLetter}{$totalRow}")->getBorders()->getTop()->setBorderStyle(Border::BORDER_DOUBLE);
 
-        // ✅ AUTO-FIT COLUMN WIDTHS
         $this->autoFitColumnWidths($sheet, $dataStartRow, $lastDataRow, $totalRow);
 
-        // Signature Block
         $sigRow = $totalRow + 4;
         $signatories = [
             'B'  => 'Prepared by:',
@@ -243,7 +294,6 @@ class PayrollReportService
             $sheet->setCellValue("{$col}" . ($sigRow + 1), '_________________________');
         }
 
-        // Page Setup
         $sheet->getPageSetup()->setOrientation(\PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::ORIENTATION_LANDSCAPE);
         $sheet->getPageSetup()->setFitToWidth(1);
         $sheet->getPageSetup()->setFitToHeight(0);
@@ -323,7 +373,6 @@ class PayrollReportService
 
         $formattedDailyRate = ($dailyRate == floor($dailyRate)) ? (int)$dailyRate : $dailyRate;
 
-        // ✅ PIVOT DEDUCTIONS from snapshot
         $ded = $this->pivotDeductions($payroll);
 
         $map = [
@@ -415,13 +464,6 @@ class PayrollReportService
         return $map[$key] ?? 0;
     }
 
-    /**
-     * Pivot deduction snapshots into a lookup map.
-     * Title (lowercase) => total amount.
-     *
-     * Kung may 2 same-type deductions (e.g., 2 salary loans),
-     * pagsasamahin sila sa isang key.
-     */
     private function pivotDeductions($payroll): array
     {
         $result = [];
@@ -441,7 +483,6 @@ class PayrollReportService
                 continue;
             }
 
-            // If duplicate title (e.g., 2 salary loans), sum them
             $result[$title] = ($result[$title] ?? 0) + $amount;
         }
 

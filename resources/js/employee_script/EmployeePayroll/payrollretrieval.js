@@ -64,7 +64,6 @@ export function createPayrollRetrieval({
         days_present: 'payrollDaysWorked',
         days_worked: 'payrollDaysWorked',
         days_absent: 'payrollDaysAbsent',
-        absent_ded: 'payrollDaysAbsent',
         tardy_hrs: 'payrollLateHours',
         tardiness_hours: 'payrollLateHours',
         ot_hrs: 'payrollRegularHours',
