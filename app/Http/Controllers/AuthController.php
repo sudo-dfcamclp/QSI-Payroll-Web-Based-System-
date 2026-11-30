@@ -47,6 +47,7 @@ class AuthController extends Controller
         if (in_array(1, $roleIds, true)) {
             $allowedTabs = array_merge($allowedTabs, [
                 'employee-info',
+                'employee-batch',
                 'employee-deduction',
                 'employee-payroll',
                 'first-last-cutoff',
@@ -83,6 +84,7 @@ class AuthController extends Controller
         if (in_array(4, $roleIds, true)) {
             $allowedTabs = array_merge($allowedTabs, [
                 'employee-info',
+                'employee-batch',
                 'employee-deduction',
                 'contract-monitoring',
             ]);

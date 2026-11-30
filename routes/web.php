@@ -80,6 +80,10 @@ Route::middleware('auth')->group(function () {
     Route::delete('/api/employee-master/{emp_id}', [EmployeeMasterController::class, 'archive'])
         ->name('api.employee-master.archive');
 
+    Route::get('/employee/employee-batch', function () {
+    return view('employee.employee-batch');
+    })->name('employee.batch');
+
     // =========================================================
     // CONTRACT MONITORING
     // =========================================================
