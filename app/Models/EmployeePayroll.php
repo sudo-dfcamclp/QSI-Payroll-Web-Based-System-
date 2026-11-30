@@ -19,6 +19,21 @@ class EmployeePayroll extends Model
         'legacy_client_id',
         'employee_num',
         'control_no',
+
+        // ============================================================
+        // SNAPSHOT — captured at payroll save time
+        // ============================================================
+        'daily_rate_snapshot',
+        'hourly_rate_snapshot',
+        'monthly_rate_snapshot',
+        'employee_name_snapshot',
+        'tax_status_snapshot',
+        'sss_no_snapshot',
+        'philhealth_no_snapshot',
+        'pagibig_no_snapshot',
+        'tin_no_snapshot',
+        'account_no_snapshot',
+
         'days_present',
         'basic_pay',
         'ot_hrs',
@@ -157,6 +172,11 @@ class EmployeePayroll extends Model
         'wtax' => 'decimal:2',
         'total_ded' => 'decimal:2',
         'net_pay' => 'decimal:2',
+
+        // Snapshot rate casts
+        'daily_rate_snapshot' => 'decimal:2',
+        'hourly_rate_snapshot' => 'decimal:2',
+        'monthly_rate_snapshot' => 'decimal:2',
 
         'deduct_sss' => 'boolean',
         'deduct_pagibig' => 'boolean',

@@ -84,7 +84,7 @@
         </div>
     </div>
     <!-- Payroll Form -->
-   <div id="payrollTransactionView" class="hidden" data-employees-url="{{ route('payroll.employees') }}" data-compute-url="{{ route('payroll.compute.preview') }}" data-payroll-retrieval-url="{{ route('payroll.saved') }}" data-save-url="{{ route('payroll.save') }}" data-report-url="{{ url('/api/payroll/report/export') }}">
+   <div id="payrollTransactionView" class="hidden" data-employees-url="{{ route('payroll.employees') }}" data-compute-url="{{ route('payroll.compute.preview') }}" data-payroll-retrieval-url="{{ route('payroll.saved') }}" data-save-url="{{ route('payroll.save') }}" data-report-url="{{ url('/api/payroll/report/export') }}" data-payslip-url="{{ url('/api/employee-payroll/payslips/batch') }}">
      <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <!-- Back Button -->
             <div class="flex items-center">
@@ -95,7 +95,7 @@
             
             <!-- Action Buttons (Refresh Only) -->
             <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-                <button type="button" id="payrollRefreshButton" class="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800">
+                <button type="button" id="payrollRefreshButton" class="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800 cursor-pointer">
                     <i class="fa-solid fa-rotate"></i>Refresh
                 </button>
             </div>
@@ -512,103 +512,110 @@
                     </div>
                 </section>
 
-                <!-- Payroll Summary -->
-                <section class="rounded-xl border border-gray-200 bg-white p-4 sm:p-5 dark:border-gray-700 dark:bg-gray-800">
-                    <div class="mb-4 flex items-center justify-between gap-2">
-                        <div class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                            Payroll Summary
-                        </div>
-                        <div class="flex items-center gap-1.5 text-xs text-green-600 dark:text-green-400">
-                            <span class="h-2 w-2 rounded-full bg-green-500"></span>
-                            Realtime Computation
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                        <div>
-                            <div class="text-xs text-gray-500 dark:text-gray-400">Gross Pay</div>
-                            <div id="payrollSummaryGross" class="mt-1 text-xl font-bold text-gray-900 dark:text-white">
-                                ₱0.00
-                            </div>
-                        </div>
-
-                        <div>
-                            <div class="text-xs text-gray-500 dark:text-gray-400">Total Deductions</div>
-                            <div id="payrollSummaryDeductions" class="mt-1 text-xl font-bold text-red-600 dark:text-red-400">
-                                ₱0.00
-                            </div>
-                        </div>
-
-                        <div>
-                            <div class="text-xs text-gray-500 dark:text-gray-400">Net Pay</div>
-                            <div id="payrollNetPay" class="mt-1 text-2xl font-bold text-green-600 dark:text-green-400">
-                                ₱0.00
-                            </div>
-                        </div>
-                    </div>
-                </section>
-                                            <!-- Bottom Action Buttons -->
-                <!-- Bottom Action Buttons -->
-                <div class="flex flex-col gap-3 sm:flex-row sm:justify-end mt-4 mb-8">
-                    <button type="button" id="payrollGenerateReportButton" class="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-600 shadow-sm transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 cursor-pointer">
-                        <i class="fa-solid fa-file-excel text-green-600"></i>Generate Report
-                    </button>
-                    <button type="button" id="payrollSaveButton" class="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-lg bg-green-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900 cursor-pointer">
-                        <i class="fa-solid fa-floppy-disk"></i>Save Payroll
-                    </button>
+        <!-- Payroll Summary -->
+        <section class="rounded-xl border border-gray-200 bg-white p-4 sm:p-5 dark:border-gray-700 dark:bg-gray-800">
+            <div class="mb-4 flex items-center justify-between gap-2">
+                <div class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                    Payroll Summary
+                </div>
+                <div class="flex items-center gap-1.5 text-xs text-green-600 dark:text-green-400">
+                    <span class="h-2 w-2 rounded-full bg-green-500"></span>
+                    Realtime Computation
                 </div>
             </div>
 
-            <!-- COLUMN 2: EMPLOYEE SIDEBAR (ORDER-1 on Mobile) -->
-            <aside class="space-y-5 xl:sticky xl:top-18 xl:self-start order-1 xl:order-2">
-                <section class="flex max-h-175 min-h-0 flex-col rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
-                    <div class="mb-4 flex shrink-0 items-center justify-between">
-                        <div>
-                            <h3 class="font-semibold text-gray-900 dark:text-white">Employees</h3>
-                            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Manage payroll employees</p>
-                        </div>
-                        <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-green-50 text-green-600 dark:bg-green-900/30 dark:text-green-400">
-                            <i class="fa-solid fa-users"></i>
-                        </div>
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div>
+                    <div class="text-xs text-gray-500 dark:text-gray-400">Gross Pay</div>
+                    <div id="payrollSummaryGross" class="mt-1 text-xl font-bold text-gray-900 dark:text-white">
+                        ₱0.00
                     </div>
+                </div>
 
-                    <div class="mb-4 grid shrink-0 grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1 dark:bg-gray-900" role="tablist" aria-label="Employee payroll status">
-                        <button type="button" id="payrollPendingTab" role="tab" aria-selected="true" aria-controls="payrollPendingPanel" class="payroll-employee-tab inline-flex min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-md bg-white px-2 py-2.5 text-sm font-semibold text-green-700 shadow-sm transition-colors dark:bg-gray-700 dark:text-green-400">
-                            <i class="fa-solid fa-clock text-xs"></i>
-                            <span>Pending</span>
-                            <span id="payrollPendingCount" class="rounded-full bg-green-100 px-1.5 py-0.5 text-xs font-semibold text-green-700 dark:bg-green-900/50 dark:text-green-300">0</span>
-                        </button>
-
-                        <button type="button" id="payrollDoneTab" role="tab" aria-selected="false" aria-controls="payrollDonePanel" class="payroll-employee-tab inline-flex min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 py-2.5 text-sm font-medium text-gray-500 transition-colors hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
-                            <i class="fa-solid fa-circle-check text-xs"></i>
-                            <span>Done</span>
-                            <span id="payrollDoneCount" class="rounded-full bg-gray-200 px-1.5 py-0.5 text-xs font-semibold text-gray-600 dark:bg-gray-700 dark:text-gray-300">0</span>
-                        </button>
+                <div>
+                    <div class="text-xs text-gray-500 dark:text-gray-400">Total Deductions</div>
+                    <div id="payrollSummaryDeductions" class="mt-1 text-xl font-bold text-red-600 dark:text-red-400">
+                        ₱0.00
                     </div>
+                </div>
 
-                    <div id="payrollPendingPanel" role="tabpanel" aria-labelledby="payrollPendingTab" class="flex min-h-0 flex-1 flex-col">
-                        <div class="relative mb-3 shrink-0">
-                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400"></i>
-                            <input id="payrollEmployeeSearch" type="text" placeholder="Search employee..." autocomplete="off" class="w-full rounded-lg border border-gray-200 bg-gray-50 py-2 pl-9 pr-3 text-sm text-gray-700 outline-none transition-colors focus:border-green-500 focus:ring-2 focus:ring-green-500/20 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                        </div>
-
-                        <div id="payrollPendingEmployees" class="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100 dark:scrollbar-thumb-gray-600 dark:scrollbar-track-gray-800">
-                            <div class="py-8 text-center text-xs text-gray-400">No employees loaded</div>
-                        </div>
+                <div>
+                    <div class="text-xs text-gray-500 dark:text-gray-400">Net Pay</div>
+                    <div id="payrollNetPay" class="mt-1 text-2xl font-bold text-green-600 dark:text-green-400">
+                        ₱0.00
                     </div>
+                </div>
+            </div>
+        </section>
 
-                    <div id="payrollDonePanel" role="tabpanel" aria-labelledby="payrollDoneTab" class="hidden min-h-0 flex-1 flex-col">
-                        <div class="relative mb-3 shrink-0">
-                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400"></i>
-                            <input id="payrollDoneSearch" type="text" placeholder="Search completed payroll..." autocomplete="off" class="w-full rounded-lg border border-gray-200 bg-gray-50 py-2 pl-9 pr-3 text-sm text-gray-700 outline-none transition-colors focus:border-green-500 focus:ring-2 focus:ring-green-500/20 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                        </div>
-
-                        <div id="payrollDoneEmployees" class="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100 dark:scrollbar-thumb-gray-600 dark:scrollbar-track-gray-800">
-                            <div class="py-8 text-center text-xs text-gray-400">No completed payroll</div>
-                        </div>
-                    </div>
-                </section>
-            </aside>
+        <!-- Bottom Action Buttons -->
+        <div class="flex flex-col gap-3 sm:flex-row sm:justify-between mt-4 mb-8">
+            <div class="flex flex-col gap-3 sm:flex-row">
+                <button type="button" id="payrollGeneratePayslipButton" class="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-600 shadow-sm transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 cursor-pointer">
+                    <i class="fa-solid fa-file-pdf text-red-600"></i>Generate Pay Slip
+                </button>
+            </div>
+            <div class="flex flex-col gap-3 sm:flex-row">
+                <button type="button" id="payrollGenerateReportButton" class="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-600 shadow-sm transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 cursor-pointer">
+                    <i class="fa-solid fa-file-excel text-green-600"></i>Generate Report
+                </button>
+                <button type="button" id="payrollSaveButton" class="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-lg bg-green-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900 cursor-pointer">
+                    <i class="fa-solid fa-floppy-disk"></i>Save Payroll
+                </button>
+            </div>
         </div>
-    </div>
-</div>
+        </div>
+
+        <!-- COLUMN 2: EMPLOYEE SIDEBAR (ORDER-1 on Mobile) -->
+        <aside class="space-y-5 xl:sticky xl:top-18 xl:self-start order-1 xl:order-2">
+            <section class="flex max-h-175 min-h-0 flex-col rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+                <div class="mb-4 flex shrink-0 items-center justify-between">
+                    <div>
+                        <h3 class="font-semibold text-gray-900 dark:text-white">Employees</h3>
+                        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Manage payroll employees</p>
+                    </div>
+                    <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-green-50 text-green-600 dark:bg-green-900/30 dark:text-green-400">
+                        <i class="fa-solid fa-users"></i>
+                    </div>
+                </div>
+
+                <div class="mb-4 grid shrink-0 grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1 dark:bg-gray-900" role="tablist" aria-label="Employee payroll status">
+                    <button type="button" id="payrollPendingTab" role="tab" aria-selected="true" aria-controls="payrollPendingPanel" class="payroll-employee-tab inline-flex min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-md bg-white px-2 py-2.5 text-sm font-semibold text-green-700 shadow-sm transition-colors dark:bg-gray-700 dark:text-green-400">
+                        <i class="fa-solid fa-clock text-xs"></i>
+                        <span>Pending</span>
+                        <span id="payrollPendingCount" class="rounded-full bg-green-100 px-1.5 py-0.5 text-xs font-semibold text-green-700 dark:bg-green-900/50 dark:text-green-300">0</span>
+                    </button>
+
+                    <button type="button" id="payrollDoneTab" role="tab" aria-selected="false" aria-controls="payrollDonePanel" class="payroll-employee-tab inline-flex min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 py-2.5 text-sm font-medium text-gray-500 transition-colors hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
+                        <i class="fa-solid fa-circle-check text-xs"></i>
+                        <span>Done</span>
+                        <span id="payrollDoneCount" class="rounded-full bg-gray-200 px-1.5 py-0.5 text-xs font-semibold text-gray-600 dark:bg-gray-700 dark:text-gray-300">0</span>
+                    </button>
+                </div>
+
+                <div id="payrollPendingPanel" role="tabpanel" aria-labelledby="payrollPendingTab" class="flex min-h-0 flex-1 flex-col">
+                    <div class="relative mb-3 shrink-0">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400"></i>
+                        <input id="payrollEmployeeSearch" type="text" placeholder="Search employee..." autocomplete="off" class="w-full rounded-lg border border-gray-200 bg-gray-50 py-2 pl-9 pr-3 text-sm text-gray-700 outline-none transition-colors focus:border-green-500 focus:ring-2 focus:ring-green-500/20 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+                    </div>
+
+                    <div id="payrollPendingEmployees" class="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100 dark:scrollbar-thumb-gray-600 dark:scrollbar-track-gray-800">
+                        <div class="py-8 text-center text-xs text-gray-400">No employees loaded</div>
+                    </div>
+                </div>
+
+                <div id="payrollDonePanel" role="tabpanel" aria-labelledby="payrollDoneTab" class="hidden min-h-0 flex-1 flex-col">
+                    <div class="relative mb-3 shrink-0">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400"></i>
+                        <input id="payrollDoneSearch" type="text" placeholder="Search completed payroll..." autocomplete="off" class="w-full rounded-lg border border-gray-200 bg-gray-50 py-2 pl-9 pr-3 text-sm text-gray-700 outline-none transition-colors focus:border-green-500 focus:ring-2 focus:ring-green-500/20 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+                    </div>
+
+                    <div id="payrollDoneEmployees" class="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100 dark:scrollbar-thumb-gray-600 dark:scrollbar-track-gray-800">
+                        <div class="py-8 text-center text-xs text-gray-400">No completed payroll</div>
+                    </div>
+                </div>
+            </section>
+        </aside>
+        </div>
+        </div>
+        </div>

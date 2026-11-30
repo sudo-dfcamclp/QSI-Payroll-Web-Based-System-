@@ -6,8 +6,15 @@ use Illuminate\Support\Facades\DB;
 return new class extends Migration
 {
     /**
-     * Create the employee_payroll table using the captured MySQL schema.
+     * Create the employee_payroll table with snapshot columns.
      * Generated from the supplied INFORMATION_SCHEMA exports.
+     *
+     * Snapshot columns (daily_rate_snapshot, hourly_rate_snapshot,
+     * monthly_rate_snapshot, employee_name_snapshot, tax_status_snapshot,
+     * sss_no_snapshot, philhealth_no_snapshot, pagibig_no_snapshot,
+     * tin_no_snapshot, account_no_snapshot) capture the employee's
+     * state at payroll time so historical payslips remain accurate
+     * even after rate or employee data changes.
      */
     public function up(): void
     {
@@ -20,6 +27,16 @@ CREATE TABLE `employee_payroll` (
   `legacy_client_id` bigint(20) NULL DEFAULT 'NULL',
   `employee_num` bigint(20) NULL DEFAULT 'NULL',
   `control_no` varchar(40) NULL DEFAULT 'NULL',
+  `daily_rate_snapshot` decimal(12,2) NULL DEFAULT NULL,
+  `hourly_rate_snapshot` decimal(12,2) NULL DEFAULT NULL,
+  `monthly_rate_snapshot` decimal(12,2) NULL DEFAULT NULL,
+  `employee_name_snapshot` varchar(255) NULL DEFAULT NULL,
+  `tax_status_snapshot` varchar(10) NULL DEFAULT NULL,
+  `sss_no_snapshot` varchar(30) NULL DEFAULT NULL,
+  `philhealth_no_snapshot` varchar(30) NULL DEFAULT NULL,
+  `pagibig_no_snapshot` varchar(30) NULL DEFAULT NULL,
+  `tin_no_snapshot` varchar(30) NULL DEFAULT NULL,
+  `account_no_snapshot` varchar(50) NULL DEFAULT NULL,
   `days_present` decimal(10,2) NULL DEFAULT 0.00,
   `basic_pay` decimal(12,2) NULL DEFAULT 0.00,
   `ot_hrs` decimal(10,2) NULL DEFAULT 0.00,

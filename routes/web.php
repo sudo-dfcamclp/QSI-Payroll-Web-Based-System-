@@ -15,6 +15,7 @@ use App\Http\Controllers\PayrollEmployeeController;
 use App\Http\Controllers\PayrollComputationController;
 use App\Http\Controllers\PayrollContributionConfigController;
 use App\Http\Controllers\PayrollReportController;
+use App\Http\Controllers\PayrollPayslipController;
 
 // Login page
 Route::get('/login', function () {
@@ -250,6 +251,23 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/api/payroll/report/export', [PayrollReportController::class, 'export'])
     ->name('payroll.report.export');
+
+    // =========================================================
+    // PAYROLL PAYSLIP
+    // =========================================================
+
+    // Batch payslip: all completed employees in a cutoff, one PDF
+    Route::get(
+        '/api/employee-payroll/payslips/batch',
+        [PayrollPayslipController::class, 'batch']
+    )->name('payroll.payslips.batch');
+
+    // Single payslip (JSON preview or PDF download with ?download=1)
+    // Uses payroll_id as the model binding key.
+    Route::get(
+        '/api/employee-payroll/payslips/{payroll:payroll_id}',
+        [PayrollPayslipController::class, 'single']
+    )->name('payroll.payslips.single');
 
     // =========================================================
     // PAYROLL CONTRIBUTION CONFIG (SSS, Pag-IBIG, PhilHealth)

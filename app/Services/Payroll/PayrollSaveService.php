@@ -2,6 +2,7 @@
 
 namespace App\Services\Payroll;
 
+use App\Models\EmployeeMaster;
 use App\Models\EmployeePayroll;
 use App\Models\PayrollPeriod;
 use Illuminate\Support\Facades\Auth;
@@ -22,9 +23,11 @@ class PayrollSaveService
      * 2. Find and lock existing payroll.
      * 3. Restore previous Other Deduction snapshots if re-saving.
      * 4. Recompute payroll using restored balances.
-     * 5. Create or update employee_payroll.
-     * 6. Apply newly computed Other Deductions.
-     * 7. Save new deduction snapshots.
+     * 5. Load employee + active rate for snapshot.
+     * 6. Build payload (including snapshot columns).
+     * 7. Create or update employee_payroll.
+     * 8. Apply newly computed Other Deductions.
+     * 9. Save new deduction snapshots.
      *
      * All operations run inside one database transaction.
      */
@@ -39,8 +42,6 @@ class PayrollSaveService
                 ->firstOrFail();
 
             // 2. Find and lock existing payroll.
-            // This identifies whether the payroll is a new save
-            // or a re-save of an existing payroll.
             $payroll = EmployeePayroll::query()
                 ->where('client_id', $data['client_id'])
                 ->where('period_id', $data['period_id'])
@@ -60,14 +61,19 @@ class PayrollSaveService
             }
 
             // 4. Recompute payroll on the server.
-            // The computation now sees the restored employee
-            // deduction balances.
             $computed = $this->payrollComputationService->compute($data);
 
-            // 5. Build the updated payroll payload.
-            $payload = $this->buildPayload($computed, $data);
+            // 5. Load employee + active rate for snapshot.
+            $employee = EmployeeMaster::with('basicRates')
+                ->where('emp_id', $data['emp_id'])
+                ->firstOrFail();
 
-            // Update existing payroll or create a new one.
+            $rate = $this->getActiveRate($employee, $period);
+
+            // 6. Build the updated payroll payload (with snapshots).
+            $payload = $this->buildPayload($computed, $data, $employee, $rate);
+
+            // 7. Update existing payroll or create a new one.
             if ($payroll) {
                 $payroll->fill($payload);
                 $payroll->save();
@@ -75,7 +81,7 @@ class PayrollSaveService
                 $payroll = EmployeePayroll::create($payload);
             }
 
-            // 6. Apply newly computed Other Deductions
+            // 8 + 9. Apply newly computed Other Deductions
             // and save new snapshots.
             $this->applyOtherDeductionSnapshots(
                 $payroll,
@@ -85,6 +91,32 @@ class PayrollSaveService
 
             return $payroll->fresh();
         });
+    }
+
+    /**
+     * Get the rate that was active during the payroll period.
+     * Falls back to the latest rate if no period match found.
+     */
+    private function getActiveRate($employee, $period)
+    {
+        $periodStart = $period->start_date;
+
+        $rate = $employee->basicRates()
+            ->where('effective_date', '<=', $periodStart)
+            ->where(function ($q) use ($periodStart) {
+                $q->whereNull('end_date')
+                  ->orWhere('end_date', '>=', $periodStart);
+            })
+            ->orderBy('effective_date', 'desc')
+            ->first();
+
+        if (!$rate) {
+            $rate = $employee->basicRates()
+                ->orderBy('effective_date', 'desc')
+                ->first();
+        }
+
+        return $rate;
     }
 
     /**
@@ -126,8 +158,20 @@ class PayrollSaveService
 
     /**
      * Build employee_payroll payload from computation result.
+     *
+     * Includes snapshot columns:
+     * - daily_rate_snapshot
+     * - hourly_rate_snapshot
+     * - monthly_rate_snapshot
+     * - employee_name_snapshot
+     * - tax_status_snapshot
+     * - sss_no_snapshot
+     * - philhealth_no_snapshot
+     * - pagibig_no_snapshot
+     * - tin_no_snapshot
+     * - account_no_snapshot
      */
-    private function buildPayload(array $computed, array $data): array
+    private function buildPayload(array $computed, array $data, $employee, $rate): array
     {
         $earnings      = $computed['earnings'] ?? [];
         $deductions    = $computed['deductions'] ?? [];
@@ -141,6 +185,24 @@ class PayrollSaveService
             'period_id' => $data['period_id'],
             'client_id' => $data['client_id'],
             'emp_id'    => $data['emp_id'],
+
+            // ============================================================
+            // SNAPSHOT — capture employee state at payroll time
+            // ============================================================
+            'daily_rate_snapshot'    => $rate?->daily_rate,
+            'hourly_rate_snapshot'   => $rate?->hourly_rate,
+            'monthly_rate_snapshot'  => $rate?->monthly_rate,
+            'employee_name_snapshot' => trim(
+                ($employee->last_name ?? '') . ', ' .
+                ($employee->first_name ?? '') . ' ' .
+                ($employee->middle_name ?? '')
+            ),
+            'tax_status_snapshot'    => $employee->civil_status,
+            'sss_no_snapshot'        => $employee->sss_no,
+            'philhealth_no_snapshot' => $employee->philhealth_no,
+            'pagibig_no_snapshot'    => $employee->pagibig_no,
+            'tin_no_snapshot'        => $employee->tin_no,
+            'account_no_snapshot'    => $employee->account_no,
 
             // Attendance
             'days_present' => $inputs['days_present'] ?? 0,
