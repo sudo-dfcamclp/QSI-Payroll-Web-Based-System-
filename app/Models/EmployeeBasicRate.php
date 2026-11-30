@@ -18,6 +18,7 @@ class EmployeeBasicRate extends Model
 
     protected $fillable = [
         'emp_id',
+        'employee_status',
         'rate_basis',
         'monthly_rate',
         'daily_rate',
@@ -27,6 +28,7 @@ class EmployeeBasicRate extends Model
     ];
 
     protected $casts = [
+        'employee_status' => 'integer',
         'monthly_rate' => 'decimal:2',
         'daily_rate' => 'decimal:2',
         'hourly_rate' => 'decimal:2',

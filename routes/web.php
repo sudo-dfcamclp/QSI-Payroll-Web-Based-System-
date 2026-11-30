@@ -9,6 +9,7 @@ use App\Http\Controllers\SettingController;
 use App\Http\Controllers\ClientMasterController;
 use App\Http\Controllers\EmployeeDeductionController;
 use App\Http\Controllers\EmployeeMasterController;
+use App\Http\Controllers\EmployeeBatchController;
 use App\Http\Controllers\ClientPayrollController;
 use App\Http\Controllers\PayrollCutoffController;
 use App\Http\Controllers\PayrollEmployeeController;
@@ -91,6 +92,26 @@ Route::middleware('auth')->group(function () {
     Route::get('/employee/contract-monitoring', function () {
         return view('employee.contract-monitoring');
     })->name('contract.monitoring');
+
+    // =========================================================
+// EMPLOYEE BATCH EXPORT
+// =========================================================
+
+    Route::get('/api/employee-batch/clients',
+        [EmployeeBatchController::class, 'getClients']
+    )->name('api.employee-batch.clients');
+
+    Route::get('/api/employee-batch/employees',
+        [EmployeeBatchController::class, 'getEmployees']
+    )->name('api.employee-batch.employees');
+
+    Route::post(
+    '/api/employee-batch/review',
+    [EmployeeBatchController::class, 'getReviewEmployees']
+    )->name('api.employee-batch.review');
+
+    Route::post('/api/employee-batch/export', [EmployeeBatchController::class, 'export'])
+    ->name('api.employee-batch.export');
 
     // =========================================================
     // CLIENT MASTER
