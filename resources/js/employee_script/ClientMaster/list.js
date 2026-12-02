@@ -126,16 +126,34 @@ function renderClientPagination(ctx, meta) {
         });
     });
 }
-export async function loadClientList(ctx, search = '', page = 1) {
+
+/**
+ * Load client list.
+ *
+ * @param {object} ctx
+ * @param {string} search
+ * @param {number} page
+ * @param {'active'|'archive'} [status] - Optional override. Defaults to state.clientStatus.
+ */
+export async function loadClientList(ctx, search = '', page = 1, status = null) {
     state.clientListPage = page;
-    if (!state.clientStatus) state.clientStatus = 'active';
+
+    // ✅ Priority: explicit status → state → 'active'
+    const effectiveStatus = (status === 'active' || status === 'archive')
+        ? status
+        : (state.clientStatus === 'active' || state.clientStatus === 'archive')
+            ? state.clientStatus
+            : 'active';
+
+    // ✅ Sync pabalik sa state para consistent ang buong app
+    state.clientStatus = effectiveStatus;
 
     const params = new URLSearchParams({
         search: search || '',
         page: String(page),
         sort: state.clientSort || 'name',
         direction: state.clientSortDirection || 'asc',
-        status: state.clientStatus
+        status: effectiveStatus
     });
 
     try {
@@ -160,10 +178,14 @@ export async function loadClientList(ctx, search = '', page = 1) {
         if (!ctx.dom.clientList) return;
 
         if (!clients.length) {
+            const emptyMessage = effectiveStatus === 'archive'
+                ? { title: 'No archived clients found', subtitle: 'Archived clients will appear here once you archive one.' }
+                : { title: 'No clients found', subtitle: 'Try a different search term.' };
+
             ctx.dom.clientList.innerHTML = `
                 <div class="px-5 py-10 text-center dark:bg-gray-700">
-                    <div class="text-sm font-medium text-gray-600 dark:text-gray-300">No clients found</div>
-                    <div class="text-xs text-gray-400 dark:text-gray-500 mt-1">Try a different search term.</div>
+                    <div class="text-sm font-medium text-gray-600 dark:text-gray-300">${escapeHtml(emptyMessage.title)}</div>
+                    <div class="text-xs text-gray-400 dark:text-gray-500 mt-1">${escapeHtml(emptyMessage.subtitle)}</div>
                 </div>
             `;
             renderClientPagination(ctx, meta);

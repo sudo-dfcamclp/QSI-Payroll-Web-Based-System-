@@ -1,19 +1,58 @@
 import { state } from './state.js';
 
 const CLIENT_STATUS_STORAGE_KEY = 'client_master_status';
+const VALID_STATUSES = ['active', 'archive'];
+const VALID_SORTS = ['name', 'latest', 'oldest', 'letter'];
+const VALID_DIRECTIONS = ['asc', 'desc'];
 
+/**
+ * Pure read ng client status.
+ * Priority: in-memory state → localStorage → 'active'.
+ * Walang side-effect maliban sa isang beses na initialization.
+ */
 function getClientStatus() {
-    const storedStatus = localStorage.getItem(CLIENT_STATUS_STORAGE_KEY);
-
-    if (storedStatus === 'active' || storedStatus === 'archive') {
-        state.clientStatus = storedStatus;
+    if (VALID_STATUSES.includes(state.clientStatus)) {
+        return state.clientStatus;
     }
 
-    if (state.clientStatus !== 'active' && state.clientStatus !== 'archive') {
-        state.clientStatus = 'active';
-    }
+    try {
+        const stored = localStorage.getItem(CLIENT_STATUS_STORAGE_KEY);
+        if (VALID_STATUSES.includes(stored)) {
+            state.clientStatus = stored;
+            return stored;
+        }
+    } catch (_) { /* storage unavailable */ }
 
-    return state.clientStatus;
+    state.clientStatus = 'active';
+    return 'active';
+}
+
+/**
+ * Safe write sa localStorage.
+ */
+function persistClientStatus(status) {
+    try {
+        localStorage.setItem(CLIENT_STATUS_STORAGE_KEY, status);
+    } catch (_) { /* silent */ }
+}
+
+/**
+ * I-reload ang client list gamit ang current state.
+ * Centralized — isang lugar lang ang argument composition.
+ * Auto-await kung Promise ang return ng ctx.loadClientList.
+ */
+async function reloadClientList(ctx, { search, page } = {}) {
+    const finalSearch = search ?? (ctx.dom.clientListSearch?.value || '');
+    const finalPage = page ?? state.clientListPage ?? 1;
+
+    try {
+        const result = ctx.loadClientList(finalSearch, finalPage);
+        if (result && typeof result.then === 'function') {
+            await result;
+        }
+    } catch (error) {
+        console.error('reloadClientList failed:', error);
+    }
 }
 
 export function closeSortMenu(ctx) {
@@ -21,58 +60,41 @@ export function closeSortMenu(ctx) {
     ctx.dom.clientSortButton?.setAttribute('aria-expanded', 'false');
 }
 
-export function applyClientStatus(ctx, status) {
-    if (status !== 'active' && status !== 'archive') {
-        status = 'active';
-    }
+export async function applyClientStatus(ctx, status) {
+    const normalized = VALID_STATUSES.includes(status) ? status : 'active';
 
-    state.clientStatus = status;
-    localStorage.setItem(CLIENT_STATUS_STORAGE_KEY, status);
+    state.clientStatus = normalized;
+    persistClientStatus(normalized);
     state.clientListPage = 1;
 
     closeSortMenu(ctx);
 
-    ctx.loadClientList(
-        ctx.dom.clientListSearch?.value || '',
-        1
-    );
+    await reloadClientList(ctx, { page: 1 });
 }
 
-export function applyClientSort(ctx, sort, direction) {
-    state.clientSort = sort;
-    state.clientSortDirection = direction;
+export async function applyClientSort(ctx, sort, direction) {
+    state.clientSort = VALID_SORTS.includes(sort) ? sort : 'name';
+    state.clientSortDirection = VALID_DIRECTIONS.includes(direction) ? direction : 'asc';
     state.clientListPage = 1;
 
     closeSortMenu(ctx);
 
-    ctx.loadClientList(
-        ctx.dom.clientListSearch?.value || '',
-        1
-    );
+    await reloadClientList(ctx, { page: 1 });
 }
 
 export function createSortMenu(ctx) {
-    // 🔑 Inalis ang ctx.closeActionMenus() at ginamit lang ang closeSortMenu
     closeSortMenu(ctx);
 
     const clientSortButton = ctx.dom.clientSortButton;
-
     if (!clientSortButton) return;
 
     const currentStatus = getClientStatus();
 
-    if (!state.clientSort) {
-        state.clientSort = 'name';
-    }
-
-    if (!state.clientSortDirection) {
-        state.clientSortDirection = 'asc';
-    }
+    if (!state.clientSort) state.clientSort = 'name';
+    if (!state.clientSortDirection) state.clientSortDirection = 'asc';
 
     const menu = document.createElement('div');
-
     menu.id = 'clientSortMenu';
-
     menu.className = 'fixed z-[9999] w-52 overflow-visible rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 shadow-lg';
 
     menu.innerHTML = `
@@ -197,21 +219,14 @@ export function createSortMenu(ctx) {
     let left = buttonRect.right - menuWidth;
     let top = buttonRect.bottom + 8;
 
-    if (left < viewportPadding) {
-        left = viewportPadding;
-    }
-
+    if (left < viewportPadding) left = viewportPadding;
     if (left + menuWidth > window.innerWidth - viewportPadding) {
         left = window.innerWidth - menuWidth - viewportPadding;
     }
-
     if (top + menuHeight > window.innerHeight - viewportPadding) {
         top = buttonRect.top - menuHeight - 8;
     }
-
-    if (top < viewportPadding) {
-        top = viewportPadding;
-    }
+    if (top < viewportPadding) top = viewportPadding;
 
     menu.style.left = `${left}px`;
     menu.style.top = `${top}px`;
@@ -222,12 +237,7 @@ export function createSortMenu(ctx) {
         option.addEventListener('click', event => {
             event.preventDefault();
             event.stopPropagation();
-
-            applyClientSort(
-                ctx,
-                option.dataset.clientSort,
-                option.dataset.clientDirection
-            );
+            applyClientSort(ctx, option.dataset.clientSort, option.dataset.clientDirection);
         });
     });
 
@@ -235,11 +245,7 @@ export function createSortMenu(ctx) {
         option.addEventListener('click', event => {
             event.preventDefault();
             event.stopPropagation();
-
-            applyClientStatus(
-                ctx,
-                option.dataset.clientStatus
-            );
+            applyClientStatus(ctx, option.dataset.clientStatus);
         });
     });
 
@@ -251,7 +257,6 @@ export function createSortMenu(ctx) {
     statusTrigger?.addEventListener('click', event => {
         event.preventDefault();
         event.stopPropagation();
-
         letterMenu?.classList.add('hidden');
         statusMenu?.classList.toggle('hidden');
     });
@@ -259,7 +264,6 @@ export function createSortMenu(ctx) {
     letterTrigger?.addEventListener('click', event => {
         event.preventDefault();
         event.stopPropagation();
-
         statusMenu?.classList.add('hidden');
         letterMenu?.classList.toggle('hidden');
     });
@@ -271,7 +275,6 @@ export function initializeSort(ctx) {
         event.stopPropagation();
 
         const existingMenu = document.querySelector('#clientSortMenu');
-
         if (existingMenu) {
             closeSortMenu(ctx);
             return;

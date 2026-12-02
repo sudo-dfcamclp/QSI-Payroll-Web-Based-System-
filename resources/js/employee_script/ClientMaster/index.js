@@ -99,7 +99,11 @@ export async function init(panel) {
         state,
         showListingView: () => showListingView(ctx),
         showFormView: () => showFormView(ctx),
-        loadClientList: (search = '', page = 1) => loadClientList(ctx, search, page),
+
+        // ✅ CRITICAL FIX: ipasa ang state.clientStatus sa loadClientList
+        loadClientList: (search = '', page = 1, status = state.clientStatus || 'active') =>
+            loadClientList(ctx, search, page, status),
+
         loadClient: clientId => loadClient(ctx, clientId),
         saveClient: () => saveClient(ctx),
         enterAddMode: () => enterAddMode(ctx),
@@ -134,6 +138,14 @@ export async function init(panel) {
     state.clientListPage = 1;
     state.clientSort = 'name';
     state.clientSortDirection = 'asc';
+
+    // ✅ I-restore ang status mula localStorage bago mag-initialize
+    try {
+        const storedStatus = localStorage.getItem('client_master_status');
+        if (storedStatus === 'active' || storedStatus === 'archive') {
+            state.clientStatus = storedStatus;
+        }
+    } catch (_) { /* silent */ }
 
     addSearchStyles(ctx);
     initializeSort(ctx);
@@ -199,5 +211,5 @@ export async function init(panel) {
     saveOriginalData(ctx);
     setButtonState(ctx);
 
-    await loadClientList(ctx, '', 1);
+    await loadClientList(ctx, '', 1, state.clientStatus);
 }

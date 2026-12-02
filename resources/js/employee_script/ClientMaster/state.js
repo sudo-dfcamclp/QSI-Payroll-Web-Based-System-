@@ -9,5 +9,5 @@ export const state = {
     clientListPage: 1,
     clientSort: 'name',
     clientSortDirection: 'asc',
-    clientStatus: 'active' 
+    clientStatus: 'active'
 };

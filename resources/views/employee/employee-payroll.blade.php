@@ -548,22 +548,21 @@
             </div>
         </section>
 
-        <!-- Bottom Action Buttons -->
-        <div class="flex flex-col gap-3 sm:flex-row sm:justify-between mt-4 mb-8">
-            <div class="flex flex-col gap-3 sm:flex-row">
-                <button type="button" id="payrollGeneratePayslipButton" class="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-600 shadow-sm transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 cursor-pointer">
-                    <i class="fa-solid fa-file-pdf text-red-600"></i>Generate Pay Slip
-                </button>
-            </div>
-            <div class="flex flex-col gap-3 sm:flex-row">
-                <button type="button" id="payrollGenerateReportButton" class="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-600 shadow-sm transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 cursor-pointer">
-                    <i class="fa-solid fa-file-excel text-green-600"></i>Generate Report
-                </button>
-                <button type="button" id="payrollSaveButton" class="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-lg bg-green-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900 cursor-pointer">
-                    <i class="fa-solid fa-floppy-disk"></i>Save Payroll
-                </button>
-            </div>
-        </div>
+  <div class="flex flex-col gap-3 sm:flex-row sm:justify-between mt-4 mb-8">
+    <div class="flex flex-col gap-3 sm:flex-row">
+        <button type="button" id="payrollGeneratePayslipButton" class="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-600 shadow-sm transition hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 cursor-pointer">
+            <i class="fa-solid fa-file-pdf text-red-600"></i>Generate Pay Slip
+        </button>
+        <button type="button" id="payrollGenerateReportButton" class="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-600 shadow-sm transition hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 cursor-pointer">
+            <i class="fa-solid fa-file-excel text-green-600"></i>Generate Report
+        </button>
+    </div>
+    <div class="flex flex-col gap-3 sm:flex-row">
+        <button type="button" id="payrollSaveButton" class="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-lg bg-green-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900 cursor-pointer">
+            <i class="fa-solid fa-floppy-disk"></i>Save Payroll
+        </button>
+    </div>
+</div>
         </div>
 
         <!-- COLUMN 2: EMPLOYEE SIDEBAR (ORDER-1 on Mobile) -->

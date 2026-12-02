@@ -1,7 +1,7 @@
 import Swal from 'sweetalert2';
 import { state } from './state.js';
 import { escapeHtml, swalConfig } from './helpers.js';
-import { API } from './config.js'; // 🔑 Idinagdag
+import { API } from './config.js';
 
 export function closeActionMenus(ctx) {
     ctx.closeSortMenu();
@@ -114,6 +114,7 @@ export async function archiveClient(ctx, clientId, clientName) {
             })
         );
 
+        // ✅ I-reload gamit ang kasalukuyang status (active pa rin ang view, nawala ang archived client)
         await ctx.loadClientList(ctx.dom.clientListSearch?.value || '', 1);
     } catch (error) {
         console.error('Archive client error:', error);
@@ -173,6 +174,7 @@ export async function restoreClient(ctx, clientId, clientName) {
             })
         );
 
+        // ✅ I-reload gamit ang kasalukuyang status (archive pa rin ang view, nawala ang restored client)
         await ctx.loadClientList(ctx.dom.clientListSearch?.value || '', 1);
     } catch (error) {
         console.error('Restore client error:', error);
