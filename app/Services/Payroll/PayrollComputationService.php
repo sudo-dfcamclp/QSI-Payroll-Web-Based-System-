@@ -2,6 +2,7 @@
 namespace App\Services\Payroll;
 use App\Models\ClientMaster;
 use App\Models\EmployeeMaster;
+use App\Models\EmployeePayroll;
 use App\Models\PayrollPeriod;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -100,7 +101,23 @@ class PayrollComputationService {
             $data, $data['min_wage_rate'] ?? config('payroll.min_wage_rate', 0)
         );
 
-        $databaseDeductions = $this->otherDeductions->getForPayroll((int) $employee->emp_id, (int) $employee->client_id, $period->start_date, $period->end_date);
+        // ⬇️ CHANGED: kunin ang existing payroll_id para maibalik (virtual) sa balance
+        // ang nabawas na ng payroll na ito. Tama ang preview sa Done / Reopened na payroll.
+        $existingPayrollId = EmployeePayroll::query()
+            ->where('client_id', $employee->client_id)
+            ->where('period_id', $period->period_id)
+            ->where('emp_id', $employee->emp_id)
+            ->value('payroll_id');
+
+        $databaseDeductions = $this->otherDeductions->getForPayroll(
+            (int) $employee->emp_id,
+            (int) $employee->client_id,
+            $period->start_date->toDateString(),
+            $period->end_date->toDateString(),
+            $existingPayrollId ? (int) $existingPayrollId : null
+        );
+        // ⬆️ END CHANGE
+
         $otherDeductionResult = $this->mergeOtherDeductions($databaseDeductions, $inputs['other_deductions']);
 
         $otherDeductions = $otherDeductionResult['total'];
@@ -167,10 +184,10 @@ class PayrollComputationService {
         ];
     }
 
-    // FIXED: Array ang tinatanggap para tugma sa OtherDeductionService
+    // Array ang tinatanggap para tugma sa OtherDeductionService
     private function mergeOtherDeductions(array $databaseDeductions, array $manualDeductions): array
     {
-        $databaseDeductions = collect($databaseDeductions); // <-- CONVERT TO COLLECTION
+        $databaseDeductions = collect($databaseDeductions); // convert to collection
 
         $databaseById = $databaseDeductions->keyBy('id');
         $editedIds = [];
@@ -195,11 +212,17 @@ class PayrollComputationService {
 
                 $editedIds[$deductionId] = true;
                 $databaseDeduction = $databaseById->get($deductionId);
-                $balance = round((float) $databaseDeduction->balance, 2);
 
-                if ($amount > $balance) {
-                    throw ValidationException::withMessages(["inputs.other_deductions.{$index}.amount" => "Deduction amount exceeds the remaining balance for deduction ID {$deductionId}."]);
+                // ⬇️ CHANGED: i-cap sa min(balance, payment) para tugma sa
+                // validation ng OtherDeductionService::applyBalancesAfterPayrollSaved
+                $balance = round((float) $databaseDeduction->balance, 2);
+                $payment = round((float) $databaseDeduction->payment, 2);
+                $limit = min($balance, $payment);
+
+                if ($amount > $limit) {
+                    throw ValidationException::withMessages(["inputs.other_deductions.{$index}.amount" => "Deduction amount exceeds the allowed payment or remaining balance for deduction ID {$deductionId}."]);
                 }
+                // ⬆️ END CHANGE
 
                 $databaseDeduction->amount = $this->money($amount);
                 $databaseDetails[] = $databaseDeduction;
@@ -227,8 +250,8 @@ class PayrollComputationService {
 
         return [
             'total' => $this->money($databaseTotal + $manualTotal),
-            'database_details' => collect($databaseDetails)->values()->toArray(), // <-- ARRAY NA
-            'manual_details' => collect($manualDetails)->values()->toArray() // <-- ARRAY NA
+            'database_details' => collect($databaseDetails)->values()->toArray(),
+            'manual_details' => collect($manualDetails)->values()->toArray()
         ];
     }
 

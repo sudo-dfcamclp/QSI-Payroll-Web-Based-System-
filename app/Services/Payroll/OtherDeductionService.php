@@ -12,13 +12,27 @@ class OtherDeductionService
     /**
      * Retrieve active employee deductions applicable
      * to the selected payroll cutoff.
+     *
+     * Kung may $employeePayrollId (existing payroll), ang nabawas na ng
+     * payroll na iyon (snapshot) ay idinadagdag pabalik sa balance
+     * (virtual lang, walang binabago sa DB). Ito ay para tama ang
+     * preview sa Done / Reopened na payroll.
      */
     public function getForPayroll(
         int $empId,
         int $clientId,
         string $cutoffStart,
-        string $cutoffEnd
+        string $cutoffEnd,
+        ?int $employeePayrollId = null
     ): array {
+        $snapshots = $employeePayrollId
+            ? DB::table('employee_payroll_deductions')
+                ->where('employee_payroll_id', $employeePayrollId)
+                ->selectRaw('employee_deduction_id, SUM(amount) as total')
+                ->groupBy('employee_deduction_id')
+                ->pluck('total', 'employee_deduction_id')
+            : collect();
+
         $deductions = DB::table('employee_deductions as ed')
             ->leftJoin(
                 'deduction_types as dt',
@@ -29,7 +43,6 @@ class OtherDeductionService
             ->where('ed.emp_id', $empId)
             ->where('ed.client_id', $clientId)
             ->where('ed.status', 0)
-            ->where('ed.balance', '>', 0)
             ->where('ed.payment', '>', 0)
 
             // Correct date overlap condition.
@@ -53,14 +66,20 @@ class OtherDeductionService
             ->get();
 
         return $deductions
-            ->map(function ($deduction) {
+            ->map(function ($deduction) use ($snapshots) {
+                $snapshot = round((float) ($snapshots[$deduction->id] ?? 0), 2);
                 $payment = max(0, (float) $deduction->payment);
-                $balance = max(0, (float) $deduction->balance);
+
+                // Effective balance = current balance + nabawas na ng payroll na ito.
+                $balance = max(0, round((float) $deduction->balance + $snapshot, 2));
+
+                $deduction->balance = $balance;
 
                 // Deduction cannot exceed scheduled payment
-                // or remaining balance.
+                // or remaining (effective) balance.
+                // Kung may saved snapshot, iyon ang default na amount.
                 $deduction->amount = round(
-                    min($payment, $balance),
+                    min($snapshot > 0 ? $snapshot : $payment, $payment, $balance),
                     2
                 );
 

@@ -172,11 +172,14 @@ class PayrollComputationController extends Controller
                 ->where('period_id', $validated['period_id'])
                 ->firstOrFail();
 
+            // CHANGED: ipasa ang payroll_id para maibalik (virtual) sa balance
+            // ang nabawas na ng payroll na ito.
             $otherDeductions = $this->otherDeductionService->getForPayroll(
                 (int) $validated['emp_id'],
                 (int) $validated['client_id'],
                 $period->start_date->toDateString(),
-                $period->end_date->toDateString()
+                $period->end_date->toDateString(),
+                (int) $payroll->payroll_id
             );
 
             return response()->json([

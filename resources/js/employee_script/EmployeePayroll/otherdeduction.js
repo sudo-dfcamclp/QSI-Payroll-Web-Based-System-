@@ -183,22 +183,28 @@ export function createOtherDeductionManager({
         return types;
     }
 
-    // Get manual deductions
+    // Get deductions (manual + database).
+    // Database rows include their employee_deductions `id` so the backend
+    // can apply the edited amount to the correct deduction.
     function getDeductions() {
         const tbody = getTbody();
         if (!tbody) return [];
         return [
-            ...tbody.querySelectorAll(
-                'tr[data-deduction-row="true"][data-deduction-kind="manual"]'
-            )
+            ...tbody.querySelectorAll('tr[data-deduction-row="true"]')
         ].map(row => {
             const type = row.querySelector('.payroll-other-deduction-type')?.value?.trim() || '';
             const amountValue = row.querySelector('.payroll-other-deduction-amount')?.value;
             const amount = Number(amountValue);
-            return {
+            const item = {
                 type,
                 amount: Number.isFinite(amount) ? Math.max(0, amount) : 0
             };
+
+            if (row.dataset.deductionKind === 'database' && row.dataset.deductionId) {
+                item.id = Number(row.dataset.deductionId);
+            }
+
+            return item;
         });
     }
 
@@ -231,8 +237,12 @@ export function createOtherDeductionManager({
         amountInput.value = Number(deduction.amount || 0).toFixed(2);
         amountInput.className = 'payroll-other-deduction-amount w-full min-w-0 rounded-md border border-gray-200 bg-white px-2 py-2 text-right text-sm dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200';
         if (kind === 'database' && deduction.balance !== undefined) {
-            amountInput.max = String(Number(deduction.balance));
-            amountInput.title = `Remaining balance: ${money(deduction.balance)}`;
+            // Max allowed = mas maliit sa pagitan ng balance at scheduled payment.
+            const balance = Number(deduction.balance);
+            const payment = Number(deduction.payment ?? deduction.balance);
+            const cap = Math.min(balance, Number.isFinite(payment) ? payment : balance);
+            amountInput.max = String(cap);
+            amountInput.title = `Max allowed: ${money(cap)}`;
         }
         amountCell.appendChild(amountInput);
 
@@ -273,7 +283,8 @@ export function createOtherDeductionManager({
         const tbody = getTbody();
         if (!tbody) return;
         initScrollableLayout();
-        // Restore only manual deductions, database deductions will be loaded again from computation
+        // Restore only manual deductions (walang id).
+        // Database deductions will be loaded again from computation.
         const manualDeductions = normalizeArray(deductions).filter(deduction => deduction && !deduction.id);
         tbody.replaceChildren();
         manualDeductions.forEach(deduction => {
@@ -306,6 +317,17 @@ export function createOtherDeductionManager({
             });
             return;
         }
+
+        // Huwag i-re-render habang nagta-type ang user sa amount input,
+        // para hindi mawala ang focus o ma-reset ang tina-type.
+        const activeEl = document.activeElement;
+        if (
+            activeEl?.matches?.('.payroll-other-deduction-amount') &&
+            tbody.contains(activeEl)
+        ) {
+            return;
+        }
+
         initScrollableLayout();
         databaseDeductions = normalizeArray(databaseDeductions);
         manualDeductions = normalizeArray(manualDeductions);
@@ -321,7 +343,8 @@ export function createOtherDeductionManager({
                 id: deduction.id,
                 type: deduction.type || deduction.deduction_type_title || 'Other Deduction',
                 amount,
-                balance: deduction.balance
+                balance: deduction.balance,
+                payment: deduction.payment
             }, 'database');
         });
 
