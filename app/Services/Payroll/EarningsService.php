@@ -10,6 +10,27 @@ class EarningsService
     /** @var string[] */
     private array $warnings = [];
 
+    /**
+     * Night Differential / Premium combinations.
+     *
+     * key => [input key, client config column, multiply by night_differential_rate?, fallback config column]
+     *
+     * multiplyByNd = true  -> pay = hourly × config_rate × night_differential_rate × hrs
+     *                         (config rate ay pure multiplier, hal. 2.00 = 200%, 1.30 = 130%)
+     * multiplyByNd = false -> pay = hourly × config_rate × hrs
+     *                         (config rate ay kasama na ang ND, hal. 1.859, 0.13, 1.375)
+     */
+    private const ND_COMBOS = [
+        'lh_nd'     => ['leg_hol_nd_hrs',          'nd_legal_holiday_rate',      true,  'legal_holiday_rate'],
+        'sh_nd'     => ['sp_hol_nd_hrs',           'nd_special_holiday_rate',    true,  'special_holiday_rate'],
+        'wdo_nd_ot' => ['rest_day_nd_ot_hrs',      'nd_rest_day_ot_rate',        false, null],
+        'wdo_nd'    => ['rest_day_nd_hrs',         'nd_rest_day_rate',           false, null],
+        'nd_ot'     => ['nd_ot_hrs',               'nd_overtime_rate',           false, null],
+        'sh_wdo_nd' => ['sp_hol_rest_day_nd_hrs',  'nd_special_rest_day_rate',   false, null],
+        'lh_wdo_nd' => ['leg_hol_rest_day_nd_hrs', 'nd_legal_rest_day_rate',     false, null],
+        'sh_ndot'   => ['sp_hol_nd_ot_hrs',        'nd_special_holiday_ot_rate', false, null],
+    ];
+
     public function compute(array $inputs, $rate, $config, array $ctx): array
     {
         $this->rateLog = [];
@@ -17,6 +38,11 @@ class EarningsService
 
         $basicPay = $this->computeBasicPay($inputs, $rate, $ctx);
         $premium = $this->computePremiumEarnings($inputs, $ctx, $config);
+
+        // Night Differential / Premium combinations (8)
+        $nd = $this->computeNdCombos($inputs, $rate, $config, $ctx);
+        $ndTotal = $this->money(array_sum($nd));
+        $lhNdPay = $nd['lh_nd'];
 
         $fixedAllowance = $this->resolveFixedAllowance($inputs, $rate, $ctx);
         $allowances = $this->money(
@@ -28,11 +54,9 @@ class EarningsService
 
         $adjustments = $this->money($inputs['salary_adj'] + $inputs['incentive_pay']);
 
-        // Attendance deductions
         $absentDeduction = $this->money($inputs['days_absent'] * $ctx['daily_base']);
         $tardyDeduction = $this->money($inputs['tardy_hrs'] * $ctx['hourly_base']);
 
-        // 13th month computation
         $thirteenthMonthPay = $this->computeThirteenthMonth(
             $inputs, $rate, $config, $ctx, $basicPay, $tardyDeduction
         );
@@ -43,16 +67,15 @@ class EarningsService
             false
         );
 
-        // Earnings BEFORE attendance deductions
         $earningsBeforeAbsentTardy = $this->money(
             $basicPay
             + $premium['total']
+            + $ndTotal
             + $allowances
             + $adjustments
             + ($thirteenthInGross ? $thirteenthMonthPay : 0)
         );
 
-        // STANDARD: GrossPay = earnings − absent − tardy (net of attendance)
         $grossPay = $this->money(
             $earningsBeforeAbsentTardy - $absentDeduction - $tardyDeduction
         );
@@ -60,6 +83,9 @@ class EarningsService
         return [
             'basic_pay' => $basicPay,
             'premium' => $premium,
+            'lh_nd_pay' => $lhNdPay,        // kept for backward compatibility
+            'nd_combos' => $nd,             // lahat ng 8 ND pays
+            'nd_combos_total' => $ndTotal,
             'fixed_allowance' => $fixedAllowance,
             'allowances' => $allowances,
             'adjustments' => $adjustments,
@@ -94,19 +120,97 @@ class EarningsService
     }
 
     /**
-     * Premium earnings — config is source of truth.
-     * Fallback = 0 for ALL rates (no hidden default, including rest_day_overtime_rate).
+     * Hourly base para sa ND combos (RATE / 8).
+     * Gumagamit ng $ctx['hourly_base'] (tama para sa daily, monthly at hourly basis).
+     * Fallback: daily_rate / hours_per_day.
      */
+    private function ndHourlyBase(array $ctx, $rate, $config): float
+    {
+        $hourlyBase = (float) ($ctx['hourly_base'] ?? 0);
+        if ($hourlyBase > 0) return $hourlyBase;
+
+        $hoursPerDay = (float) ($config->hours_per_day ?? 8);
+        if ($hoursPerDay <= 0) $hoursPerDay = 8;
+
+        return (float) $rate->daily_rate / $hoursPerDay;
+    }
+
+    /**
+     * Compute lahat ng Night Differential / Premium combinations.
+     *
+     * LH ND      = RATE/8 × nd_legal_holiday_rate (2.00)   × ND (0.10) × hrs
+     * SH ND      = RATE/8 × nd_special_holiday_rate (1.30) × ND (0.10) × hrs
+     * WDO ND OT  = RATE/8 × nd_rest_day_ot_rate (1.859)               × hrs
+     * WDO ND     = RATE/8 × nd_rest_day_rate (0.13)                   × hrs
+     * ND OT      = RATE/8 × nd_overtime_rate (1.375)                  × hrs
+     * SH WDO ND  = RATE/8 × nd_special_rest_day_rate (0.15)           × hrs
+     * LH WDO ND  = RATE/8 × nd_legal_rest_day_rate (0.26)             × hrs
+     * SH NDOT    = RATE/8 × nd_special_holiday_ot_rate (1.859)        × hrs
+     *
+     * @return array<string, float>
+     */
+    private function computeNdCombos(array $inputs, $rate, $config, array $ctx): array
+    {
+        $hourlyBase = $this->ndHourlyBase($ctx, $rate, $config);
+        $ndRate = (float) ($config->night_differential_rate ?? 0);
+
+        $results = [];
+
+        foreach (self::ND_COMBOS as $name => [$inputKey, $configKey, $multiplyByNd, $fallbackKey]) {
+            $hours = (float) ($inputs[$inputKey] ?? 0);
+
+            if ($hours <= 0) {
+                $results[$name] = 0.00;
+                continue;
+            }
+
+            $configured = (float) ($config->{$configKey} ?? 0);
+            $used = $configured;
+            $defaulted = false;
+
+            if ($used == 0.0 && $fallbackKey !== null) {
+                $used = (float) ($config->{$fallbackKey} ?? 0);
+                $defaulted = $used != 0.0;
+            }
+
+            $this->rateLog[$configKey] = [
+                'configured' => $configured,
+                'used' => $used,
+                'defaulted' => $defaulted,
+            ];
+
+            if ($used == 0.0) {
+                $this->warnings[] = "RATE_MISSING: {$configKey} is 0/null in client_payroll_config — pay will be 0.";
+            }
+
+            if ($multiplyByNd) {
+                $this->rateLog['night_differential_rate'] = [
+                    'configured' => $ndRate,
+                    'used' => $ndRate,
+                    'defaulted' => false,
+                ];
+
+                if ($ndRate == 0.0) {
+                    $this->warnings[] = 'RATE_MISSING: night_differential_rate is 0/null in client_payroll_config — pay will be 0.';
+                }
+
+                $results[$name] = $this->money($hourlyBase * $used * $ndRate * $hours);
+            } else {
+                $results[$name] = $this->money($hourlyBase * $used * $hours);
+            }
+        }
+
+        return $results;
+    }
+
     private function computePremiumEarnings(array $inputs, array $ctx, $config): array
     {
         $rate = fn (string $key, ?float $default) => $this->clientRate($config, $key, $default);
 
-        // Fallback = 0: no config = no pay
         $regularOt = $this->premiumPay($inputs['ot_hrs'], $rate('regular_overtime_rate', 0.0), 0.0, $ctx);
         $nightDiff = $this->premiumPay($inputs['night_diff_ot'], $rate('night_differential_rate', 0.0), 0.0, $ctx);
         $restDay = $this->premiumPay($inputs['rest_day_ot_hrs'], $rate('rest_day_rate', 0.0), 0.0, $ctx);
 
-        // RD/OT (legacy "SundayOT") — fallback 0, no hidden 1.69 default
         $sundayOt = $this->premiumPay(
             $inputs['sunday_ot'],
             $rate('rest_day_overtime_rate', 0.0),
@@ -114,7 +218,6 @@ class EarningsService
             $ctx
         );
 
-        // Fallback = 0
         $special = $this->premiumPay($inputs['sp_hol_hrs'], $rate('special_holiday_rate', 0.0), 0.0, $ctx);
         $legal = $this->premiumPay($inputs['leg_hol_hrs'], $rate('legal_holiday_rate', 0.0), 0.0, $ctx);
         $specialOt = $this->premiumPay($inputs['sp_hol_ot_hrs'], $rate('special_holiday_overtime_rate', 0.0), 0.0, $ctx);

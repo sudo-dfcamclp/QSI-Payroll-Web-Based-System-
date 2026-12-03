@@ -130,6 +130,17 @@ class PayrollComputationService {
                 'special_holiday_ot_pay' => $e['premium']['special_ot'], 'excess_ot_pay' => $e['premium']['excess_ot'],
                 'excess_sun_legal_ot_pay' => $e['premium']['excess_sun_legal'], 'excess_legal_hol_ot_pay' => $e['premium']['excess_legal_hol'],
                 'excess_sun_special_ot_pay' => $e['premium']['excess_sun_special'], 'ot_without_premium_pay' => $e['premium']['ot_no_premium'],
+
+                // Night differential / premium combinations (8)
+                'leg_hol_nd_pay' => $e['nd_combos']['lh_nd'],
+                'sp_hol_nd_pay' => $e['nd_combos']['sh_nd'],
+                'rest_day_nd_ot_pay' => $e['nd_combos']['wdo_nd_ot'],
+                'rest_day_nd_pay' => $e['nd_combos']['wdo_nd'],
+                'nd_ot_pay' => $e['nd_combos']['nd_ot'],
+                'sp_hol_rest_day_nd_pay' => $e['nd_combos']['sh_wdo_nd'],
+                'leg_hol_rest_day_nd_pay' => $e['nd_combos']['lh_wdo_nd'],
+                'sp_hol_nd_ot_pay' => $e['nd_combos']['sh_ndot'],
+
                 'allowance' => $this->money($e['fixed_allowance']), 'allowances' => $e['allowances'],
                 'load_allow' => $this->money($inputs['load_allow']), 'meal_allow' => $this->money($inputs['meal_allow']),
                 'transpo_allow' => $this->money($inputs['transpo_allow']), 'salary_adjustment' => $this->money($inputs['salary_adj']),
@@ -227,6 +238,17 @@ class PayrollComputationService {
             'night_diff_ot', 'rest_day_ot_hrs', 'sunday_ot', 'sp_hol_hrs', 'sp_hol_ot_hrs',
             'excess_sp_hol_ot_hrs', 'leg_hol_hrs', 'leg_hol_ot_hrs', 'excess_leg_hol_ot_hrs',
             'excess_sun_leg_ot_hrs', 'excess_sun_sp_ot_hrs', 'ot_no_prem_hrs',
+
+            // Night differential / premium combinations (8)
+            'leg_hol_nd_hrs',          // LH ND
+            'sp_hol_nd_hrs',           // SH ND
+            'rest_day_nd_ot_hrs',      // WDO ND OT
+            'rest_day_nd_hrs',         // WDO ND
+            'nd_ot_hrs',               // ND OT
+            'sp_hol_rest_day_nd_hrs',  // SH WDO ND
+            'leg_hol_rest_day_nd_hrs', // LH WDO ND
+            'sp_hol_nd_ot_hrs',        // SH NDOT
+
             'tardy_hrs', 'salary_adj', 'incentive_pay',
             'thirteenth_month_pay', 'allowance', 'load_allow', 'meal_allow',
             'transpo_allow', 'over_under_pay', 'sss_ee', 'sss_er', 'pagibig_ee', 'pagibig_er',

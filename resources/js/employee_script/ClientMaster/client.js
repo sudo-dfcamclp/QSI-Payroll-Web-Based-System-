@@ -1,7 +1,16 @@
 import Swal from 'sweetalert2';
 import { state } from './state.js';
 import { swalConfig, normalizePayrollFrequency } from './helpers.js';
-import { API } from './config.js'; // 🔑 Idinagdag
+import { API } from './config.js';
+
+/**
+ * Ang keys sa ctx.allFields (index.js) ay snake_case na at tugma na sa
+ * DB columns (nd_*, compensatory_rate). Kaya hindi na kailangan ng
+ * special mapping — diretso nang ini-spread ang payroll_config.
+ */
+function mapPayrollConfigToFormFields(pc = {}) {
+    return { ...pc };
+}
 
 export async function saveClient(ctx) {
     const data = {};
@@ -74,10 +83,22 @@ export async function saveClient(ctx) {
         legal_holiday_overtime_rate: data.legal_holiday_overtime_rate,
         legal_holiday_rest_day_rate: data.legal_holiday_rest_day_rate,
         legal_holiday_rest_day_overtime_rate: data.legal_holiday_rest_day_overtime_rate,
-        ecola_allowance_payment: data.ecola_allowance_payment,
-        ecola_taxable: data.ecola_taxable,
-        ecola_on_rest_days: data.ecola_on_rest_days,
-        ecola_on_holidays: data.ecola_on_holidays,
+        ot_without_premium_rate: data.ot_without_premium_rate || null,
+
+        // ===== Night Differential / Premium combos =====
+        // FIX: ang keys sa allFields (index.js) ay nd_* na, kaya dito rin dapat nd_*
+        nd_legal_holiday_rate: data.nd_legal_holiday_rate || null,
+        nd_special_holiday_rate: data.nd_special_holiday_rate || null,
+        nd_rest_day_ot_rate: data.nd_rest_day_ot_rate || null,
+        nd_rest_day_rate: data.nd_rest_day_rate || null,
+        nd_overtime_rate: data.nd_overtime_rate || null,
+        nd_special_rest_day_rate: data.nd_special_rest_day_rate || null,
+        nd_legal_rest_day_rate: data.nd_legal_rest_day_rate || null,
+        nd_special_holiday_ot_rate: data.nd_special_holiday_ot_rate || null,
+
+        // ===== Compensatory / CU =====
+        compensatory_rate: data.compensatory_rate || null,
+
         withhold_tax: data.withhold_tax,
         use_fixed_rate_for_tax: data.use_fixed_rate_for_tax,
         withhold_sss: data.withhold_sss,
@@ -105,7 +126,6 @@ export async function saveClient(ctx) {
         payroll_config: configPayload
     };
 
-    // 🔑 Ginamit ang API.client at API.clientStore mula sa config.js
     const url = state.currentClientId
         ? API.client(state.currentClientId)
         : API.clientStore;
@@ -143,7 +163,7 @@ export async function saveClient(ctx) {
         ctx.setFormData({
             ...data,
             ...savedClient,
-            ...savedPayrollConfig
+            ...mapPayrollConfigToFormFields(savedPayrollConfig)
         });
 
         state.creating = false;
@@ -193,7 +213,6 @@ export async function loadClient(ctx, clientId) {
     ctx.closeActionMenus();
 
     try {
-        // 🔑 Ginamit ang API.client mula sa config.js
         const response = await fetch(API.client(clientId), {
             method: 'GET',
             headers: {
@@ -234,7 +253,7 @@ export async function loadClient(ctx, clientId) {
 
         ctx.setFormData({
             ...clientData,
-            ...payrollConfig
+            ...mapPayrollConfigToFormFields(payrollConfig)
         });
 
         state.currentClientId = client.client_id;

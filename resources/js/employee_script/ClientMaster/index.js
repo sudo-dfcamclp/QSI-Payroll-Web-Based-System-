@@ -7,6 +7,7 @@ import { initializeSort, closeSortMenu, createSortMenu } from './sort.js';
 import { addSearchStyles, initializeSearch, resetSearchHighlight } from './search.js';
 import { saveClient, loadClient } from './client.js';
 import { closeActionMenus, createActionMenu } from './actions.js';
+import { initializeCollapse, expandSectionsWithErrors } from './collapse.js';
 
 export async function init(panel) {
     const listingView = panel.querySelector('#clientListingView');
@@ -62,10 +63,22 @@ export async function init(panel) {
         legal_holiday_overtime_rate: panel.querySelector('#legalHolidayOvertimeRate'),
         legal_holiday_rest_day_rate: panel.querySelector('#legalHolidayRestDayRate'),
         legal_holiday_rest_day_overtime_rate: panel.querySelector('#legalHolidayRestDayOvertimeRate'),
-        ecola_allowance_payment: panel.querySelector('#ecolaAllowancePayment'),
-        ecola_taxable: panel.querySelector('#ecolaTaxable'),
-        ecola_on_rest_days: panel.querySelector('#ecolaRestDays'),
-        ecola_on_holidays: panel.querySelector('#ecolaHolidays'),
+
+        // ===== Night Differential / Premium combos (keys match DB columns in client.js payload) =====
+        nd_legal_holiday_rate: panel.querySelector('#legalHolidayNightDiffRate'),
+        nd_special_holiday_rate: panel.querySelector('#specialHolidayNightDiffRate'),
+        nd_rest_day_ot_rate: panel.querySelector('#restDayNightDiffOvertimeRate'),
+        nd_rest_day_rate: panel.querySelector('#restDayNightDiffRate'),
+        nd_overtime_rate: panel.querySelector('#nightDiffOvertimeRate'),
+        nd_special_rest_day_rate: panel.querySelector('#specialHolidayRestDayNightDiffRate'),
+        nd_legal_rest_day_rate: panel.querySelector('#legalHolidayRestDayNightDiffRate'),
+        nd_special_holiday_ot_rate: panel.querySelector('#specialHolidayNightDiffOvertimeRate'),
+
+        // ===== Compensatory / CU =====
+        // NOTE: If this column is added to client.js payload + PHP validation + DB,
+        // it will save/load automatically. Currently not in the payload.
+        compensatory_rate: panel.querySelector('#compensatoryRate'),
+
         withhold_tax: panel.querySelector('#withholdTax'),
         use_fixed_rate_for_tax: panel.querySelector('#useFixedTaxRate'),
         withhold_sss: panel.querySelector('#withholdSSS'),
@@ -100,7 +113,6 @@ export async function init(panel) {
         showListingView: () => showListingView(ctx),
         showFormView: () => showFormView(ctx),
 
-        // ✅ CRITICAL FIX: ipasa ang state.clientStatus sa loadClientList
         loadClientList: (search = '', page = 1, status = state.clientStatus || 'active') =>
             loadClientList(ctx, search, page, status),
 
@@ -119,7 +131,10 @@ export async function init(panel) {
         setButtonState: () => setButtonState(ctx),
         clearFormData: () => clearFormData(ctx),
         saveOriginalData: () => saveOriginalData(ctx),
-        setFormData: data => setFormData(ctx, data)
+        setFormData: data => setFormData(ctx, data),
+
+        // ✅ Expose collapse helper para magamit sa client.js (validation errors)
+        expandSectionsWithErrors: errorFieldIds => expandSectionsWithErrors(panel, errorFieldIds)
     };
 
     if (searchInput) {
@@ -139,7 +154,6 @@ export async function init(panel) {
     state.clientSort = 'name';
     state.clientSortDirection = 'asc';
 
-    // ✅ I-restore ang status mula localStorage bago mag-initialize
     try {
         const storedStatus = localStorage.getItem('client_master_status');
         if (storedStatus === 'active' || storedStatus === 'archive') {
@@ -151,6 +165,9 @@ export async function init(panel) {
     initializeSort(ctx);
     initializeList(ctx);
     initializeSearch(ctx);
+
+    // ✅ Initialize hybrid collapsible sections (default CLOSED)
+    initializeCollapse(panel);
 
     editButton?.addEventListener('click', async () => {
         if (state.editing) {

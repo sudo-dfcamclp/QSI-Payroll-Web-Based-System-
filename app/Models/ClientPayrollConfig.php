@@ -25,6 +25,8 @@ class ClientPayrollConfig extends Model
         'client_charge_per_day',
         'tardiness_rate',
         'late_charge_per_minute',
+
+        // ===== Base OT / Premium rates =====
         'regular_overtime_rate',
         'rest_day_rate',
         'rest_day_overtime_rate',
@@ -37,10 +39,21 @@ class ClientPayrollConfig extends Model
         'legal_holiday_overtime_rate',
         'legal_holiday_rest_day_rate',
         'legal_holiday_rest_day_overtime_rate',
-        'ecola_allowance_payment',
-        'ecola_taxable',
-        'ecola_on_rest_days',
-        'ecola_on_holidays',
+
+        // ===== NEW: OT without premium =====
+        'ot_without_premium_rate',
+
+        // ===== NEW: 8 Night Differential / Premium combos =====
+        'nd_legal_holiday_rate',
+        'nd_special_holiday_rate',
+        'nd_rest_day_ot_rate',
+        'nd_rest_day_rate',
+        'nd_overtime_rate',
+        'nd_special_rest_day_rate',
+        'nd_legal_rest_day_rate',
+        'nd_special_holiday_ot_rate',
+
+        // ===== Statutory / Tax =====
         'withhold_tax',
         'use_fixed_rate_for_tax',
         'withhold_sss',
@@ -50,6 +63,8 @@ class ClientPayrollConfig extends Model
         'philhealth_add_on',
         'withhold_pagibig',
         'exclude_sss_pagibig_from_tax',
+
+        // ===== Billing / Admin =====
         'admin_fee',
         'vat',
         'vat_reference',
@@ -59,6 +74,14 @@ class ClientPayrollConfig extends Model
         'vale_on_bill',
         'severance_pay',
         'cutoff_period',
+        'pickup_dtr',
+        'salary_release',
+
+        // ===== Legacy ECOLA (kung may column pa sa DB, pwede mong i-keep o remove) =====
+        'ecola_allowance_payment',
+        'ecola_taxable',
+        'ecola_on_rest_days',
+        'ecola_on_holidays',
     ];
 
     protected $casts = [
@@ -69,26 +92,39 @@ class ClientPayrollConfig extends Model
         'hours_per_day' => 'decimal:2',
         'include_13th_month_pay' => 'boolean',
         'add_13th_month_to_gross_pay' => 'boolean',
-        'agency_rate' => 'decimal:2',
+        'agency_rate' => 'decimal:4', // <--- Inayos (8,4 sa DB)
         'client_charge_per_day' => 'decimal:2',
-        'tardiness_rate' => 'decimal:2',
+        'tardiness_rate' => 'decimal:4', // <--- Inayos
         'late_charge_per_minute' => 'decimal:2',
-        'regular_overtime_rate' => 'decimal:2',
-        'rest_day_rate' => 'decimal:2',
-        'rest_day_overtime_rate' => 'decimal:2',
-        'special_holiday_rate' => 'decimal:2',
-        'legal_holiday_rate' => 'decimal:2',
-        'night_differential_rate' => 'decimal:2',
-        'special_holiday_overtime_rate' => 'decimal:2',
-        'special_holiday_rest_day_rate' => 'decimal:2',
-        'special_holiday_rest_day_overtime_rate' => 'decimal:2',
-        'legal_holiday_overtime_rate' => 'decimal:2',
-        'legal_holiday_rest_day_rate' => 'decimal:2',
-        'legal_holiday_rest_day_overtime_rate' => 'decimal:2',
-        'ecola_allowance_payment' => 'decimal:2',
-        'ecola_taxable' => 'boolean',
-        'ecola_on_rest_days' => 'boolean',
-        'ecola_on_holidays' => 'boolean',
+
+        // ===== Base OT / Premium =====
+        'regular_overtime_rate' => 'decimal:4', // <--- Palitan lahat ng ito
+        'rest_day_rate' => 'decimal:4',
+        'rest_day_overtime_rate' => 'decimal:4',
+        'special_holiday_rate' => 'decimal:4',
+        'legal_holiday_rate' => 'decimal:4',
+        'night_differential_rate' => 'decimal:4',
+        'special_holiday_overtime_rate' => 'decimal:4',
+        'special_holiday_rest_day_rate' => 'decimal:4',
+        'special_holiday_rest_day_overtime_rate' => 'decimal:4',
+        'legal_holiday_overtime_rate' => 'decimal:4',
+        'legal_holiday_rest_day_rate' => 'decimal:4',
+        'legal_holiday_rest_day_overtime_rate' => 'decimal:4',
+
+        // ===== NEW: OT without premium =====
+        'ot_without_premium_rate' => 'decimal:2', // Naka 8,2 sa DB
+
+        // ===== NEW: 8 ND combos =====
+        'nd_legal_holiday_rate' => 'decimal:4',
+        'nd_special_holiday_rate' => 'decimal:4',
+        'nd_rest_day_ot_rate' => 'decimal:4',      // <--- Ito yung 1.859
+        'nd_rest_day_rate' => 'decimal:4',
+        'nd_overtime_rate' => 'decimal:4',         // <--- Ito yung 1.375
+        'nd_special_rest_day_rate' => 'decimal:4',
+        'nd_legal_rest_day_rate' => 'decimal:4',
+        'nd_special_holiday_ot_rate' => 'decimal:4', // <--- Ito yung isa pang 1.859
+
+        // ===== Statutory / Tax =====
         'withhold_tax' => 'boolean',
         'use_fixed_rate_for_tax' => 'boolean',
         'withhold_sss' => 'boolean',
@@ -98,11 +134,19 @@ class ClientPayrollConfig extends Model
         'philhealth_add_on' => 'decimal:2',
         'withhold_pagibig' => 'boolean',
         'exclude_sss_pagibig_from_tax' => 'boolean',
+
+        // ===== Billing / Admin =====
         'admin_fee' => 'decimal:2',
-        'vat' => 'decimal:2',
+        'vat' => 'decimal:4', // <--- Inayos
         'meal_on_bill' => 'boolean',
         'vale_on_bill' => 'boolean',
-        'severance_pay' => 'decimal:2',
+        'severance_pay' => 'boolean', // Actually tinyint(1) ito sa DB mo, hindi decimal
+
+        // ===== Legacy ECOLA =====
+        'ecola_allowance_payment' => 'decimal:2',
+        'ecola_taxable' => 'boolean',
+        'ecola_on_rest_days' => 'boolean',
+        'ecola_on_holidays' => 'boolean',
     ];
 
     public function client()

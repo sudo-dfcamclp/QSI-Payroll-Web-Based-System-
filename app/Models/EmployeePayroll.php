@@ -62,6 +62,20 @@ class EmployeePayroll extends Model
         'excess_sun_leg_ot_pay',
         'ot_no_prem_hrs',
         'ot_no_prem_pay',
+
+        // ============================================================
+        // NEW: 8 Night Differential / Premium combos — COMPUTED PAY
+        // Rate source: ClientPayrollConfig (multipliers)
+        // ============================================================
+        'leg_hol_nd_pay',           // H_ND
+        'sp_hol_nd_pay',            // SH_ND
+        'rest_day_nd_pay',          // WDO_ND
+        'rest_day_nd_ot_pay',       // WDO_ND_OT
+        'nd_ot_pay',                // ND_OT
+        'sp_hol_rest_day_nd_pay',   // SH_WDO_ND
+        'leg_hol_rest_day_nd_pay',  // LH_WDO_ND
+        'sp_hol_nd_ot_pay',         // SH_NDOT
+
         'vl_days',
         'vl_pay',
         'sl_days',
@@ -145,6 +159,19 @@ class EmployeePayroll extends Model
         'excess_leg_hol_ot_pay' => 'decimal:2',
         'excess_sun_leg_ot_pay' => 'decimal:2',
         'ot_no_prem_pay' => 'decimal:2',
+
+        // ============================================================
+        // NEW: 8 ND combos — computed pay
+        // ============================================================
+        'leg_hol_nd_pay' => 'decimal:2',
+        'sp_hol_nd_pay' => 'decimal:2',
+        'rest_day_nd_pay' => 'decimal:2',
+        'rest_day_nd_ot_pay' => 'decimal:2',
+        'nd_ot_pay' => 'decimal:2',
+        'sp_hol_rest_day_nd_pay' => 'decimal:2',
+        'leg_hol_rest_day_nd_pay' => 'decimal:2',
+        'sp_hol_nd_ot_pay' => 'decimal:2',
+
         'vl_pay' => 'decimal:2',
         'sl_pay' => 'decimal:2',
         'salary_adj' => 'decimal:2',

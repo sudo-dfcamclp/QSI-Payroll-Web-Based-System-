@@ -65,6 +65,19 @@ CREATE TABLE `employee_payroll` (
   `excess_sun_leg_ot_pay` decimal(12,2) NULL DEFAULT 0.00,
   `ot_no_prem_hrs` decimal(10,2) NULL DEFAULT 0.00,
   `ot_no_prem_pay` decimal(12,2) NULL DEFAULT 0.00,
+
+  -- ============================================================
+  -- NEW: 8 Night Differential / Premium combos — COMPUTED PAY
+  -- ============================================================
+  `leg_hol_nd_pay` decimal(12,2) NULL DEFAULT 0.00,
+  `sp_hol_nd_pay` decimal(12,2) NULL DEFAULT 0.00,
+  `rest_day_nd_pay` decimal(12,2) NULL DEFAULT 0.00,
+  `rest_day_nd_ot_pay` decimal(12,2) NULL DEFAULT 0.00,
+  `nd_ot_pay` decimal(12,2) NULL DEFAULT 0.00,
+  `sp_hol_rest_day_nd_pay` decimal(12,2) NULL DEFAULT 0.00,
+  `leg_hol_rest_day_nd_pay` decimal(12,2) NULL DEFAULT 0.00,
+  `sp_hol_nd_ot_pay` decimal(12,2) NULL DEFAULT 0.00,
+
   `vl_days` decimal(10,2) NULL DEFAULT 0.00,
   `vl_pay` decimal(12,2) NULL DEFAULT 0.00,
   `sl_days` decimal(10,2) NULL DEFAULT 0.00,

@@ -146,10 +146,15 @@ class ClientMasterController extends Controller
             'payroll_config.legal_holiday_overtime_rate' => 'nullable|numeric',
             'payroll_config.legal_holiday_rest_day_rate' => 'nullable|numeric',
             'payroll_config.legal_holiday_rest_day_overtime_rate' => 'nullable|numeric',
-            'payroll_config.ecola_allowance_payment' => 'nullable|numeric',
-            'payroll_config.ecola_taxable' => 'nullable|boolean',
-            'payroll_config.ecola_on_rest_days' => 'nullable|boolean',
-            'payroll_config.ecola_on_holidays' => 'nullable|boolean',
+            'payroll_config.ot_without_premium_rate' => 'nullable|numeric',
+            'payroll_config.nd_legal_holiday_rate' => 'nullable|numeric',
+            'payroll_config.nd_special_holiday_rate' => 'nullable|numeric',
+            'payroll_config.nd_rest_day_ot_rate' => 'nullable|numeric',
+            'payroll_config.nd_rest_day_rate' => 'nullable|numeric',
+            'payroll_config.nd_overtime_rate' => 'nullable|numeric',
+            'payroll_config.nd_special_rest_day_rate' => 'nullable|numeric',
+            'payroll_config.nd_legal_rest_day_rate' => 'nullable|numeric',
+            'payroll_config.nd_special_holiday_ot_rate' => 'nullable|numeric',
             'payroll_config.withhold_tax' => 'nullable|boolean',
             'payroll_config.use_fixed_rate_for_tax' => 'nullable|boolean',
             'payroll_config.withhold_sss' => 'nullable|boolean',
@@ -166,7 +171,7 @@ class ClientMasterController extends Controller
             'payroll_config.billing_template' => 'nullable|string|max:100',
             'payroll_config.meal_on_bill' => 'nullable|boolean',
             'payroll_config.vale_on_bill' => 'nullable|boolean',
-            'payroll_config.severance_pay' => 'nullable|numeric',
+            'payroll_config.severance_pay' => 'nullable|boolean',
             'payroll_config.cutoff_period' => 'nullable|string|max:100',
             'payroll_config.pickup_dtr' => 'nullable|string|max:255',
             'payroll_config.salary_release' => 'nullable|string|max:255'
@@ -190,6 +195,7 @@ class ClientMasterController extends Controller
 
             $configData = $validated['payroll_config'] ?? [];
             $configData['payroll_frequency'] = $this->normalizePayrollFrequency($configData['payroll_frequency'] ?? 'semi_monthly');
+            $configData['severance_pay'] = $configData['severance_pay'] ?? 0;
 
             if ($client) {
                 $client->update($clientData);

@@ -21,10 +21,19 @@ class PayrollComputationController extends Controller
         private PayrollSaveService $payrollSaveService
     ) {}
 
-    // Validate inputs and return payroll preview.
-    public function preview(Request $request)
+    /**
+     * Single source of truth for payroll input validation.
+     *
+     * Used by BOTH preview() and save(). Laravel's validate() returns only keys
+     * that have a rule, so any input missing here is silently stripped before it
+     * reaches PayrollComputationService (it then normalizes to 0 and the form
+     * input resets to 0 after the debounced preview).
+     *
+     * When adding a new payroll input: add its rule HERE, once.
+     */
+    private function payrollRules(): array
     {
-        $validated = $request->validate([
+        return [
             'client_id' => ['required', 'integer'],
             'period_id' => ['required', 'integer'],
             'emp_id' => ['required', 'integer'],
@@ -48,6 +57,17 @@ class PayrollComputationController extends Controller
             'inputs.leg_hol_ot_hrs' => ['nullable', 'numeric', 'min:0'],
             'inputs.excess_leg_hol_ot_hrs' => ['nullable', 'numeric', 'min:0'],
             'inputs.excess_sun_leg_ot_hrs' => ['nullable', 'numeric', 'min:0'],
+
+            // Night differential / premium combinations (8)
+            'inputs.leg_hol_nd_hrs' => ['nullable', 'numeric', 'min:0'],           // LH ND
+            'inputs.sp_hol_nd_hrs' => ['nullable', 'numeric', 'min:0'],            // SH ND
+            'inputs.rest_day_nd_ot_hrs' => ['nullable', 'numeric', 'min:0'],       // WDO ND OT
+            'inputs.rest_day_nd_hrs' => ['nullable', 'numeric', 'min:0'],          // WDO ND
+            'inputs.nd_ot_hrs' => ['nullable', 'numeric', 'min:0'],                // ND OT
+            'inputs.sp_hol_rest_day_nd_hrs' => ['nullable', 'numeric', 'min:0'],   // SH WDO ND
+            'inputs.leg_hol_rest_day_nd_hrs' => ['nullable', 'numeric', 'min:0'],  // LH WDO ND
+            'inputs.sp_hol_nd_ot_hrs' => ['nullable', 'numeric', 'min:0'],         // SH NDOT
+
             'inputs.salary_adj' => ['nullable', 'numeric'],
             'inputs.incentive_pay' => ['nullable', 'numeric'],
             'inputs.thirteenth_month_pay' => ['nullable', 'numeric', 'min:0'],
@@ -70,7 +90,13 @@ class PayrollComputationController extends Controller
             'inputs.deduct_sss' => ['nullable', 'boolean'],
             'inputs.deduct_pagibig' => ['nullable', 'boolean'],
             'inputs.deduct_philhealth' => ['nullable', 'boolean'],
-        ]);
+        ];
+    }
+
+    // Validate inputs and return payroll preview.
+    public function preview(Request $request)
+    {
+        $validated = $request->validate($this->payrollRules());
 
         try {
             $result = $this->payrollComputationService->compute($validated);
@@ -195,6 +221,24 @@ class PayrollComputationController extends Controller
                         'excess_sun_leg_ot_hrs',
                         'excess_sun_leg_ot_pay',
 
+                        // Night differential / premium combinations (restore hours + pay)
+                        'leg_hol_nd_hrs',
+                        'leg_hol_nd_pay',
+                        'sp_hol_nd_hrs',
+                        'sp_hol_nd_pay',
+                        'rest_day_nd_ot_hrs',
+                        'rest_day_nd_ot_pay',
+                        'rest_day_nd_hrs',
+                        'rest_day_nd_pay',
+                        'nd_ot_hrs',
+                        'nd_ot_pay',
+                        'sp_hol_rest_day_nd_hrs',
+                        'sp_hol_rest_day_nd_pay',
+                        'leg_hol_rest_day_nd_hrs',
+                        'leg_hol_rest_day_nd_pay',
+                        'sp_hol_nd_ot_hrs',
+                        'sp_hol_nd_ot_pay',
+
                         'ot_no_prem_hrs',
                         'ot_no_prem_pay',
 
@@ -245,6 +289,16 @@ class PayrollComputationController extends Controller
                         'excess_legal_hol_ot_pay' => $payroll->excess_leg_hol_ot_pay,
                         'excess_sun_legal_ot_pay' => $payroll->excess_sun_leg_ot_pay,
 
+                        // Night differential / premium combinations
+                        'leg_hol_nd_pay' => $payroll->leg_hol_nd_pay,
+                        'sp_hol_nd_pay' => $payroll->sp_hol_nd_pay,
+                        'rest_day_nd_ot_pay' => $payroll->rest_day_nd_ot_pay,
+                        'rest_day_nd_pay' => $payroll->rest_day_nd_pay,
+                        'nd_ot_pay' => $payroll->nd_ot_pay,
+                        'sp_hol_rest_day_nd_pay' => $payroll->sp_hol_rest_day_nd_pay,
+                        'leg_hol_rest_day_nd_pay' => $payroll->leg_hol_rest_day_nd_pay,
+                        'sp_hol_nd_ot_pay' => $payroll->sp_hol_nd_ot_pay,
+
                         'sick_leave_pay' => $payroll->sl_pay,
                         'vacation_leave_pay' => $payroll->vl_pay,
 
@@ -288,53 +342,7 @@ class PayrollComputationController extends Controller
      */
     public function save(Request $request)
     {
-        $validated = $request->validate([
-            'client_id' => ['required', 'integer'],
-            'period_id' => ['required', 'integer'],
-            'emp_id' => ['required', 'integer'],
-            'inputs' => ['nullable', 'array'],
-
-            'inputs.days_present' => ['nullable', 'numeric', 'min:0'],
-            'inputs.days_absent' => ['nullable', 'numeric', 'min:0'],
-            'inputs.hours_worked' => ['nullable', 'numeric', 'min:0'],
-            'inputs.tardy_hrs' => ['nullable', 'numeric', 'min:0'],
-            'inputs.ot_hrs' => ['nullable', 'numeric', 'min:0'],
-            'inputs.excess_ot_hrs' => ['nullable', 'numeric', 'min:0'],
-            'inputs.night_diff_ot' => ['nullable', 'numeric', 'min:0'],
-            'inputs.rest_day_ot_hrs' => ['nullable', 'numeric', 'min:0'],
-            'inputs.sunday_ot' => ['nullable', 'numeric', 'min:0'],
-            'inputs.ot_no_prem_hrs' => ['nullable', 'numeric', 'min:0'],
-            'inputs.sp_hol_hrs' => ['nullable', 'numeric', 'min:0'],
-            'inputs.sp_hol_ot_hrs' => ['nullable', 'numeric', 'min:0'],
-            'inputs.excess_sp_hol_ot_hrs' => ['nullable', 'numeric', 'min:0'],
-            'inputs.excess_sun_sp_ot_hrs' => ['nullable', 'numeric', 'min:0'],
-            'inputs.leg_hol_hrs' => ['nullable', 'numeric', 'min:0'],
-            'inputs.leg_hol_ot_hrs' => ['nullable', 'numeric', 'min:0'],
-            'inputs.excess_leg_hol_ot_hrs' => ['nullable', 'numeric', 'min:0'],
-            'inputs.excess_sun_leg_ot_hrs' => ['nullable', 'numeric', 'min:0'],
-            'inputs.salary_adj' => ['nullable', 'numeric'],
-            'inputs.incentive_pay' => ['nullable', 'numeric'],
-            'inputs.thirteenth_month_pay' => ['nullable', 'numeric', 'min:0'],
-            'inputs.allowance' => ['nullable', 'numeric', 'min:0'],
-            'inputs.load_allow' => ['nullable', 'numeric', 'min:0'],
-            'inputs.meal_allow' => ['nullable', 'numeric', 'min:0'],
-            'inputs.transpo_allow' => ['nullable', 'numeric', 'min:0'],
-            'inputs.sss_ee' => ['nullable', 'numeric', 'min:0'],
-            'inputs.sss_er' => ['nullable', 'numeric', 'min:0'],
-            'inputs.pagibig_ee' => ['nullable', 'numeric', 'min:0'],
-            'inputs.pagibig_er' => ['nullable', 'numeric', 'min:0'],
-            'inputs.philhealth_ee' => ['nullable', 'numeric', 'min:0'],
-            'inputs.philhealth_er' => ['nullable', 'numeric', 'min:0'],
-
-            'inputs.other_deductions' => ['nullable', 'array'],
-            'inputs.other_deductions.*.id' => ['nullable', 'integer', 'min:1'],
-            'inputs.other_deductions.*.type' => ['nullable', 'string', 'max:255'],
-            'inputs.other_deductions.*.amount' => ['required', 'numeric', 'min:0'],
-
-            'inputs.deduct_sss' => ['nullable', 'boolean'],
-            'inputs.deduct_pagibig' => ['nullable', 'boolean'],
-            'inputs.deduct_philhealth' => ['nullable', 'boolean'],
-        ]);
+        $validated = $request->validate($this->payrollRules());
 
         try {
             $payroll = $this->payrollSaveService->save($validated);

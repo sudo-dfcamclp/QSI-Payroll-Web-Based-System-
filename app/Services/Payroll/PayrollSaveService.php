@@ -229,6 +229,35 @@ class PayrollSaveService
             'leg_hol_pay'      => $earnings['regular_holiday_pay'] ?? 0,
             'leg_hol_ot_hrs'   => $inputs['leg_hol_ot_hrs'] ?? 0,
             'leg_hol_ot_pay'   => $earnings['regular_holiday_ot_pay'] ?? 0,
+
+            // ============================================================
+            // Night differential / premium combinations (hours + pay)
+            // ============================================================
+            // LH ND (H_ND)
+            'leg_hol_nd_hrs'          => $inputs['leg_hol_nd_hrs'] ?? 0,
+            'leg_hol_nd_pay'          => $earnings['leg_hol_nd_pay'] ?? 0,
+            // SH ND (SH_ND)
+            'sp_hol_nd_hrs'           => $inputs['sp_hol_nd_hrs'] ?? 0,
+            'sp_hol_nd_pay'           => $earnings['sp_hol_nd_pay'] ?? 0,
+            // WDO ND OT (WDO_ND_OT)
+            'rest_day_nd_ot_hrs'      => $inputs['rest_day_nd_ot_hrs'] ?? 0,
+            'rest_day_nd_ot_pay'      => $earnings['rest_day_nd_ot_pay'] ?? 0,
+            // WDO ND (WDO_ND)
+            'rest_day_nd_hrs'         => $inputs['rest_day_nd_hrs'] ?? 0,
+            'rest_day_nd_pay'         => $earnings['rest_day_nd_pay'] ?? 0,
+            // ND OT (ND_OT)
+            'nd_ot_hrs'               => $inputs['nd_ot_hrs'] ?? 0,
+            'nd_ot_pay'               => $earnings['nd_ot_pay'] ?? 0,
+            // SH WDO ND (SH_WDO_ND)
+            'sp_hol_rest_day_nd_hrs'  => $inputs['sp_hol_rest_day_nd_hrs'] ?? 0,
+            'sp_hol_rest_day_nd_pay'  => $earnings['sp_hol_rest_day_nd_pay'] ?? 0,
+            // LH WDO ND (LH_WDO_ND)
+            'leg_hol_rest_day_nd_hrs' => $inputs['leg_hol_rest_day_nd_hrs'] ?? 0,
+            'leg_hol_rest_day_nd_pay' => $earnings['leg_hol_rest_day_nd_pay'] ?? 0,
+            // SH NDOT (SH_NDOT)
+            'sp_hol_nd_ot_hrs'        => $inputs['sp_hol_nd_ot_hrs'] ?? 0,
+            'sp_hol_nd_ot_pay'        => $earnings['sp_hol_nd_ot_pay'] ?? 0,
+
             'ot_no_prem_hrs'   => $inputs['ot_no_prem_hrs'] ?? 0,
             'ot_no_prem_pay'   => $earnings['ot_without_premium_pay'] ?? 0,
             'salary_adj'       => $earnings['salary_adjustment'] ?? 0,

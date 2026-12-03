@@ -89,6 +89,17 @@ export function createPayrollRetrieval({
         regular_holiday_ot_hrs: 'payrollLegalHolidayOtHours',
         excess_leg_hol_ot_hrs: 'payrollLegalHolidayRestDayHours',
         excess_sun_leg_ot_hrs: 'payrollLegalHolidayRestDayOtHours',
+
+        // Night differential / premium combinations (hours)
+        leg_hol_nd_hrs: 'payrollLegalHolidayNightDiffHours',                   // LH ND
+        sp_hol_nd_hrs: 'payrollSpecialHolidayNightDiffHours',                  // SH ND
+        rest_day_nd_ot_hrs: 'payrollRestDayNightDiffOvertimeHours',            // WDO ND OT
+        rest_day_nd_hrs: 'payrollRestDayNightDiffHours',                       // WDO ND
+        nd_ot_hrs: 'payrollNightDiffOvertimeHours',                            // ND OT
+        sp_hol_rest_day_nd_hrs: 'payrollSpecialHolidayRestDayNightDiffHours',  // SH WDO ND
+        leg_hol_rest_day_nd_hrs: 'payrollLegalHolidayRestDayNightDiffHours',   // LH WDO ND
+        sp_hol_nd_ot_hrs: 'payrollSpecialHolidayNightDiffOvertimeHours',       // SH NDOT
+
         ot_no_prem_hrs: 'payrollOvertimeWithoutPremiumHours',
         vl_days: 'payrollVacationLeaveDays',
         vacation_leave_days: 'payrollVacationLeaveDays',
@@ -196,6 +207,17 @@ export function createPayrollRetrieval({
         excess_leg_hol_ot_pay: 'previewLegalHolidayRestDay',
         excess_sun_leg_ot_pay: 'previewLegalHolidayRestDayOT',
         excess_sun_legal_ot_pay: 'previewLegalHolidayRestDayOT',
+
+        // Night differential / premium combinations (pay)
+        leg_hol_nd_pay: 'previewLegalHolidayNightDiff',
+        sp_hol_nd_pay: 'previewSpecialHolidayNightDiff',
+        rest_day_nd_ot_pay: 'previewRestDayNightDiffOvertime',
+        rest_day_nd_pay: 'previewRestDayNightDiff',
+        nd_ot_pay: 'previewNightDiffOvertime',
+        sp_hol_rest_day_nd_pay: 'previewSpecialHolidayRestDayNightDiff',
+        leg_hol_rest_day_nd_pay: 'previewLegalHolidayRestDayNightDiff',
+        sp_hol_nd_ot_pay: 'previewSpecialHolidayNightDiffOvertime',
+
         sl_pay: 'previewSickLeave',
         sick_leave_pay: 'previewSickLeave',
         vl_pay: 'previewVacationLeave',

@@ -19,10 +19,20 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         payrollRestDayHours: 'rest_day_ot_hrs', payrollRestDayOtHours: 'sunday_ot',
         payrollSpecialHolidayHours: 'sp_hol_hrs', payrollSpecialHolidayOtHours: 'sp_hol_ot_hrs',
         payrollSpecialHolidayRestDayHours: 'excess_ot_hrs', payrollSpecialHolidayRestDayOtHours: 'excess_sun_sp_ot_hrs',
-        payrollLegalHolidayHours: 'leg_hol_hrs', payrollLegalHolidayOtHours: 'leg_hol_ot_hrs',
+        payrollLegalHolidayHours: 'leg_hol_hrs', payrollLegalHolidayOtHours: 'leg_hol_ot_hrs', 
         payrollLegalHolidayRestDayHours: 'excess_leg_hol_ot_hrs', payrollLegalHolidayRestDayOtHours: 'excess_sun_leg_ot_hrs',
         payrollFixedAllowance: 'allowance', payrollLoadAllowance: 'load_allow', payrollMealAllowance: 'meal_allow', payrollTranspoAllowance: 'transpo_allow',
-        payrollAdjustment: 'salary_adj', payrollIncentive: 'incentive_pay', payrollThirteenthMonth: 'thirteenth_month_pay', payrollLateHours: 'tardy_hrs'
+        payrollAdjustment: 'salary_adj', payrollIncentive: 'incentive_pay', payrollThirteenthMonth: 'thirteenth_month_pay', payrollLateHours: 'tardy_hrs',
+
+        // Night differential / premium combinations (8)
+        payrollLegalHolidayNightDiffHours: 'leg_hol_nd_hrs',                 // LH ND
+        payrollSpecialHolidayNightDiffHours: 'sp_hol_nd_hrs',                // SH ND
+        payrollRestDayNightDiffOvertimeHours: 'rest_day_nd_ot_hrs',          // WDO ND OT
+        payrollRestDayNightDiffHours: 'rest_day_nd_hrs',                     // WDO ND
+        payrollNightDiffOvertimeHours: 'nd_ot_hrs',                          // ND OT
+        payrollSpecialHolidayRestDayNightDiffHours: 'sp_hol_rest_day_nd_hrs',// SH WDO ND
+        payrollLegalHolidayRestDayNightDiffHours: 'leg_hol_rest_day_nd_hrs', // LH WDO ND
+        payrollSpecialHolidayNightDiffOvertimeHours: 'sp_hol_nd_ot_hrs'      // SH NDOT
     };
 
     const previewMap = {
@@ -33,7 +43,17 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         previewSpecialHolidayRestDay: ['excess_ot_pay'], previewSpecialHolidayRestDayOT: ['excess_sun_special_ot_pay'],
         previewLegalHolidayRestDay: ['excess_legal_hol_ot_pay'], previewLegalHolidayRestDayOT: ['excess_sun_legal_ot_pay'],
         previewFixedAllowance: ['allowance'], previewLoadAllowance: ['load_allow'], previewMealAllowance: ['meal_allow'], previewTranspoAllowance: ['transpo_allow'],
-        previewAdjustment: ['salary_adjustment'], previewIncentive: ['incentive_pay'], preview13thMonth: ['thirteenth_month_pay']
+        previewAdjustment: ['salary_adjustment'], previewIncentive: ['incentive_pay'], preview13thMonth: ['thirteenth_month_pay'],
+
+        // Night differential / premium combinations (8)
+        previewLegalHolidayNightDiff: ['leg_hol_nd_pay'],
+        previewSpecialHolidayNightDiff: ['sp_hol_nd_pay'],
+        previewRestDayNightDiffOvertime: ['rest_day_nd_ot_pay'],
+        previewRestDayNightDiff: ['rest_day_nd_pay'],
+        previewNightDiffOvertime: ['nd_ot_pay'],
+        previewSpecialHolidayRestDayNightDiff: ['sp_hol_rest_day_nd_pay'],
+        previewLegalHolidayRestDayNightDiff: ['leg_hol_rest_day_nd_pay'],
+        previewSpecialHolidayNightDiffOvertime: ['sp_hol_nd_ot_pay']
     };
 
     const inputValueMap = {
@@ -45,7 +65,17 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         payrollLegalHolidayHours: 'leg_hol_hrs', payrollLegalHolidayOtHours: 'leg_hol_ot_hrs',
         payrollLegalHolidayRestDayHours: 'excess_leg_hol_ot_hrs', payrollLegalHolidayRestDayOtHours: 'excess_sun_leg_ot_hrs',
         payrollFixedAllowance: 'allowance', payrollLoadAllowance: 'load_allow', payrollMealAllowance: 'meal_allow', payrollTranspoAllowance: 'transpo_allow',
-        payrollAdjustment: 'salary_adj', payrollIncentive: 'incentive_pay', payrollThirteenthMonth: 'thirteenth_month_pay', payrollLateHours: 'tardy_hrs'
+        payrollAdjustment: 'salary_adj', payrollIncentive: 'incentive_pay', payrollThirteenthMonth: 'thirteenth_month_pay', payrollLateHours: 'tardy_hrs',
+
+        // Night differential / premium combinations (8)
+        payrollLegalHolidayNightDiffHours: 'leg_hol_nd_hrs',
+        payrollSpecialHolidayNightDiffHours: 'sp_hol_nd_hrs',
+        payrollRestDayNightDiffOvertimeHours: 'rest_day_nd_ot_hrs',
+        payrollRestDayNightDiffHours: 'rest_day_nd_hrs',
+        payrollNightDiffOvertimeHours: 'nd_ot_hrs',
+        payrollSpecialHolidayRestDayNightDiffHours: 'sp_hol_rest_day_nd_hrs',
+        payrollLegalHolidayRestDayNightDiffHours: 'leg_hol_rest_day_nd_hrs',
+        payrollSpecialHolidayNightDiffOvertimeHours: 'sp_hol_nd_ot_hrs'
     };
 
     function setSwitchState(newState = {}) {
@@ -157,6 +187,11 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         });
     }
 
+    /**
+     * Ibinabalik ang normalized input values mula sa backend papunta sa form.
+     * Wala nang NW skip: lahat ng ND fields ay wired na sa backend, kaya
+     * hindi na sila babalik sa 0 pagkatapos ng computation.
+     */
     function syncInputValues(inputs = {}) {
         Object.entries(inputValueMap).forEach(([inputId, key]) => {
             const input = get(inputId);
