@@ -24,6 +24,10 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         payrollFixedAllowance: 'allowance', payrollLoadAllowance: 'load_allow', payrollMealAllowance: 'meal_allow', payrollTranspoAllowance: 'transpo_allow',
         payrollAdjustment: 'salary_adj', payrollIncentive: 'incentive_pay', payrollThirteenthMonth: 'thirteenth_month_pay', payrollLateHours: 'tardy_hrs',
 
+        // ✅ SIL and Commission (encode only, no formula)
+        payrollSil: 'sil_pay',
+        payrollCommission: 'commission_pay',
+
         // Night differential / premium combinations (8)
         payrollLegalHolidayNightDiffHours: 'leg_hol_nd_hrs',                 // LH ND
         payrollSpecialHolidayNightDiffHours: 'sp_hol_nd_hrs',                // SH ND
@@ -44,6 +48,10 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         previewLegalHolidayRestDay: ['excess_legal_hol_ot_pay'], previewLegalHolidayRestDayOT: ['excess_sun_legal_ot_pay'],
         previewFixedAllowance: ['allowance'], previewLoadAllowance: ['load_allow'], previewMealAllowance: ['meal_allow'], previewTranspoAllowance: ['transpo_allow'],
         previewAdjustment: ['salary_adjustment'], previewIncentive: ['incentive_pay'], preview13thMonth: ['thirteenth_month_pay'],
+
+        // ✅ SIL and Commission previews
+        previewSil: ['sil_pay'],
+        previewCommission: ['commission_pay'],
 
         // Night differential / premium combinations (8)
         previewLegalHolidayNightDiff: ['leg_hol_nd_pay'],
@@ -66,6 +74,10 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         payrollLegalHolidayRestDayHours: 'excess_leg_hol_ot_hrs', payrollLegalHolidayRestDayOtHours: 'excess_sun_leg_ot_hrs',
         payrollFixedAllowance: 'allowance', payrollLoadAllowance: 'load_allow', payrollMealAllowance: 'meal_allow', payrollTranspoAllowance: 'transpo_allow',
         payrollAdjustment: 'salary_adj', payrollIncentive: 'incentive_pay', payrollThirteenthMonth: 'thirteenth_month_pay', payrollLateHours: 'tardy_hrs',
+
+        // ✅ SIL and Commission
+        payrollSil: 'sil_pay',
+        payrollCommission: 'commission_pay',
 
         // Night differential / premium combinations (8)
         payrollLegalHolidayNightDiffHours: 'leg_hol_nd_hrs',

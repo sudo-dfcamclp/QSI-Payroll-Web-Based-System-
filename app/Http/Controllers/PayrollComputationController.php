@@ -71,6 +71,11 @@ class PayrollComputationController extends Controller
             'inputs.salary_adj' => ['nullable', 'numeric'],
             'inputs.incentive_pay' => ['nullable', 'numeric'],
             'inputs.thirteenth_month_pay' => ['nullable', 'numeric', 'min:0'],
+
+            // ✅ SIL and Commission (encode only, no formula)
+            'inputs.sil_pay' => ['nullable', 'numeric', 'min:0'],
+            'inputs.commission_pay' => ['nullable', 'numeric', 'min:0'],
+
             'inputs.allowance' => ['nullable', 'numeric', 'min:0'],
             'inputs.load_allow' => ['nullable', 'numeric', 'min:0'],
             'inputs.meal_allow' => ['nullable', 'numeric', 'min:0'],
@@ -253,6 +258,11 @@ class PayrollComputationController extends Controller
                         'salary_adj',
                         'incentive_pay',
                         'incentive_remarks',
+
+                        // ✅ SIL and Commission
+                        'sil_pay',
+                        'commission_pay',
+
                         'ecola_pay',
                         'm13_rate',
                         'm13_pay',
@@ -312,6 +322,11 @@ class PayrollComputationController extends Controller
 
                         'salary_adjustment' => $payroll->salary_adj,
                         'incentive_pay' => $payroll->incentive_pay,
+
+                        // ✅ SIL and Commission
+                        'sil_pay' => $payroll->sil_pay,
+                        'commission_pay' => $payroll->commission_pay,
+
                         'ecola_pay' => $payroll->ecola_pay,
                         'thirteenth_month_pay' => $payroll->m13_pay,
                     ],

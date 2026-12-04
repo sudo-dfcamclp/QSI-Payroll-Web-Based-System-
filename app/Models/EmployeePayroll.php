@@ -87,6 +87,13 @@ class EmployeePayroll extends Model
         'vl_pay',
         'sl_days',
         'sl_pay',
+
+        // ✅ SIL — encode only, no formula
+        'sil_pay',
+
+        // ✅ Commission — encode only, no formula
+        'commission_pay',
+
         'salary_adj',
         'incentive_pay',
         'incentive_remarks',
@@ -190,6 +197,11 @@ class EmployeePayroll extends Model
         'ot_no_prem_pay' => 'decimal:2',
         'vl_pay' => 'decimal:2',
         'sl_pay' => 'decimal:2',
+
+        // ✅ SIL and Commission
+        'sil_pay' => 'decimal:2',
+        'commission_pay' => 'decimal:2',
+
         'salary_adj' => 'decimal:2',
         'incentive_pay' => 'decimal:2',
         'ecola_pay' => 'decimal:2',

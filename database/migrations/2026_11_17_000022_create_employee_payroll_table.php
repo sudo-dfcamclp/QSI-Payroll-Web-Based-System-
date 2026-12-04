@@ -67,7 +67,7 @@ CREATE TABLE `employee_payroll` (
   `ot_no_prem_pay` decimal(12,2) NULL DEFAULT 0.00,
 
   -- ============================================================
-  -- NEW: 8 Night Differential / Premium combos — COMPUTED PAY
+  -- 8 Night Differential / Premium combos — COMPUTED PAY
   -- ============================================================
   `leg_hol_nd_pay` decimal(12,2) NULL DEFAULT 0.00,
   `sp_hol_nd_pay` decimal(12,2) NULL DEFAULT 0.00,
@@ -82,6 +82,13 @@ CREATE TABLE `employee_payroll` (
   `vl_pay` decimal(12,2) NULL DEFAULT 0.00,
   `sl_days` decimal(10,2) NULL DEFAULT 0.00,
   `sl_pay` decimal(12,2) NULL DEFAULT 0.00,
+
+  -- ✅ SIL — encode only, no formula
+  `sil_pay` decimal(12,2) NULL DEFAULT 0.00,
+
+  -- ✅ Commission — encode only, no formula
+  `commission_pay` decimal(12,2) NULL DEFAULT 0.00,
+
   `salary_adj` decimal(12,2) NULL DEFAULT 0.00,
   `incentive_pay` decimal(12,2) NULL DEFAULT 0.00,
   `incentive_remarks` text NULL DEFAULT 'NULL',

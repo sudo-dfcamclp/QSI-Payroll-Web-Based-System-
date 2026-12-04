@@ -105,6 +105,46 @@ function clampAllNumberInputs(panel) {
   });
 }
 
+/**
+ * ✅ Preview colors: gray kapag ₱0.00, green kapag may halaga.
+ * Earnings previews lang ang apektado (may class na `payroll-preview`).
+ * Hindi ginagalaw ang red deduction previews.
+ */
+const PREVIEW_ACTIVE = ['border-green-200', 'bg-green-50', 'text-green-700', 'dark:border-green-900', 'dark:bg-green-900/20', 'dark:text-green-400'];
+const PREVIEW_MUTED = ['border-gray-200', 'bg-gray-50', 'text-gray-400', 'dark:border-gray-700', 'dark:bg-gray-900/40', 'dark:text-gray-500'];
+
+const BADGE_FILLED = ['bg-green-100', 'text-green-700', 'dark:bg-green-900/40', 'dark:text-green-300'];
+const BADGE_EMPTY = ['bg-gray-100', 'text-gray-500', 'dark:bg-gray-700', 'dark:text-gray-400'];
+
+/**
+ * ✅ I-update ang "n filled" badge ng bawat Earnings group.
+ *
+ * autoOpen = true  → bubuksan ang may laman, isasara ang wala
+ *                    (maliban sa may data-default-open).
+ * autoOpen = false → badge lang ang ia-update; hindi gagalawin ang open/close
+ *                    para hindi masira ang manual toggle ng user.
+ */
+function syncPayrollGroups(panel, { autoOpen = false } = {}) {
+  panel.querySelectorAll('[data-payroll-group]').forEach(group => {
+    let filled = 0;
+    group.querySelectorAll('input[type="number"]').forEach(input => {
+      const num = Number(input.value);
+      if (input.value !== '' && Number.isFinite(num) && num !== 0) filled++;
+    });
+
+    const badge = group.querySelector('[data-group-badge]');
+    if (badge) {
+      badge.textContent = filled ? `${filled} filled` : 'Empty';
+      badge.classList.remove(...BADGE_FILLED, ...BADGE_EMPTY);
+      badge.classList.add(...(filled ? BADGE_FILLED : BADGE_EMPTY));
+    }
+
+    if (autoOpen) {
+      group.open = filled > 0 || group.hasAttribute('data-default-open');
+    }
+  });
+}
+
 export function initializePayrollForm(ctx, options = {}) {
   const panel = ctx.panel;
   const get = id => panel.querySelector(`#${id}`);
@@ -336,6 +376,7 @@ export function initializePayrollForm(ctx, options = {}) {
 
   /**
    * ✅ I-render ang preview text nang may auto-shrink para hindi mag-overflow.
+   * ✅ Gray kapag zero, green kapag may halaga (earnings previews lang).
    */
   function setPreviewText(el, value) {
     if (!el) return;
@@ -356,6 +397,13 @@ export function initializePayrollForm(ctx, options = {}) {
       el.classList.add('text-[10px]');
     } else {
       el.classList.add('text-[9px]');
+    }
+
+    // ✅ Muted kapag zero, green kapag may halaga
+    if (el.classList.contains('payroll-preview')) {
+      const isZero = (Number(value) || 0) === 0;
+      el.classList.remove(...PREVIEW_ACTIVE, ...PREVIEW_MUTED);
+      el.classList.add(...(isZero ? PREVIEW_MUTED : PREVIEW_ACTIVE));
     }
   }
 
@@ -394,6 +442,8 @@ export function initializePayrollForm(ctx, options = {}) {
     view.addEventListener('payroll:computed', event => {
       renderPreviews(event.detail);
       otherDeductionManager?.render(event.detail);
+      // ✅ Badge lang — hindi ginagalaw ang open/close
+      syncPayrollGroups(panel);
     });
   }
 
@@ -412,6 +462,8 @@ export function initializePayrollForm(ctx, options = {}) {
       persistState();
       // ✅ I-clamp lahat pagkatapos mag-load ng saved record
       clampAllNumberInputs(panel);
+      // ✅ Buksan ang mga group na may laman
+      syncPayrollGroups(panel, { autoOpen: true });
     });
   }
 
@@ -440,6 +492,8 @@ export function initializePayrollForm(ctx, options = {}) {
       const target = event.target;
       if (target.matches('input[type="number"]')) {
         enforceMaxOnInput(target);
+        // ✅ I-update ang "n filled" badge habang nagta-type
+        syncPayrollGroups(panel);
       }
       if (target.matches('input[id], select[id], textarea[id]')) {
         persistState();
@@ -451,6 +505,7 @@ export function initializePayrollForm(ctx, options = {}) {
       const target = event.target;
       if (target.matches('input[type="number"]')) {
         clampInputValue(target);
+        syncPayrollGroups(panel);
       }
       if (target.matches('input, select, textarea')) {
         persistState();
@@ -466,6 +521,15 @@ export function initializePayrollForm(ctx, options = {}) {
 
     get('payrollRefreshButton')?.addEventListener('click', () => {
       window.location.reload();
+    });
+
+    // ✅ Expand all / Collapse all (Earnings groups)
+    get('payrollExpandAllGroups')?.addEventListener('click', () => {
+      panel.querySelectorAll('[data-payroll-group]').forEach(group => { group.open = true; });
+    });
+
+    get('payrollCollapseAllGroups')?.addEventListener('click', () => {
+      panel.querySelectorAll('[data-payroll-group]').forEach(group => { group.open = false; });
     });
 
     // ============================================================
@@ -741,6 +805,8 @@ export function initializePayrollForm(ctx, options = {}) {
 
   // ✅ I-clamp lahat pagkatapos ng initial render
   clampAllNumberInputs(panel);
+  // ✅ Badge + auto-open ng mga group na may restored value
+  syncPayrollGroups(panel, { autoOpen: true });
 
   async function loadEmployees() {
     const pendingList = get('payrollPendingEmployees');
@@ -847,6 +913,11 @@ export function initializePayrollForm(ctx, options = {}) {
 
           if (get('payrollSidebarEmployee')) get('payrollSidebarEmployee').textContent = name || 'Unnamed employee';
 
+          // ✅ Pangalan ng employee sa header ng collapsible na Employee Details
+          if (get('payrollEmployeeDetailsLabel')) {
+            get('payrollEmployeeDetailsLabel').textContent = name || 'Payroll and contract information';
+          }
+
           panel.querySelectorAll('#payrollPendingEmployees button, #payrollDoneEmployees button').forEach(item => {
             item.classList.remove('border-green-300', 'bg-green-50', 'dark:bg-green-900/20');
           });
@@ -859,6 +930,8 @@ export function initializePayrollForm(ctx, options = {}) {
             await computation.computePayroll();
             // ✅ I-clamp pagkatapos ng compute
             clampAllNumberInputs(panel);
+            // ✅ Buksan ang mga group na may laman, isara ang wala
+            syncPayrollGroups(panel, { autoOpen: true });
           } else {
             const record = await payrollRetrieval.load({ clientId, periodId, empId: employeeId });
             if (record) {
@@ -871,6 +944,8 @@ export function initializePayrollForm(ctx, options = {}) {
               await computation.computePayroll();
               // ✅ I-clamp pagkatapos mag-load ng saved record
               clampAllNumberInputs(panel);
+              // ✅ Buksan ang mga group na may laman, isara ang wala
+              syncPayrollGroups(panel, { autoOpen: true });
             }
           }
         });

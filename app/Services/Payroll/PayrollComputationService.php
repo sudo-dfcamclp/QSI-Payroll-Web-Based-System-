@@ -162,6 +162,11 @@ class PayrollComputationService {
                 'load_allow' => $this->money($inputs['load_allow']), 'meal_allow' => $this->money($inputs['meal_allow']),
                 'transpo_allow' => $this->money($inputs['transpo_allow']), 'salary_adjustment' => $this->money($inputs['salary_adj']),
                 'incentive_pay' => $this->money($inputs['incentive_pay']),
+
+                // ✅ SIL and Commission (encode only, no formula)
+                'sil_pay' => $e['sil_pay'],
+                'commission_pay' => $e['commission_pay'],
+
                 'thirteenth_month_pay' => $e['thirteenth_month_pay']
             ],
             'deductions' => [
@@ -275,7 +280,10 @@ class PayrollComputationService {
             'tardy_hrs', 'salary_adj', 'incentive_pay',
             'thirteenth_month_pay', 'allowance', 'load_allow', 'meal_allow',
             'transpo_allow', 'over_under_pay', 'sss_ee', 'sss_er', 'pagibig_ee', 'pagibig_er',
-            'philhealth_ee', 'philhealth_er'
+            'philhealth_ee', 'philhealth_er',
+
+            // ✅ SIL and Commission (encode only)
+            'sil_pay', 'commission_pay',
         ];
 
         $normalized = [];

@@ -54,13 +54,19 @@ class EarningsService
 
         $adjustments = $this->money($inputs['salary_adj'] + $inputs['incentive_pay']);
 
+        // ✅ SIL — encode only, no formula (direct to gross pay)
+        $silPay = $this->money($inputs['sil_pay'] ?? 0);
+
+        // ✅ Commission — encode only, no formula (direct to gross pay)
+        $commissionPay = $this->money($inputs['commission_pay'] ?? 0);
+
         $absentDeduction = $this->money($inputs['days_absent'] * $ctx['daily_base']);
         $tardyDeduction = $this->money($inputs['tardy_hrs'] * $ctx['hourly_base']);
 
-        $thirteenthMonthPay = $this->computeThirteenthMonth(
-            $inputs, $rate, $config, $ctx, $basicPay, $tardyDeduction
-        );
+        // ✅ 13th Month — encode only, no formula
+        $thirteenthMonthPay = $this->money($inputs['thirteenth_month_pay'] ?? 0);
 
+        // Client setting pa rin kung isasama sa gross pay (hindi ito formula)
         $thirteenthInGross = $this->cfgFlag(
             $config,
             ['add_13th_month_to_gross_pay', 'display_13th_month_pay', 'display_13th_month', 'display13monthpay'],
@@ -73,6 +79,8 @@ class EarningsService
             + $ndTotal
             + $allowances
             + $adjustments
+            + $silPay           // ✅ SIL added directly
+            + $commissionPay    // ✅ Commission added directly
             + ($thirteenthInGross ? $thirteenthMonthPay : 0)
         );
 
@@ -89,9 +97,11 @@ class EarningsService
             'fixed_allowance' => $fixedAllowance,
             'allowances' => $allowances,
             'adjustments' => $adjustments,
+            'sil_pay' => $silPay,               // ✅ SIL (encode only)
+            'commission_pay' => $commissionPay, // ✅ Commission (encode only)
             'absent_deduction' => $absentDeduction,
             'tardy_deduction' => $tardyDeduction,
-            'thirteenth_month_pay' => $thirteenthMonthPay,
+            'thirteenth_month_pay' => $thirteenthMonthPay, // ✅ 13th month (encode only)
             'thirteenth_in_gross' => $thirteenthInGross,
             'earnings_before_absent_tardy' => $earningsBeforeAbsentTardy,
             'gross_pay' => $grossPay,
@@ -296,30 +306,6 @@ class EarningsService
         return $this->money(
             $ctx['basis'] === 'weekly' ? $monthlyAllowance / 4 : $monthlyAllowance / 2
         );
-    }
-
-    private function computeThirteenthMonth(array $inputs, $rate, $config, array $ctx, float $basicPay, float $tardyDeduction): float
-    {
-        if ($inputs['thirteenth_month_pay'] > 0) return $this->money($inputs['thirteenth_month_pay']);
-
-        if (!$this->cfgFlag($config, ['include_13th_month_pay', 'with_13th_month', 'with_13th_month_pay', 'with13monthpay'], false)) return 0.00;
-
-        $hourly13 = (float) $rate->hourly_13th_month_rate;
-        $days = $inputs['days_present'];
-        $daily = (float) $rate->daily_rate;
-
-        if ($ctx['basis'] === 'monthly') {
-            if ($hourly13 != 0.0) return $this->money($hourly13 - $tardyDeduction);
-
-            $base = $basicPay - $tardyDeduction;
-
-            return $this->money($base / 12);
-        }
-
-        if ($hourly13 != 0.0) return $this->money(($hourly13 - $tardyDeduction) * $days);
-        if ($ctx['basis'] === 'hourly') return $this->money((($daily * $days) - $tardyDeduction) / 12 / 8);
-
-        return $this->money((($daily * $days) - $tardyDeduction) / 12);
     }
 
     private function cfgFlag($config, array $keys, bool $default): bool

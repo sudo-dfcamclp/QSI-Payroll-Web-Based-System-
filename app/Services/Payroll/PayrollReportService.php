@@ -67,6 +67,11 @@ class PayrollReportService
         ['key' => 'transpo_allowance',  'h1' => 'Transpo',          'h2' => 'Allowance',    'type' => 'money',  'width' => 8,  'total' => true],
         ['key' => 'salary_adjustment',  'h1' => 'Salary',           'h2' => 'Adjustment',   'type' => 'money',  'width' => 8,  'total' => true],
         ['key' => 'incentive_amount',   'h1' => 'Incentive',        'h2' => 'Amount',       'type' => 'money',  'width' => 8,  'total' => true],
+
+        // ✅ SIL and Commission (encode only)
+        ['key' => 'sil_pay',            'h1' => 'SIL',              'h2' => 'Pay',          'type' => 'money',  'width' => 8,  'total' => true],
+        ['key' => 'commission_pay',     'h1' => 'Commission',       'h2' => 'Pay',          'type' => 'money',  'width' => 10, 'total' => true],
+
         ['key' => 'ecola_payment',      'h1' => 'E-cola/Allow.',    'h2' => 'Payment',      'type' => 'money',  'width' => 10, 'total' => true],
         ['key' => 'gross_pay',          'h1' => 'GROSS PAY',        'h2' => '',             'type' => 'money',  'width' => 9,  'total' => true],
         ['key' => 'wtax_amount',        'h1' => 'WTAX',             'h2' => 'Amount',       'type' => 'money',  'width' => 8,  'total' => true],
@@ -144,7 +149,7 @@ class PayrollReportService
         }
 
         // Dynamic letters para hindi na hardcoded kapag may nadagdag na column
-        $totalDedCol = $this->letterOf('total_deduction'); // dating "BR"
+        $totalDedCol = $this->letterOf('total_deduction');
 
         $sheet->setCellValue('A2', strtoupper($client->client_name ?? 'CLIENT NAME'));
         $sheet->getStyle('A2')->getFont()->setName('Arial')->setSize(14)->setBold(true);
@@ -165,8 +170,6 @@ class PayrollReportService
 
         // ============================================================
         // TWO-ROW HEADER
-        // Row 5: group name ("Mandatory", "Employer") or h1
-        // Row 6: sub-header (h2) for grouped columns, or h2/h1 for normal
         // ============================================================
         $colIndex = 1;
         $groupStarts = [];
@@ -213,7 +216,7 @@ class PayrollReportService
             $colIndex++;
         }
 
-        // "TOTAL Charges" special merge (agency_charge + total_charges_calc) — dalawang column na pinagsama
+        // "TOTAL Charges" special merge
         $totalChargesStart = $this->letterOf('agency_charge');
         $totalChargesEnd   = $this->letterOf('total_charges_calc');
         $sheet->mergeCells("{$totalChargesStart}5:{$totalChargesEnd}6");
@@ -281,8 +284,7 @@ class PayrollReportService
 
         $this->autoFitColumnWidths($sheet, $dataStartRow, $lastDataRow, $totalRow);
 
-        // Signatories — dynamic na rin ang column letters
-        // (dating AO = gross_pay, BR = total_deduction, BS = net_pay)
+        // Signatories
         $sigRow = $totalRow + 4;
         $signatories = [
             'B'                          => 'Prepared by:',
@@ -364,7 +366,7 @@ class PayrollReportService
 
     private function extractValue($payroll, $emp, string $key, int $rowNum, string $lastCol): mixed
     {
-        // Formulas — dynamic na ang column letters (dating hardcoded BV..CA)
+        // Formulas — dynamic na ang column letters
         if ($key === 'total_charges_calc') {
             return '=' . implode('+', [
                 $this->letterOf('sss_er') . $rowNum,
@@ -423,7 +425,7 @@ class PayrollReportService
             'lgl_hol_rd_ot_hrs'  => (float) ($payroll->excess_sun_leg_ot_hrs ?? 0),
             'lgl_hol_rd_ot_amt'  => (float) ($payroll->excess_sun_leg_ot_pay ?? 0),
 
-            // NEW: Night differential / premium combinations (pay only)
+            // Night differential / premium combinations (pay only)
             'lgl_hol_nd_amount'     => (float) ($payroll->leg_hol_nd_pay ?? 0),
             'spl_hol_nd_amount'     => (float) ($payroll->sp_hol_nd_pay ?? 0),
             'rest_day_nd_ot_amount' => (float) ($payroll->rest_day_nd_ot_pay ?? 0),
@@ -439,6 +441,11 @@ class PayrollReportService
             'transpo_allowance'  => (float) ($payroll->transpo_allow ?? 0),
             'salary_adjustment'  => (float) ($payroll->salary_adj ?? 0),
             'incentive_amount'   => (float) ($payroll->incentive_pay ?? 0),
+
+            // ✅ SIL and Commission
+            'sil_pay'            => (float) ($payroll->sil_pay ?? 0),
+            'commission_pay'     => (float) ($payroll->commission_pay ?? 0),
+
             'ecola_payment'      => (float) ($payroll->ecola_pay ?? 0),
             'gross_pay'          => (float) ($payroll->gross_pay ?? 0),
             'wtax_amount'        => (float) ($payroll->wtax ?? 0),
@@ -515,7 +522,6 @@ class PayrollReportService
 
     /**
      * Hanapin ang column letter base sa 'key' ng columnConfig.
-     * Para hindi na kailangang i-hardcode ang "BR", "BZ", "CA", etc.
      */
     private function letterOf(string $key): string
     {
