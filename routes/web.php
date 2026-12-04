@@ -17,6 +17,7 @@ use App\Http\Controllers\PayrollComputationController;
 use App\Http\Controllers\PayrollContributionConfigController;
 use App\Http\Controllers\PayrollReportController;
 use App\Http\Controllers\PayrollPayslipController;
+use App\Http\Controllers\PayrollFormController;   
 
 // Login page
 Route::get('/login', function () {
@@ -213,6 +214,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/employee/employee-payroll', function () {
         return view('employee.employee-payroll');
     })->name('employee.payroll');
+    
+    Route::get('/employee/employee-payroll', [PayrollFormController::class, 'index'])
+    ->name('employee.payroll');
 
     // Fetch payroll clients
     Route::get(

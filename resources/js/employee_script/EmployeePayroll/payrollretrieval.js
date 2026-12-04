@@ -69,19 +69,17 @@ export function createPayrollRetrieval({
         ot_hrs: 'payrollRegularHours',
         regular_ot_hrs: 'payrollRegularHours',
         regular_ot_hours: 'payrollRegularHours',
+        night_diff_ot: 'payrollNightDiffHours',          // DB column
         night_diff_hrs: 'payrollNightDiffHours',
         night_diff_hours: 'payrollNightDiffHours',
-        rest_day_hrs: 'payrollRestDayHours',
-        rest_day_hours: 'payrollRestDayHours',
-        rest_day_ot_hrs: 'payrollRestDayOtHours',
-        rest_day_ot_hours: 'payrollRestDayOtHours',
-        sunday_ot_hrs: 'payrollSundayOtHours',
-        sunday_ot_hours: 'payrollSundayOtHours',
+        // Rest Day = rest_day_ot_hrs sa DB; Rest Day OT = sunday_ot sa DB
+        rest_day_ot_hrs: 'payrollRestDayHours',
+        sunday_ot: ['payrollRestDayOtHours', 'payrollSundayOtHours'],
         sp_hol_days: 'payrollSpecialHolidayHours',
         special_holiday_days: 'payrollSpecialHolidayHours',
         sp_hol_ot_hrs: 'payrollSpecialHolidayOtHours',
         special_holiday_ot_hrs: 'payrollSpecialHolidayOtHours',
-        excess_sp_hol_ot_hrs: 'payrollSpecialHolidayRestDayHours',
+        excess_ot_hrs: 'payrollSpecialHolidayRestDayHours', // SH + Rest Day
         excess_sun_sp_hrs: 'payrollSpecialHolidayRestDayOtHours',
         leg_hol_days: 'payrollLegalHolidayHours',
         regular_holiday_days: 'payrollLegalHolidayHours',
@@ -109,6 +107,9 @@ export function createPayrollRetrieval({
         load_allow: 'payrollLoadAllowance',
         meal_allow: 'payrollMealAllowance',
         transpo_allow: 'payrollTranspoAllowance',
+        sil_pay: ['payrollSil', 'payrollSilPay', 'payrollSIL'],
+        commission_pay: ['payrollCommission', 'payrollCommissionPay'],
+        absent_ded: 'payrollDaysAbsentDeduction',
         salary_adj: 'payrollAdjustment',
         salary_adjustment: 'payrollAdjustment',
         incentive_pay: 'payrollIncentive',
@@ -130,11 +131,11 @@ export function createPayrollRetrieval({
         const elements = new Set();
         const directId = get(fieldName);
         if (directId) elements.add(directId);
-        const alias = fieldAliases[fieldName];
-        if (alias) {
-            const aliasElement = get(alias);
+        // Puwedeng isang ID o listahan ng posibleng ID
+        [fieldAliases[fieldName] ?? []].flat().forEach(id => {
+            const aliasElement = get(id);
             if (aliasElement) elements.add(aliasElement);
-        }
+        });
         panel.querySelectorAll(
             '[data-payroll-field], input[name], select[name], textarea[name]'
         ).forEach(element => {
@@ -189,15 +190,13 @@ export function createPayrollRetrieval({
         ot_pay: 'previewRegularOT',
         regular_ot_pay: 'previewRegularOT',
         night_diff_pay: 'previewNightDiff',
-        rest_day_pay: 'previewRestDay',
-        rest_day_ot_pay: 'previewRestDayOT',
-        sunday_ot_pay: 'previewSundayOT',
+        rest_day_ot_pay: 'previewRestDay',
+        sunday_ot_pay: ['previewRestDayOT', 'previewSundayOT'],
         sp_hol_pay: 'previewSpecialHoliday',
         special_holiday_pay: 'previewSpecialHoliday',
         sp_hol_ot_pay: 'previewSpecialHolidayOT',
         special_holiday_ot_pay: 'previewSpecialHolidayOT',
         excess_ot_pay: 'previewSpecialHolidayRestDay',
-        excess_sp_hol_ot_pay: 'previewSpecialHolidayRestDay',
         excess_sun_sp_pay: 'previewSpecialHolidayRestDayOT',
         excess_sun_special_ot_pay: 'previewSpecialHolidayRestDayOT',
         leg_hol_pay: 'previewLegalHoliday',
@@ -226,6 +225,8 @@ export function createPayrollRetrieval({
         load_allow: 'previewLoadAllowance',
         meal_allow: 'previewMealAllowance',
         transpo_allow: 'previewTranspoAllowance',
+        sil_pay: ['previewSil', 'previewSilPay', 'previewSIL'],
+        commission_pay: ['previewCommission', 'previewCommissionPay'],
         salary_adj: 'previewAdjustment',
         salary_adjustment: 'previewAdjustment',
         incentive_pay: 'previewIncentive',
@@ -243,15 +244,15 @@ export function createPayrollRetrieval({
     function renderPreviews(record) {
         const renderedElements = new Set();
 
-        Object.entries(previewMap).forEach(([fieldName, elementId]) => {
-            const element = get(elementId);
-            if (
-                !element ||
-                record[fieldName] === undefined ||
-                renderedElements.has(element)
-            ) return;
-            element.textContent = money(record[fieldName]);
-            renderedElements.add(element);
+        Object.entries(previewMap).forEach(([fieldName, elementIds]) => {
+            if (record[fieldName] === undefined) return;
+
+            [elementIds].flat().forEach(id => {
+                const element = get(id);
+                if (!element || renderedElements.has(element)) return;
+                element.textContent = money(record[fieldName]);
+                renderedElements.add(element);
+            });
         });
 
         panel.querySelectorAll('[data-preview-key]').forEach(element => {

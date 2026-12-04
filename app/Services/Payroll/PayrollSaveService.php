@@ -230,6 +230,14 @@ class PayrollSaveService
             'leg_hol_ot_hrs'   => $inputs['leg_hol_ot_hrs'] ?? 0,
             'leg_hol_ot_pay'   => $earnings['regular_holiday_ot_pay'] ?? 0,
 
+            // Excess holiday / Sunday OT
+            'excess_leg_hol_ot_hrs' => $inputs['excess_leg_hol_ot_hrs'] ?? 0,
+            'excess_leg_hol_ot_pay' => $earnings['excess_legal_hol_ot_pay'] ?? 0,
+            'excess_sun_leg_ot_hrs' => $inputs['excess_sun_leg_ot_hrs'] ?? 0,
+            'excess_sun_leg_ot_pay' => $earnings['excess_sun_legal_ot_pay'] ?? 0,
+            'excess_sun_sp_hrs'     => $inputs['excess_sun_sp_ot_hrs'] ?? 0,
+            'excess_sun_sp_pay'     => $earnings['excess_sun_special_ot_pay'] ?? 0,
+
             // ============================================================
             // Night differential / premium combinations (hours + pay)
             // ============================================================
@@ -262,6 +270,11 @@ class PayrollSaveService
             'ot_no_prem_pay'   => $earnings['ot_without_premium_pay'] ?? 0,
             'salary_adj'       => $earnings['salary_adjustment'] ?? 0,
             'incentive_pay'    => $earnings['incentive_pay'] ?? 0,
+
+            // SIL and Commission (encode only)
+            'sil_pay'          => $earnings['sil_pay'] ?? 0,
+            'commission_pay'   => $earnings['commission_pay'] ?? 0,
+
             'm13_pay'          => $earnings['thirteenth_month_pay'] ?? 0,
             'ecola_pay'        => $earnings['ecola_pay'] ?? 0,
             'allowance'        => $earnings['allowance'] ?? 0,

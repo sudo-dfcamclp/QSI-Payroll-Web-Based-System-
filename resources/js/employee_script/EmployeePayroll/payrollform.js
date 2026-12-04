@@ -407,21 +407,37 @@ export function initializePayrollForm(ctx, options = {}) {
     }
   }
 
-  function renderPreviews(result) {
-    const earnings = result?.earnings || {};
-    const deductions = result?.deductions || {};
+function renderPreviews(result) {
+  const earnings = result?.earnings || {};
+  const deductions = result?.deductions || {};
 
-    Object.entries(previewMap.earnings).forEach(([key, id]) => {
-      const el = get(id);
-      if (el && earnings[key] !== undefined) setPreviewText(el, earnings[key]);
-    });
+  // ✅ 1. Dynamic na pag-render para sa Earnings 
+  // (Base sa data-preview-key attribute sa Blade)
+  panel.querySelectorAll('[data-preview-key]').forEach(el => {
+    const key = el.dataset.previewKey;
+    if (earnings[key] !== undefined) {
+      setPreviewText(el, earnings[key]);
+    }
+  });
 
-    Object.entries(previewMap.deductions).forEach(([key, id]) => {
-      const el = get(id);
-      if (el && deductions[key] !== undefined) setPreviewText(el, deductions[key]);
-    });
-  }
+  // ✅ 2. Hardcoded na pag-render para sa Deductions 
+  // (Kasi walang data-preview-key sa Blade mo para sa deductions)
+  const deductionMap = {
+    absent_ded: 'previewDaysAbsent',
+    tardy_ded: 'previewLateHours',
+    sss_ee: 'previewSSS',
+    pagibig_ee: 'previewPagibig',
+    philhealth_ee: 'previewPhilhealth',
+    wtax: 'previewWithholdingTax'
+  };
 
+  Object.entries(deductionMap).forEach(([key, id]) => {
+    const el = get(id);
+    if (el && deductions[key] !== undefined) {
+      setPreviewText(el, deductions[key]);
+    }
+  });
+}
   function resetPreviews() {
     panel.querySelectorAll('[id^="preview"]').forEach(el => {
       setPreviewText(el, 0);
