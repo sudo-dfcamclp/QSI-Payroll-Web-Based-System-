@@ -5,6 +5,21 @@ import { createOtherDeductionManager } from './otherdeduction.js';
 import { createPayrollRetrieval } from './payrollretrieval.js';
 
 /**
+ * ✅ SweetAlert dark/light theme helper.
+ * Tinatawag tuwing may Swal.fire() para laging updated ang theme
+ * (kahit nag-toggle ng dark mode habang bukas ang page).
+ *
+ * Gamit: Swal.fire({ icon: 'error', title: '...', ...swalTheme() });
+ */
+function swalTheme() {
+  const isDark = document.documentElement.classList.contains('dark');
+  return {
+    background: isDark ? '#1f2937' : '#ffffff',
+    color: isDark ? '#e5e7eb' : '#111827'
+  };
+}
+
+/**
  * ✅ Clamp ang isang number input sa min/max attribute nito.
  * Tumatanggap ng negative values kung min ay negative.
  * I-return ang clamped na number, o null kung invalid.
@@ -464,7 +479,8 @@ export function initializePayrollForm(ctx, options = {}) {
         Swal.fire({
           icon: 'warning',
           title: 'Missing Data',
-          text: 'Please select a client and cutoff first.'
+          text: 'Please select a client and cutoff first.',
+          ...swalTheme()
         });
         return;
       }
@@ -481,6 +497,7 @@ export function initializePayrollForm(ctx, options = {}) {
       Swal.fire({
         title: '<span class="text-lg font-semibold text-gray-800 dark:text-gray-100">Processing Excel file...</span>',
         html: `<div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-4 mt-3 overflow-hidden"><div id="swal-progress-bar" class="bg-green-600 dark:bg-green-500 h-4 rounded-full transition-all duration-300 ease-out" style="width: 0%"></div></div><p id="swal-progress-text" class="text-sm font-bold text-green-600 dark:text-green-400 mt-2">0%</p><p id="swal-progress-msg" class="text-xs text-gray-500 dark:text-gray-400 mt-1">Starting...</p>`,
+        ...swalTheme(),
         allowOutsideClick: false,
         allowEscapeKey: false,
         showConfirmButton: false,
@@ -563,7 +580,8 @@ export function initializePayrollForm(ctx, options = {}) {
           title: 'Success',
           text: 'Report downloaded successfully.',
           timer: 2000,
-          showConfirmButton: false
+          showConfirmButton: false,
+          ...swalTheme()
         });
       } catch (error) {
         console.error('Report generation error:', error);
@@ -572,7 +590,8 @@ export function initializePayrollForm(ctx, options = {}) {
         Swal.fire({
           icon: 'error',
           title: 'Error',
-          text: error.message || 'An error occurred while generating the report.'
+          text: error.message || 'An error occurred while generating the report.',
+          ...swalTheme()
         });
       }
     });
@@ -583,15 +602,13 @@ export function initializePayrollForm(ctx, options = {}) {
     get('payrollGeneratePayslipButton')?.addEventListener('click', async () => {
       const activeClientId = String(view.dataset.clientId || '');
       const activePeriodId = String(view.dataset.periodId || '');
-      const isDark = document.documentElement.classList.contains('dark');
 
       if (!activeClientId || !activePeriodId) {
         Swal.fire({
           icon: 'warning',
           title: 'Missing Data',
           text: 'Please select a client and cutoff first.',
-          background: isDark ? '#1f2937' : '#ffffff',
-          color: isDark ? '#e5e7eb' : '#111827'
+          ...swalTheme()
         });
         return;
       }
@@ -608,8 +625,7 @@ export function initializePayrollForm(ctx, options = {}) {
       Swal.fire({
         title: '<span class="text-lg font-semibold text-gray-800 dark:text-gray-100">Processing Payslip PDF...</span>',
         html: `<div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-4 mt-3 overflow-hidden"><div id="swal-payslip-progress-bar" class="bg-green-600 dark:bg-green-500 h-4 rounded-full transition-all duration-300 ease-out" style="width: 0%"></div></div><p id="swal-payslip-progress-text" class="text-sm font-bold text-green-600 dark:text-green-400 mt-2">0%</p><p id="swal-payslip-progress-msg" class="text-xs text-gray-500 dark:text-gray-400 mt-1">Starting...</p>`,
-        background: isDark ? '#1f2937' : '#ffffff',
-        color: isDark ? '#e5e7eb' : '#111827',
+        ...swalTheme(),
         allowOutsideClick: false,
         allowEscapeKey: false,
         showConfirmButton: false,
@@ -691,8 +707,7 @@ export function initializePayrollForm(ctx, options = {}) {
           text: 'Payslip PDF downloaded successfully.',
           timer: 2000,
           showConfirmButton: false,
-          background: isDark ? '#1f2937' : '#ffffff',
-          color: isDark ? '#e5e7eb' : '#111827'
+          ...swalTheme()
         });
       } catch (error) {
         console.error('Payslip generation error:', error);
@@ -702,8 +717,7 @@ export function initializePayrollForm(ctx, options = {}) {
           icon: 'error',
           title: 'Error',
           text: error.message || 'An error occurred while generating payslip.',
-          background: isDark ? '#1f2937' : '#ffffff',
-          color: isDark ? '#e5e7eb' : '#111827'
+          ...swalTheme()
         });
       }
     });

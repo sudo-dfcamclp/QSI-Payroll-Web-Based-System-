@@ -48,6 +48,19 @@ class PayrollReportService
         ['key' => 'lgl_hol_rd_amount',  'h1' => 'Lgl Hol. RD',      'h2' => 'Amount',       'type' => 'money',  'width' => 8,  'total' => true],
         ['key' => 'lgl_hol_rd_ot_hrs',  'h1' => 'Lgl Hol. RD OT',   'h2' => 'Hours',        'type' => 'number', 'width' => 8,  'total' => true],
         ['key' => 'lgl_hol_rd_ot_amt',  'h1' => 'Lgl Hol. RD OT',   'h2' => 'Amount',       'type' => 'money',  'width' => 8,  'total' => true],
+
+        // ============================================================
+        // NEW: Night differential / premium combinations (PAY / AMOUNT ONLY)
+        // ============================================================
+        ['key' => 'lgl_hol_nd_amount',        'h1' => 'Lgl Hol. ND',       'h2' => 'Amount', 'type' => 'money', 'width' => 8, 'total' => true], // LH ND
+        ['key' => 'spl_hol_nd_amount',        'h1' => 'Spl Hol. ND',       'h2' => 'Amount', 'type' => 'money', 'width' => 8, 'total' => true], // SH ND
+        ['key' => 'rest_day_nd_ot_amount',    'h1' => 'Rest Day ND OT',    'h2' => 'Amount', 'type' => 'money', 'width' => 8, 'total' => true], // WDO ND OT
+        ['key' => 'rest_day_nd_amount',       'h1' => 'Rest Day ND',       'h2' => 'Amount', 'type' => 'money', 'width' => 8, 'total' => true], // WDO ND
+        ['key' => 'nd_ot_amount',             'h1' => 'ND OT',             'h2' => 'Amount', 'type' => 'money', 'width' => 8, 'total' => true], // ND OT
+        ['key' => 'spl_hol_rd_nd_amount',     'h1' => 'Spl Hol. RD ND',    'h2' => 'Amount', 'type' => 'money', 'width' => 8, 'total' => true], // SH WDO ND
+        ['key' => 'lgl_hol_rd_nd_amount',     'h1' => 'Lgl Hol. RD ND',    'h2' => 'Amount', 'type' => 'money', 'width' => 8, 'total' => true], // LH WDO ND
+        ['key' => 'spl_hol_nd_ot_amount',     'h1' => 'Spl Hol. ND OT',    'h2' => 'Amount', 'type' => 'money', 'width' => 8, 'total' => true], // SH NDOT
+
         ['key' => 'allowance',          'h1' => 'Allowance',        'h2' => '',             'type' => 'money',  'width' => 8,  'total' => true],
         ['key' => 'load_allowance',     'h1' => 'Load',             'h2' => 'Allowance',    'type' => 'money',  'width' => 8,  'total' => true],
         ['key' => 'meal_allowance',     'h1' => 'Meal',             'h2' => 'Allowance',    'type' => 'money',  'width' => 8,  'total' => true],
@@ -130,6 +143,9 @@ class PayrollReportService
             throw new \Exception('No payroll records found for this client and period.');
         }
 
+        // Dynamic letters para hindi na hardcoded kapag may nadagdag na column
+        $totalDedCol = $this->letterOf('total_deduction'); // dating "BR"
+
         $sheet->setCellValue('A2', strtoupper($client->client_name ?? 'CLIENT NAME'));
         $sheet->getStyle('A2')->getFont()->setName('Arial')->setSize(14)->setBold(true);
 
@@ -138,14 +154,14 @@ class PayrollReportService
         $sheet->setCellValue('A3', "Payroll Summary Report for Cut-Off {$startDate} - {$endDate}");
         $sheet->getStyle('A3')->getFont()->setName('Arial')->setSize(10);
 
-        $sheet->setCellValue('BR1', '');
-        $sheet->getStyle('BR1')->getFont()->setName('Arial')->setSize(14)->setBold(true);
+        $sheet->setCellValue("{$totalDedCol}1", '');
+        $sheet->getStyle("{$totalDedCol}1")->getFont()->setName('Arial')->setSize(14)->setBold(true);
 
-        $sheet->setCellValue('BR3', '');
-        $sheet->getStyle('BR3')->getFont()->setName('Arial')->setSize(8);
+        $sheet->setCellValue("{$totalDedCol}3", '');
+        $sheet->getStyle("{$totalDedCol}3")->getFont()->setName('Arial')->setSize(8);
 
-        $sheet->setCellValue('BR4', now()->format('m/d/Y'));
-        $sheet->getStyle('BR4')->getFont()->setName('Arial')->setSize(8);
+        $sheet->setCellValue("{$totalDedCol}4", now()->format('m/d/Y'));
+        $sheet->getStyle("{$totalDedCol}4")->getFont()->setName('Arial')->setSize(8);
 
         // ============================================================
         // TWO-ROW HEADER
@@ -197,24 +213,11 @@ class PayrollReportService
             $colIndex++;
         }
 
-        // "TOTAL Charges" special merge (BZ5:CA6) — dalawang column na pinagsama
-        $totalChargesStart = null;
-        $totalChargesEnd = null;
-        $colIndex = 1;
-        foreach ($this->columnConfig as $config) {
-            $colLetter = $this->getColumnLetter($colIndex);
-            if ($config['key'] === 'agency_charge') {
-                $totalChargesStart = $colLetter;
-            }
-            if ($config['key'] === 'total_charges_calc') {
-                $totalChargesEnd = $colLetter;
-            }
-            $colIndex++;
-        }
-        if ($totalChargesStart && $totalChargesEnd) {
-            $sheet->mergeCells("{$totalChargesStart}5:{$totalChargesEnd}6");
-            $sheet->setCellValue("{$totalChargesStart}5", "TOTAL\nCharges");
-        }
+        // "TOTAL Charges" special merge (agency_charge + total_charges_calc) — dalawang column na pinagsama
+        $totalChargesStart = $this->letterOf('agency_charge');
+        $totalChargesEnd   = $this->letterOf('total_charges_calc');
+        $sheet->mergeCells("{$totalChargesStart}5:{$totalChargesEnd}6");
+        $sheet->setCellValue("{$totalChargesStart}5", "TOTAL\nCharges");
 
         // Style ng header
         $headerRange = "A5:{$lastColLetter}6";
@@ -278,13 +281,15 @@ class PayrollReportService
 
         $this->autoFitColumnWidths($sheet, $dataStartRow, $lastDataRow, $totalRow);
 
+        // Signatories — dynamic na rin ang column letters
+        // (dating AO = gross_pay, BR = total_deduction, BS = net_pay)
         $sigRow = $totalRow + 4;
         $signatories = [
-            'B'  => 'Prepared by:',
-            'F'  => 'Checked by: _______________',
-            'AO' => 'Verified by: _______________',
-            'BR' => 'Approved by: _______________',
-            'BS' => 'Noted by: _______________',
+            'B'                          => 'Prepared by:',
+            'F'                          => 'Checked by: _______________',
+            $this->letterOf('gross_pay') => 'Verified by: _______________',
+            $totalDedCol                 => 'Approved by: _______________',
+            $this->letterOf('net_pay')   => 'Noted by: _______________',
         ];
 
         foreach ($signatories as $col => $text) {
@@ -359,11 +364,19 @@ class PayrollReportService
 
     private function extractValue($payroll, $emp, string $key, int $rowNum, string $lastCol): mixed
     {
+        // Formulas — dynamic na ang column letters (dating hardcoded BV..CA)
         if ($key === 'total_charges_calc') {
-            return "=BV{$rowNum}+BW{$rowNum}+BX{$rowNum}+BY{$rowNum}+BZ{$rowNum}";
+            return '=' . implode('+', [
+                $this->letterOf('sss_er') . $rowNum,
+                $this->letterOf('ec_er') . $rowNum,
+                $this->letterOf('philhealth_er') . $rowNum,
+                $this->letterOf('pagibig_er') . $rowNum,
+                $this->letterOf('agency_charge') . $rowNum,
+            ]);
         }
         if ($key === 'gross_billing_calc') {
-            return "=BZ{$rowNum}+CA{$rowNum}";
+            return '=' . $this->letterOf('agency_charge') . $rowNum
+                 . '+' . $this->letterOf('total_charges_calc') . $rowNum;
         }
 
         $dailyRate = 0.00;
@@ -409,6 +422,17 @@ class PayrollReportService
             'lgl_hol_rd_amount'  => (float) ($payroll->excess_leg_hol_ot_pay ?? 0),
             'lgl_hol_rd_ot_hrs'  => (float) ($payroll->excess_sun_leg_ot_hrs ?? 0),
             'lgl_hol_rd_ot_amt'  => (float) ($payroll->excess_sun_leg_ot_pay ?? 0),
+
+            // NEW: Night differential / premium combinations (pay only)
+            'lgl_hol_nd_amount'     => (float) ($payroll->leg_hol_nd_pay ?? 0),
+            'spl_hol_nd_amount'     => (float) ($payroll->sp_hol_nd_pay ?? 0),
+            'rest_day_nd_ot_amount' => (float) ($payroll->rest_day_nd_ot_pay ?? 0),
+            'rest_day_nd_amount'    => (float) ($payroll->rest_day_nd_pay ?? 0),
+            'nd_ot_amount'          => (float) ($payroll->nd_ot_pay ?? 0),
+            'spl_hol_rd_nd_amount'  => (float) ($payroll->sp_hol_rest_day_nd_pay ?? 0),
+            'lgl_hol_rd_nd_amount'  => (float) ($payroll->leg_hol_rest_day_nd_pay ?? 0),
+            'spl_hol_nd_ot_amount'  => (float) ($payroll->sp_hol_nd_ot_pay ?? 0),
+
             'allowance'          => (float) ($payroll->allowance ?? 0),
             'load_allowance'     => (float) ($payroll->load_allow ?? 0),
             'meal_allowance'     => (float) ($payroll->meal_allow ?? 0),
@@ -487,6 +511,21 @@ class PayrollReportService
         }
 
         return $result;
+    }
+
+    /**
+     * Hanapin ang column letter base sa 'key' ng columnConfig.
+     * Para hindi na kailangang i-hardcode ang "BR", "BZ", "CA", etc.
+     */
+    private function letterOf(string $key): string
+    {
+        foreach ($this->columnConfig as $index => $config) {
+            if ($config['key'] === $key) {
+                return $this->getColumnLetter($index + 1);
+            }
+        }
+
+        throw new \InvalidArgumentException("Unknown report column key: {$key}");
     }
 
     private function getColumnLetter(int $columnIndex): string
