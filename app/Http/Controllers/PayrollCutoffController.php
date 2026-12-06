@@ -12,6 +12,13 @@ use Illuminate\Validation\ValidationException;
 
 class PayrollCutoffController extends Controller
 {
+    /**
+     * Payagan ba ang pag-reopen ng closed (Done) cutoff?
+     * Dapat tugma sa ALLOW_REOPEN sa payrollform.js.
+     * Ito ang totoong proteksyon; ang JS ay pang-UI lang.
+     */
+    private const ALLOW_CUTOFF_REOPEN = true;
+
     public function __construct(
         private CutoffEmployeeService $cutoffEmployees
     ) {}
@@ -302,7 +309,14 @@ class PayrollCutoffController extends Controller
      *
      * Close rules:
      *  - Lahat ng eligible employee ay dapat Done na.
-     *  - Kapag closed, hinaharang na ng PayrollSaveService ang save/reopen.
+     *  - Kapag closed, hinaharang ng PayrollSaveService (save at payroll reopen)
+     *    at ng PayrollComputationController ang anumang pag-edit.
+     *
+     * Reopen rules:
+     *  - Pwede lang kung ALLOW_CUTOFF_REOPEN = true.
+     *
+     * Lock order: period muna (by id), saka ang ibang reads. Ito ang
+     * pumipigil sa stale snapshot kapag may sabay na save/reopen ng payroll.
      */
     public function updateStatus(Request $request, int $periodId)
     {
@@ -316,31 +330,45 @@ class PayrollCutoffController extends Controller
         try {
             $period = DB::transaction(function () use ($validated, $periodId, $newStatus) {
 
+                // 1. Lock ang period MUNA bago ang kahit anong non-locking read.
+                // Same lock ang kinukuha ng PayrollSaveService::save() at reopen(),
+                // kaya hindi sabay na makakapag-save/reopen at makakapag-close.
+                $period = PayrollPeriod::query()
+                    ->where('period_id', $periodId)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                // 2. Kunin ang client at i-verify na kanya ang period (kasama ang legacy).
                 $client = ClientMaster::query()
                     ->where('client_id', $validated['client_id'])
                     ->firstOrFail();
 
-                // Lock the period. Same lock ang kinukuha ng PayrollSaveService::save(),
-                // kaya hindi sabay na makakapag-save at makakapag-close.
-                $period = PayrollPeriod::query()
-                    ->where('period_id', $periodId)
-                    ->where(function ($periodQuery) use ($client) {
-                        $periodQuery->where('client_id', $client->client_id);
+                $legacyId = trim((string) ($client->legacy_client_id ?? ''));
 
-                        if (trim((string) ($client->legacy_client_id ?? '')) !== '') {
-                            $periodQuery->orWhere(function ($legacyQuery) use ($client) {
-                                $legacyQuery
-                                    ->whereNull('client_id')
-                                    ->where('legacy_client_id', $client->legacy_client_id);
-                            });
-                        }
-                    })
-                    ->lockForUpdate()
-                    ->firstOrFail();
+                $belongsToClient = (int) $period->client_id === (int) $client->client_id
+                    || (
+                        $period->client_id === null
+                        && $legacyId !== ''
+                        && trim((string) $period->legacy_client_id) === $legacyId
+                    );
+
+                if (!$belongsToClient) {
+                    throw new ModelNotFoundException();
+                }
 
                 // Walang pagbabago.
                 if ((int) $period->status === $newStatus) {
                     return $period;
+                }
+
+                // Reopen guard (server-side).
+                if (
+                    $newStatus === PayrollPeriod::STATUS_OPEN
+                    && !self::ALLOW_CUTOFF_REOPEN
+                ) {
+                    throw ValidationException::withMessages([
+                        'status' => 'Hindi pwedeng i-reopen ang Done na cutoff.',
+                    ]);
                 }
 
                 // Closing: siguraduhing walang pending employee.
@@ -351,11 +379,10 @@ class PayrollCutoffController extends Controller
                     if ($pending->isNotEmpty()) {
                         throw ValidationException::withMessages([
                             'status' => "May {$pending->count()} employee na wala pang Done payroll.",
-                            'pending_employees' => $pending->map(fn ($e) => [
-                                'emp_id' => $e->emp_id,
-                                'employee_num' => $e->employee_num,
-                                'name' => trim("{$e->last_name}, {$e->first_name}"),
-                            ])->values()->all(),
+                            'pending_employees' => $pending
+                                ->map(fn ($e) => trim("{$e->last_name}, {$e->first_name}"))
+                                ->values()
+                                ->all(),
                         ]);
                     }
                 }

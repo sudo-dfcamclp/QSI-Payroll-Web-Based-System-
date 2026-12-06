@@ -2,9 +2,11 @@
 
 namespace App\Services\Payroll;
 
+use App\Models\ClientMaster;
 use App\Models\EmployeeMaster;
 use App\Models\EmployeePayroll;
 use App\Models\PayrollPeriod;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -36,13 +38,12 @@ class PayrollSaveService
     {
         return DB::transaction(function () use ($data) {
 
-            // 1. Validate + lock payroll period.
+            // 1. Validate + lock payroll period (kasama ang legacy periods).
             // Lock = hindi makakapag-save habang may nagc-close ng cutoff.
-            $period = PayrollPeriod::query()
-                ->where('period_id', $data['period_id'])
-                ->where('client_id', $data['client_id'])
-                ->lockForUpdate()
-                ->firstOrFail();
+            $period = $this->lockPeriodForClient(
+                (int) $data['period_id'],
+                (int) $data['client_id']
+            );
 
             $this->assertPeriodOpen($period);
 
@@ -96,6 +97,42 @@ class PayrollSaveService
 
             return $payroll->fresh();
         });
+    }
+
+    /**
+     * Lock the payroll period by primary key, then verify it belongs
+     * to the client. Supports legacy periods (client_id = NULL, matched
+     * through legacy_client_id).
+     *
+     * @throws ModelNotFoundException
+     */
+    private function lockPeriodForClient(int $periodId, int $clientId): PayrollPeriod
+    {
+        $period = PayrollPeriod::query()
+            ->where('period_id', $periodId)
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        if ($period->client_id !== null && (int) $period->client_id === $clientId) {
+            return $period;
+        }
+
+        if ($period->client_id === null) {
+            $client = ClientMaster::query()
+                ->where('client_id', $clientId)
+                ->first();
+
+            $legacyId = trim((string) ($client?->legacy_client_id ?? ''));
+
+            if (
+                $legacyId !== ''
+                && trim((string) $period->legacy_client_id) === $legacyId
+            ) {
+                return $period;
+            }
+        }
+
+        throw new ModelNotFoundException();
     }
 
     /**
@@ -164,6 +201,9 @@ class PayrollSaveService
     /**
      * Reopen payroll (back to pending).
      * Hindi pwede kapag closed na ang cutoff.
+     *
+     * Period lookup is by period_id (primary key), kaya gumagana rin
+     * sa legacy periods.
      */
     public function reopen(EmployeePayroll $payroll): EmployeePayroll
     {

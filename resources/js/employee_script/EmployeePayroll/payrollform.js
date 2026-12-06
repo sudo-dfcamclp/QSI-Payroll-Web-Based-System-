@@ -20,6 +20,42 @@ function swalTheme() {
 }
 
 /**
+ * ✅ Escape ng text bago ilagay sa SweetAlert html (pangalan ng employee, atbp).
+ */
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * ✅ Mark as Done / Reopen button settings.
+ * ALLOW_REOPEN = false kung ayaw mong may Reopen ang Done na cutoff.
+ * ⚠️ Dapat tugma sa ALLOW_CUTOFF_REOPEN sa PayrollCutoffController.php
+ * (ang backend ang totoong proteksyon).
+ */
+const ALLOW_REOPEN = true;
+
+const CUTOFF_BUTTON_BASE = 'w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer';
+const CUTOFF_BUTTON_OPEN = `${CUTOFF_BUTTON_BASE} bg-green-600 hover:bg-green-700`;
+const CUTOFF_BUTTON_DONE = `${CUTOFF_BUTTON_BASE} bg-amber-500 hover:bg-amber-600`;
+
+const CUTOFF_BADGE_BASE = 'inline-flex w-full sm:w-auto justify-center items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold';
+const CUTOFF_BADGE_OPEN = `${CUTOFF_BADGE_BASE} bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300`;
+const CUTOFF_BADGE_DONE = `${CUTOFF_BADGE_BASE} bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300`;
+
+/**
+ * ✅ Payroll Status badge ng napiling employee (Employee Details).
+ * Pending = amber, Done = green.
+ */
+const PAYROLL_STATUS_BASE = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold';
+const PAYROLL_STATUS_PENDING = `${PAYROLL_STATUS_BASE} bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300`;
+const PAYROLL_STATUS_DONE = `${PAYROLL_STATUS_BASE} bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300`;
+
+/**
  * ✅ Clamp ang isang number input sa min/max attribute nito.
  * Tumatanggap ng negative values kung min ay negative.
  * I-return ang clamped na number, o null kung invalid.
@@ -162,6 +198,7 @@ export function initializePayrollForm(ctx, options = {}) {
   if (options.computeUrl) view.dataset.computeUrl = options.computeUrl;
   if (options.payrollRetrievalUrl) view.dataset.payrollRetrievalUrl = options.payrollRetrievalUrl;
   if (options.saveUrl) view.dataset.saveUrl = options.saveUrl;
+  if (options.cutoffStatusUrl) view.dataset.cutoffStatusUrl = options.cutoffStatusUrl;
   if (options.reportUrl) view.dataset.reportUrl = options.reportUrl;
   if (options.payslipUrl) view.dataset.payslipUrl = options.payslipUrl;
 
@@ -193,6 +230,34 @@ export function initializePayrollForm(ctx, options = {}) {
   let otherDeductionManager = null;
 
   const getDeductions = () => otherDeductionManager?.getDeductions() || [];
+
+  /**
+   * ✅ I-update ang "Payroll Status" badge sa Employee Details.
+   * status: 'pending' | 'done'
+   */
+  function setPayrollStatusBadge(status) {
+    const el = get('payrollStatus');
+    if (!el) return;
+    const isDone = status === 'done';
+    el.className = isDone ? PAYROLL_STATUS_DONE : PAYROLL_STATUS_PENDING;
+    el.innerHTML = `<span class="h-1.5 w-1.5 rounded-full ${isDone ? 'bg-green-500' : 'bg-amber-500'}"></span>${isDone ? 'Done' : 'Pending'}`;
+  }
+
+  /**
+   * ✅ View-level event listeners na laging pinakabagong closure ang gamit.
+   * Kapag muling na-initialize ang form sa parehong #payrollTransactionView
+   * (ibang cutoff), tinatanggal muna ang lumang handler bago ilagay ang bago,
+   * para hindi tumawag ang stale loadEmployees / computation / otherDeductionManager.
+   */
+  const viewHandlers = view.__payrollViewHandlers || (view.__payrollViewHandlers = {});
+
+  function bindViewListener(eventName, handler) {
+    if (viewHandlers[eventName]) {
+      view.removeEventListener(eventName, viewHandlers[eventName]);
+    }
+    viewHandlers[eventName] = handler;
+    view.addEventListener(eventName, handler);
+  }
 
   function persistState() {
     if (!clientId || !periodId) return;
@@ -274,6 +339,194 @@ export function initializePayrollForm(ctx, options = {}) {
 
     view.dataset.activePayrollTab = showPending ? 'pending' : 'done';
     if (view.dataset.payrollFormInitialized === 'true') persistState();
+  }
+
+  // ============================================================
+  // ✅ CUTOFF STATUS (Mark as Done / Reopen)
+  // ============================================================
+
+  /**
+   * I-update ang lahat ng control base sa status ng cutoff:
+   *  - Open + may pending      → Mark as Done (disabled, may tooltip)
+   *  - Open + walang pending   → Mark as Done (enabled)
+   *  - Done (closed)           → Reopen Cutoff (o nakatago kung ALLOW_REOPEN = false)
+   *                              + naka-lock ang form at Save button
+   */
+  function updateCutoffControls({ isClosed, pendingCount = 0, totalCount = 0 }) {
+    view.dataset.cutoffClosed = String(Boolean(isClosed));
+    view.dataset.pendingCount = String(pendingCount);
+    view.dataset.totalCount = String(totalCount);
+
+    // Lock / unlock ang form
+    computation?.setLocked(isClosed);
+
+    ['payrollSaveButton', 'payrollAddDeductionButton'].forEach(id => {
+      const button = get(id);
+      if (!button) return;
+      button.disabled = isClosed;
+      button.classList.toggle('cursor-not-allowed', isClosed);
+      button.classList.toggle('cursor-pointer', !isClosed);
+    });
+
+    // Status badge (optional; null-safe kung tinanggal na sa Blade)
+    const badge = get('payrollCutoffStatusBadge');
+    if (badge) {
+      badge.className = isClosed ? CUTOFF_BADGE_DONE : CUTOFF_BADGE_OPEN;
+      badge.innerHTML = `<span class="h-1.5 w-1.5 rounded-full ${isClosed ? 'bg-green-500' : 'bg-gray-400'}"></span>${isClosed ? 'Cutoff: Done' : 'Cutoff: Open'}`;
+    }
+
+    // Main button
+    const button = get('payrollCloseCutoffButton');
+    if (!button) return;
+
+    if (isClosed) {
+      button.className = CUTOFF_BUTTON_DONE;
+      button.classList.toggle('hidden', !ALLOW_REOPEN);
+      button.innerHTML = '<i class="fa-solid fa-lock-open"></i><span>Reopen Cutoff</span>';
+      button.disabled = false;
+      button.title = 'Reopen this cutoff so payroll can be edited again.';
+      return;
+    }
+
+    button.className = CUTOFF_BUTTON_OPEN;
+    button.innerHTML = '<i class="fa-solid fa-circle-check"></i><span>Mark as Done</span>';
+
+    if (totalCount === 0) {
+      button.disabled = true;
+      button.title = 'No employees to process in this cutoff.';
+    } else if (pendingCount > 0) {
+      button.disabled = true;
+      button.title = `${pendingCount} employee(s) still pending. Finish all payroll first.`;
+    } else {
+      button.disabled = false;
+      button.title = 'All payroll is done. Mark this cutoff as done to lock it.';
+    }
+  }
+
+  function refreshCutoffControlsFromDataset() {
+    updateCutoffControls({
+      isClosed: view.dataset.cutoffClosed === 'true',
+      pendingCount: Number(view.dataset.pendingCount || 0),
+      totalCount: Number(view.dataset.totalCount || 0)
+    });
+  }
+
+  /**
+   * PATCH /api/employee-payroll/cutoffs/{periodId}/status
+   * body: { client_id, status }   status: 1 = Done/closed, 0 = reopen
+   */
+  async function submitCutoffStatus(newStatus) {
+    const activeClientId = String(view.dataset.clientId || '');
+    const activePeriodId = String(view.dataset.periodId || '');
+    const baseUrl = view.dataset.cutoffStatusUrl;
+
+    if (!baseUrl || !activeClientId || !activePeriodId) {
+      throw new Error('Missing client, cutoff, or status URL.');
+    }
+
+    const url = `${baseUrl.replace(/\/+$/, '')}/${encodeURIComponent(activePeriodId)}/status`;
+
+    const response = await fetch(url, {
+      method: 'PATCH',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
+      },
+      credentials: 'same-origin',
+      body: JSON.stringify({ client_id: activeClientId, status: newStatus })
+    });
+
+    let data = {};
+    try { data = await response.json(); } catch { /* ignore */ }
+
+    if (!response.ok || data.success === false) {
+      const error = new Error(
+        data?.errors?.status?.[0] ||
+        data?.message ||
+        'Unable to update cutoff status.'
+      );
+      error.pendingEmployees = Array.isArray(data?.errors?.pending_employees)
+        ? data.errors.pending_employees
+        : [];
+      throw error;
+    }
+
+    return data;
+  }
+
+  async function handleCutoffButtonClick() {
+    const isClosed = view.dataset.cutoffClosed === 'true';
+    if (isClosed && !ALLOW_REOPEN) return;
+
+    const newStatus = isClosed ? 0 : 1;
+    const button = get('payrollCloseCutoffButton');
+
+    // ✅ Ang text ay sumusunod sa ALLOW_REOPEN
+    const closeWarning = ALLOW_REOPEN
+      ? 'Once done, payroll in this cutoff can no longer be edited until the cutoff is reopened.'
+      : 'Once done, payroll in this cutoff can no longer be edited or reopened.';
+
+    const confirmation = await Swal.fire({
+      icon: 'warning',
+      title: isClosed ? 'Reopen this cutoff?' : 'Mark this cutoff as done?',
+      text: isClosed
+        ? 'Payroll in this cutoff can be edited again.'
+        : closeWarning,
+      showCancelButton: true,
+      confirmButtonText: isClosed ? 'Yes, reopen' : 'Yes, mark as done',
+      cancelButtonText: 'Cancel',
+      confirmButtonColor: isClosed ? '#f59e0b' : '#16a34a',
+      ...swalTheme()
+    });
+
+    if (!confirmation.isConfirmed) return;
+
+    if (button) button.disabled = true;
+
+    try {
+      const result = await submitCutoffStatus(newStatus);
+
+      // Instant feedback, tapos i-refresh ang employee list para sa totoong bilang.
+      updateCutoffControls({
+        isClosed: newStatus === 1,
+        pendingCount: Number(view.dataset.pendingCount || 0),
+        totalCount: Number(view.dataset.totalCount || 0)
+      });
+
+      // Para sa listahan ng cutoff kapag bumalik ang user doon.
+      if (ctx.currentCutoffs) {
+        const item = ctx.currentCutoffs.find(c => String(c.period_id) === String(view.dataset.periodId));
+        if (item) item.status = newStatus;
+      }
+
+      Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: result?.message || (newStatus === 1 ? 'Cutoff marked as done.' : 'Cutoff reopened.'),
+        showConfirmButton: false,
+        timer: 2500,
+        timerProgressBar: true,
+        ...swalTheme()
+      });
+
+      view.dispatchEvent(new CustomEvent('payroll:refresh-employees', { bubbles: true }));
+    } catch (error) {
+      const pending = error.pendingEmployees || [];
+      const listHtml = pending.length
+        ? `<ul class="mt-3 max-h-48 overflow-y-auto text-left text-sm list-disc pl-6">${pending.slice(0, 15).map(name => `<li>${escapeHtml(name)}</li>`).join('')}</ul>${pending.length > 15 ? `<p class="mt-2 text-xs opacity-70">...and ${pending.length - 15} more</p>` : ''}`
+        : '';
+
+      Swal.fire({
+        icon: 'error',
+        title: 'Cannot update cutoff',
+        html: `<p>${escapeHtml(error.message || 'Unable to update cutoff status.')}</p>${listHtml}`,
+        ...swalTheme()
+      });
+
+      refreshCutoffControlsFromDataset();
+    }
   }
 
   function restoreState() {
@@ -456,47 +709,42 @@ function renderPreviews(result) {
     });
   }
 
-  if (!view.dataset.payrollComputedListener) {
-    view.dataset.payrollComputedListener = 'true';
-    view.addEventListener('payroll:computed', event => {
-      renderPreviews(event.detail);
-      otherDeductionManager?.render(event.detail);
-      // ✅ Badge lang — hindi ginagalaw ang open/close
-      syncPayrollGroups(panel);
-    });
-  }
+  // ✅ View listeners: laging na-re-bind sa bawat initialize para hindi stale ang closure.
+  view.dataset.payrollComputedListener = 'true';
+  bindViewListener('payroll:computed', event => {
+    renderPreviews(event.detail);
+    otherDeductionManager?.render(event.detail);
+    // ✅ Badge lang — hindi ginagalaw ang open/close
+    syncPayrollGroups(panel);
+  });
 
-  if (!view.dataset.payrollSavedRecordListener) {
-    view.dataset.payrollSavedRecordListener = 'true';
-    view.addEventListener('payroll:saved-record-loaded', event => {
-      const { otherDeductions, empId, payroll } = event.detail || {};
-      if (payroll) {
-        computation?.setSwitchState({
-          switchSss: payroll.deduct_sss ?? true,
-          switchPagibig: payroll.deduct_pagibig ?? true,
-          switchPhilhealth: payroll.deduct_philhealth ?? true,
-          switchTax: payroll.deduct_tax ?? true
-        });
-      }
-      otherDeductionManager?.renderSavedDeductions(otherDeductions, empId);
-      persistState();
-      // ✅ I-clamp lahat pagkatapos mag-load ng saved record
-      clampAllNumberInputs(panel);
-      // ✅ Buksan ang mga group na may laman
-      syncPayrollGroups(panel, { autoOpen: true });
-    });
-  }
+  view.dataset.payrollSavedRecordListener = 'true';
+  bindViewListener('payroll:saved-record-loaded', event => {
+    const { otherDeductions, empId, payroll } = event.detail || {};
+    if (payroll) {
+      computation?.setSwitchState({
+        switchSss: payroll.deduct_sss ?? true,
+        switchPagibig: payroll.deduct_pagibig ?? true,
+        switchPhilhealth: payroll.deduct_philhealth ?? true,
+        switchTax: payroll.deduct_tax ?? true
+      });
+    }
+    otherDeductionManager?.renderSavedDeductions(otherDeductions, empId);
+    persistState();
+    // ✅ I-clamp lahat pagkatapos mag-load ng saved record
+    clampAllNumberInputs(panel);
+    // ✅ Buksan ang mga group na may laman
+    syncPayrollGroups(panel, { autoOpen: true });
+  });
 
-  if (!view.dataset.payrollSavedListener) {
-    view.dataset.payrollSavedListener = 'true';
-    view.addEventListener('payroll:saved', event => {
-      console.log('Payroll saved:', event.detail);
-    });
-    view.addEventListener('payroll:refresh-employees', () => {
-      view.dataset.employeesLoaded = 'false';
-      loadEmployees();
-    });
-  }
+  view.dataset.payrollSavedListener = 'true';
+  bindViewListener('payroll:saved', event => {
+    console.log('Payroll saved:', event.detail);
+  });
+  bindViewListener('payroll:refresh-employees', () => {
+    view.dataset.employeesLoaded = 'false';
+    loadEmployees();
+  });
 
   if (!view.dataset.payrollTabsInitialized) {
     view.dataset.payrollTabsInitialized = 'true';
@@ -836,11 +1084,25 @@ function renderPreviews(result) {
     get('payrollDoneSearch')?.addEventListener('input', event => {
       filterEmployees(event.target, get('payrollDoneEmployees'));
     });
+  }
 
-    get('payrollSaveButton')?.addEventListener('click', async () => {
+  // ✅ Save button.
+  // Gumamit ng .onclick (hindi addEventListener) para laging pinakabagong
+  // `computation` (at ang lock state nito) ang gamit kahit ilang beses i-initialize ang form.
+  const saveButton = get('payrollSaveButton');
+  if (saveButton) {
+    saveButton.onclick = async () => {
       persistState();
       await computation.savePayroll();
-    });
+    };
+  }
+
+  // ✅ Mark as Done / Reopen button.
+  // Gumamit ng .onclick (hindi addEventListener) para laging pinakabagong
+  // closure ang gamit kahit ilang beses i-initialize ang form.
+  const cutoffButton = get('payrollCloseCutoffButton');
+  if (cutoffButton) {
+    cutoffButton.onclick = handleCutoffButtonClick;
   }
 
   activatePayrollTab(savedState?.activeTab === 'done' ? doneTab : pendingTab);
@@ -888,6 +1150,13 @@ function renderPreviews(result) {
     if (pendingCount) pendingCount.textContent = '0';
     if (doneCount) doneCount.textContent = '0';
 
+    // ✅ Habang naglo-load, i-disable muna ang Mark as Done
+    const loadingButton = get('payrollCloseCutoffButton');
+    if (loadingButton && view.dataset.cutoffClosed !== 'true') {
+      loadingButton.disabled = true;
+      loadingButton.title = 'Loading employees...';
+    }
+
     try {
       const employeesUrl = view.dataset.employeesUrl;
       if (!employeesUrl) throw new Error('Employee API URL is missing.');
@@ -912,6 +1181,13 @@ function renderPreviews(result) {
 
       if (pendingCount) pendingCount.textContent = String(result.pending_count ?? result.pending.length);
       if (doneCount) doneCount.textContent = String(result.done_count ?? result.done.length);
+
+      // ✅ I-update ang Mark as Done button, status badge, at lock ng form
+      updateCutoffControls({
+        isClosed: Boolean(result.is_closed),
+        pendingCount: Number(result.pending_count ?? result.pending.length),
+        totalCount: Number(result.total_count ?? (result.pending.length + result.done.length))
+      });
 
       function renderEmployee(employee, list, status) {
         const button = document.createElement('button');
@@ -953,6 +1229,9 @@ function renderPreviews(result) {
           view.dataset.selectedEmployeeId = employeeId;
           view.dataset.selectedEmployeeRates = JSON.stringify(employee.basic_rates || []);
           view.dataset.selectedPayrollStatus = status;
+
+          // ✅ Payroll Status badge: Pending o Done
+          setPayrollStatusBadge(status);
 
           if (get('payrollSidebarEmployee')) get('payrollSidebarEmployee').textContent = name || 'Unnamed employee';
 
@@ -1027,11 +1306,13 @@ function renderPreviews(result) {
           view.dataset.selectedEmployeeId = '';
           view.dataset.selectedEmployeeRates = '[]';
           view.dataset.selectedPayrollStatus = '';
+          setPayrollStatusBadge('pending');
         }
       } else {
         view.dataset.selectedEmployeeId = '';
         view.dataset.selectedEmployeeRates = '[]';
         view.dataset.selectedPayrollStatus = '';
+        setPayrollStatusBadge('pending');
       }
     } catch (error) {
       if (view.dataset.employeeRequestKey !== requestKey) return;

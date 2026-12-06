@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ClientMaster;
 use App\Models\EmployeePayroll;
 use App\Models\PayrollPeriod;
 use App\Services\Payroll\PayrollComputationService;
 use App\Services\Payroll\OtherDeductionService;
 use App\Services\Payroll\PayrollSaveService;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -119,6 +121,40 @@ class PayrollComputationController extends Controller
         }
     }
 
+    /**
+     * Find the period by primary key and verify it belongs to the client.
+     * Supports legacy periods (client_id = NULL, matched via legacy_client_id).
+     *
+     * @throws ModelNotFoundException
+     */
+    private function findPeriodForClient(int $periodId, int $clientId): PayrollPeriod
+    {
+        $period = PayrollPeriod::query()
+            ->where('period_id', $periodId)
+            ->firstOrFail();
+
+        if ($period->client_id !== null && (int) $period->client_id === $clientId) {
+            return $period;
+        }
+
+        if ($period->client_id === null) {
+            $client = ClientMaster::query()
+                ->where('client_id', $clientId)
+                ->first();
+
+            $legacyId = trim((string) ($client?->legacy_client_id ?? ''));
+
+            if (
+                $legacyId !== ''
+                && trim((string) $period->legacy_client_id) === $legacyId
+            ) {
+                return $period;
+            }
+        }
+
+        throw new ModelNotFoundException();
+    }
+
     // Validate inputs and return payroll preview.
     public function preview(Request $request)
     {
@@ -205,10 +241,11 @@ class PayrollComputationController extends Controller
                 ], 404);
             }
 
-            $period = PayrollPeriod::query()
-                ->where('client_id', $validated['client_id'])
-                ->where('period_id', $validated['period_id'])
-                ->firstOrFail();
+            // Period lookup by primary key + ownership check (kasama ang legacy).
+            $period = $this->findPeriodForClient(
+                (int) $validated['period_id'],
+                (int) $validated['client_id']
+            );
 
             // CHANGED: ipasa ang payroll_id para maibalik (virtual) sa balance
             // ang nabawas na ng payroll na ito.
@@ -395,6 +432,11 @@ class PayrollComputationController extends Controller
                     ],
                 ],
             ]);
+        } catch (ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Cutoff not found for the selected client.',
+            ], 404);
         } catch (Throwable $e) {
             report($e);
 
@@ -426,6 +468,11 @@ class PayrollComputationController extends Controller
             ]);
         } catch (ValidationException $e) {
             throw $e;
+        } catch (ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Cutoff not found for the selected client.',
+            ], 404);
         } catch (Throwable $e) {
             report($e);
 
@@ -453,6 +500,11 @@ class PayrollComputationController extends Controller
             ]);
         } catch (ValidationException $e) {
             throw $e;
+        } catch (ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Payroll or cutoff not found.',
+            ], 404);
         } catch (Throwable $e) {
             report($e);
 

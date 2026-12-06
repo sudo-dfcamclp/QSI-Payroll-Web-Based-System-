@@ -68,16 +68,22 @@
     </div>
 
     <!-- Payroll Form -->
-    <div id="payrollTransactionView" class="hidden" data-employees-url="{{ route('payroll.employees') }}" data-compute-url="{{ route('payroll.compute.preview') }}" data-payroll-retrieval-url="{{ route('payroll.saved') }}" data-save-url="{{ route('payroll.save') }}" data-report-url="{{ url('/api/payroll/report/export') }}" data-payslip-url="{{ url('/api/employee-payroll/payslips/batch') }}">
+    <div id="payrollTransactionView" class="hidden" data-employees-url="{{ route('payroll.employees') }}" data-compute-url="{{ route('payroll.compute.preview') }}" data-payroll-retrieval-url="{{ route('payroll.saved') }}" data-save-url="{{ route('payroll.save') }}" data-cutoff-status-url="{{ url('/api/employee-payroll/cutoffs') }}" data-report-url="{{ url('/api/payroll/report/export') }}" data-payslip-url="{{ url('/api/employee-payroll/payslips/batch') }}">
         <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex items-center">
                 <button type="button" id="payrollBackToCutoffButton" class="inline-flex items-center text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-green-600 dark:hover:text-green-400 transition-colors cursor-pointer">
                     <i class="fa-solid fa-arrow-left mr-2"></i>Back to Cutoff List
                 </button>
             </div>
-            <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                <!-- Refresh (first) -->
                 <button type="button" id="payrollRefreshButton" class="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800 cursor-pointer">
                     <i class="fa-solid fa-rotate"></i>Refresh
+                </button>
+
+                <!-- Mark as Done (right corner) -->
+                <button type="button" id="payrollCloseCutoffButton" disabled title="Loading employees..." class="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-lg bg-green-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer">
+                    <i class="fa-solid fa-circle-check"></i><span>Mark as Done</span>
                 </button>
             </div>
         </div>
@@ -86,7 +92,7 @@
             
 <div class="min-w-0 space-y-5 order-2 xl:order-1">
 <!-- Employee Details (collapsible) -->
-<details id="payrollEmployeeDetailsCard"class="group rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
+<details id="payrollEmployeeDetailsCard" class="group rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
     <summary class="flex cursor-pointer list-none items-center gap-3 rounded-xl p-4 select-none [&::-webkit-details-marker]:hidden">
         <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-green-50 text-green-600 dark:bg-green-900/30 dark:text-green-400">
             <i class="fa-solid fa-address-card text-lg"></i>
@@ -121,9 +127,9 @@
                 <div class="min-w-0 flex-1">
                     <dt class="mb-1 text-xs text-gray-500 dark:text-gray-400">Payroll Status</dt>
                     <dd>
-                        <span id="payrollStatus" class="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-600 dark:bg-gray-700 dark:text-gray-300">
-                            <span class="h-1.5 w-1.5 rounded-full bg-gray-400"></span>
-                            Draft
+                        <span id="payrollStatus" class="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
+                            <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
+                            Pending
                         </span>
                     </dd>
                 </div>
@@ -308,7 +314,7 @@
                         </div>
                     </div>
                     <button type="button" id="payrollAddDeductionButton"
-                        class="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 cursor-pointer">
+                        class="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:focus:ring-offset-gray-800 cursor-pointer">
                         <i class="fa-solid fa-plus"></i>
                         Add Deduction
                     </button>
@@ -375,7 +381,7 @@
                     </button>
                 </div>
                 <div class="flex flex-col gap-3 sm:flex-row">
-                    <button type="button" id="payrollSaveButton" class="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-lg bg-green-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900 cursor-pointer">
+                    <button type="button" id="payrollSaveButton" class="w-full sm:w-auto justify-center inline-flex items-center gap-2 rounded-lg bg-green-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:focus:ring-offset-gray-900 cursor-pointer">
                         <i class="fa-solid fa-floppy-disk"></i>Save Payroll
                     </button>
                 </div>

@@ -229,6 +229,15 @@ Route::middleware('auth')->group(function () {
         [PayrollCutoffController::class, 'store']
     )->name('api.employee-payroll.cutoffs.store');
 
+    // Close (status=1) or reopen (status=0) a payroll cutoff
+    // Ginagamit ng "Mark as Done" / "Reopen Cutoff" button sa payrollform.js:
+    //   PATCH {cutoffStatusUrl}/{periodId}/status
+    Route::patch(
+        '/api/employee-payroll/cutoffs/{periodId}/status',
+        [PayrollCutoffController::class, 'updateStatus']
+    )->whereNumber('periodId')
+     ->name('api.employee-payroll.cutoffs.status');
+
     // Fetch employees with basic rates
     Route::get('/api/employee-payroll/employees',
         [PayrollEmployeeController::class, 'getEmployeesWithBasicRates']

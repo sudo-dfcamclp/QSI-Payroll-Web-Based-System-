@@ -20,6 +20,17 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
     let hasReceivedInitialSwitches = false;
     let userSetSwitchIntent = false;
 
+    // ✅ LOCK: true kapag Done/closed na ang cutoff. Bawal na mag-edit at mag-save.
+    let locked = false;
+
+    // Mga input na ang disabled state ay hawak ng switch (SSS/Pag-IBIG/PhilHealth/Tax).
+    const switchControlledInputIds = [
+        'payrollSss', 'payrollSssEmployer',
+        'payrollPagibig', 'payrollPagibigEmployer',
+        'payrollPhilhealth', 'payrollPhilhealthEmployer',
+        'payrollWithholdingTax'
+    ];
+
     const money = value => new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', minimumFractionDigits: 2 }).format(Number(value) || 0);
 
     const fieldMap = {
@@ -201,17 +212,47 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
             const empEl = get(empId);
             const emprEl = get(emprId);
             const isChecked = switchState[stateKey];
-            if (switchEl) switchEl.checked = isChecked;
+            if (switchEl) {
+                switchEl.checked = isChecked;
+                // ✅ Naka-lock ang switch kapag Done na ang cutoff
+                switchEl.disabled = locked;
+                switchEl.classList.toggle('cursor-not-allowed', locked);
+                switchEl.classList.toggle('cursor-pointer', !locked);
+            }
+            // Read-only kapag naka-check ang switch (auto) O naka-lock ang cutoff
+            const readOnlyState = isChecked || locked;
             [empEl, emprEl].forEach(element => {
                 if (!element) return;
-                element.disabled = isChecked;
-                element.readOnly = isChecked;
+                element.disabled = readOnlyState;
+                element.readOnly = readOnlyState;
                 element.classList.remove('bg-gray-100','dark:bg-gray-800','text-gray-400','cursor-not-allowed','bg-white','dark:bg-gray-900','text-gray-900','dark:text-gray-200','cursor-default');
-                if (isChecked) element.classList.add('bg-gray-100','dark:bg-gray-800','text-gray-400','cursor-not-allowed');
+                if (readOnlyState) element.classList.add('bg-gray-100','dark:bg-gray-800','text-gray-400','cursor-not-allowed');
                 else element.classList.add('bg-white','dark:bg-gray-900','text-gray-900','dark:text-gray-200','cursor-default');
             });
         });
     }
+
+    /**
+     * ✅ I-lock / i-unlock ang buong payroll form.
+     * Tinatawag ng payrollform.js base sa is_closed ng cutoff.
+     * Ang backend pa rin ang totoong proteksyon (PayrollSaveService).
+     */
+    function setLocked(value) {
+        locked = Boolean(value);
+
+        panel.querySelectorAll('.payroll-number, .payroll-money').forEach(input => {
+            // Ang contribution/tax inputs ay hawak ng applySwitchStateToDOM()
+            if (switchControlledInputIds.includes(input.id)) return;
+            input.disabled = locked;
+            input.readOnly = locked;
+            input.classList.toggle('opacity-70', locked);
+            input.classList.toggle('cursor-not-allowed', locked);
+        });
+
+        applySwitchStateToDOM();
+    }
+
+    function isLocked() { return locked; }
 
 
     // sentInputs = ang mga value na ipinadala sa server. Kapag iba na ang laman ng field
@@ -345,6 +386,12 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
     }
 
     async function savePayroll() {
+        // ✅ Naka-lock ang cutoff: huwag nang mag-request. (Hinaharang din ito ng backend.)
+        if (locked) {
+            Swal.fire({ icon: 'info', title: 'Cutoff is Done', text: 'This cutoff is already marked as done. Editing is disabled.', toast: true, position: 'top-end', showConfirmButton: false, timer: 2500, ...swalTheme() });
+            return;
+        }
+
         const saveUrl = view.dataset.saveUrl;
         const clientId = view.dataset.clientId;
         const periodId = view.dataset.periodId;
@@ -421,6 +468,7 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         const element = get(id);
         if (!element) return;
         element.addEventListener('change', event => {
+            if (locked) { applySwitchStateToDOM(); return; }
             switchState[id] = event.target.checked;
             // Tax unchecked -> i-set sa 0 para sa manual encode
             if (id === 'switchTax' && !event.target.checked) {
@@ -448,6 +496,7 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         const element = get(inputId);
         if (!element) return;
         element.addEventListener('input', () => {
+            if (locked) return;
             if (!switchState[stateKey]) {
                 if (typeof persistState === 'function') persistState();
                 scheduleComputation(400);
@@ -459,6 +508,7 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         const contributionInputs = ['payrollSss','payrollSssEmployer','payrollPagibig','payrollPagibigEmployer','payrollPhilhealth','payrollPhilhealthEmployer'];
         if (contributionInputs.includes(input.id)) return;
         input.addEventListener('input', () => {
+            if (locked) return;
             if (typeof persistState === 'function') persistState();
             scheduleComputation(400);
         });
@@ -469,6 +519,6 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
     return {
         computePayroll, savePayroll, scheduleComputation, cancelComputation,
         resetPreviews, setSwitchState, getSwitchState, skipBackendSwitchesOnce,
-        resetForNewEmployee
+        resetForNewEmployee, setLocked, isLocked
     };
 }
