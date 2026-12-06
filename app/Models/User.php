@@ -24,6 +24,7 @@ class User extends Authenticatable
         'email',
         'password',
         'profile',
+        'user_type',        
     ];
 
     protected $hidden = [
@@ -34,9 +35,15 @@ class User extends Authenticatable
     protected function casts(): array
     {
         return [
-            'password' => 'hashed',
+            'password'  => 'hashed',
             'delete_at' => 'datetime',
         ];
+    }
+
+    // ✅ IDAGDAG ITO — ito ang kulang
+    public function userType()
+    {
+        return $this->belongsTo(UserType::class, 'user_type', 'id');
     }
 
     // Get user's roles
@@ -50,18 +57,13 @@ class User extends Authenticatable
         )->withPivot('created_at');
     }
 
-    // Check if user has a role
     public function hasRoleId(int $roleId): bool
     {
-        return $this->roles
-            ->contains('role_id', $roleId);
+        return $this->roles->contains('role_id', $roleId);
     }
 
-    // Check if user has any role
     public function hasAnyRoleId(array $roleIds): bool
     {
-        return $this->roles
-            ->whereIn('role_id', $roleIds)
-            ->isNotEmpty();
+        return $this->roles->whereIn('role_id', $roleIds)->isNotEmpty();
     }
 }

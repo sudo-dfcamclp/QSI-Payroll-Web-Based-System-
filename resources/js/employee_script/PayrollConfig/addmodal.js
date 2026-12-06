@@ -40,6 +40,7 @@ export function swalTheme() {
  * @param {'create'|'edit'} [opts.mode='create']
  * @param {number|string}   [opts.id]         - required when mode === 'edit'
  * @param {Object}          [opts.initialData]- current row values for edit
+ * @param {string}          [opts.label]  - display name (e.g. 'Tax Rate'); default: '<TYPE> Bracket'
  */
 export async function openAddBracketModal({
     type,
@@ -49,8 +50,11 @@ export async function openAddBracketModal({
     mode = 'create',
     id = null,
     initialData = null,
+    label = null,
 }) {
     const isEdit = mode === 'edit';
+    const titleName = label ?? `${type.toUpperCase()} Bracket`;
+    const toastName = label ?? `${type.toUpperCase()} bracket`;
 
     // Merge initialData into field defaults for rendering
     const effectiveFields = fields.map(f => ({
@@ -75,12 +79,12 @@ export async function openAddBracketModal({
 
     const result = await Swal.fire({
         title: isEdit
-            ? `Edit ${type.toUpperCase()} Bracket`
-            : `Add ${type.toUpperCase()} Bracket`,
+            ? `Edit ${titleName}`
+            : `Add ${titleName}`,
         html,
         width: 720,
         showCancelButton: true,
-        confirmButtonText: isEdit ? 'Update Bracket' : 'Save Bracket',
+        confirmButtonText: isEdit ? `Update ${label ?? 'Bracket'}` : `Save ${label ?? 'Bracket'}`,
         confirmButtonColor: isEdit ? '#2563eb' : '#16a34a', // blue for edit
         cancelButtonColor: '#6b7280',
         focusConfirm: false,
@@ -142,10 +146,10 @@ export async function openAddBracketModal({
         if (isEdit) {
             if (id == null) throw new Error('Missing row id for edit.');
             await contributionService.updateRow(type, id, result.value);
-            await showSaveToast(`${type.toUpperCase()} bracket updated.`);
+            await showSaveToast(`${toastName} updated.`);
         } else {
             await contributionService.saveRow(type, result.value);
-            await showSaveToast(`${type.toUpperCase()} bracket added.`);
+            await showSaveToast(`${toastName} added.`);
         }
         onSaved?.();
     } catch (e) {

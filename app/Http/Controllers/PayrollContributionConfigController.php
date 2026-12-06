@@ -5,14 +5,19 @@ namespace App\Http\Controllers;
 use App\Models\PayrollSssConfig;
 use App\Models\PayrollPagibigConfig;
 use App\Models\PayrollPhilhealthConfig;
+use App\Models\PayrollTaxConfig;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class PayrollContributionConfigController extends Controller
 {
-    private const TYPES = ['sss', 'pagibig', 'philhealth'];
+    private const TYPES = ['sss', 'pagibig', 'philhealth', 'tax'];
+
+    private const TAX_FREQUENCIES = ['semi_monthly', 'monthly', 'weekly', 'daily'];
 
     public function index(string $type)
     {
@@ -22,6 +27,7 @@ class PayrollContributionConfigController extends Controller
             'sss'        => PayrollSssConfig::orderBy('effective_date')->orderBy('min_wage')->get(),
             'pagibig'    => PayrollPagibigConfig::orderBy('effective_date')->orderBy('min_wage')->get(),
             'philhealth' => PayrollPhilhealthConfig::orderBy('effective_from')->get(),
+            'tax'        => PayrollTaxConfig::orderBy('effective_date')->orderBy('pay_frequency')->orderBy('range_from')->get(),
         };
 
         return response()->json(['data' => $rows]);
@@ -39,6 +45,7 @@ class PayrollContributionConfigController extends Controller
                 'sss'        => PayrollSssConfig::create($data),
                 'pagibig'    => PayrollPagibigConfig::create($data),
                 'philhealth' => PayrollPhilhealthConfig::create($data),
+                'tax'        => PayrollTaxConfig::create($data),
             };
         });
 
@@ -53,9 +60,13 @@ class PayrollContributionConfigController extends Controller
     {
         $this->assertType($type);
         $model = $this->modelFor($type);
-        $row   = $model->findOrFail($id);
+        $row   = $model::findOrFail($id);
 
         $data = $this->validateFor($type, $request, $id);
+
+        if ($type === 'tax') {
+            $data['updated_by'] = Auth::id();
+        }
 
         DB::transaction(function () use ($row, $data) {
             $row->update($data);
@@ -72,7 +83,7 @@ class PayrollContributionConfigController extends Controller
     {
         $this->assertType($type);
         $model = $this->modelFor($type);
-        $row   = $model->findOrFail($id);
+        $row   = $model::findOrFail($id);
 
         DB::transaction(function () use ($row) {
             $row->delete();
@@ -100,6 +111,7 @@ class PayrollContributionConfigController extends Controller
             'sss'        => $this->computeSss($salary, $asOf),
             'pagibig'    => $this->computePagibig($salary, $asOf),
             'philhealth' => $this->computePhilhealth($salary, $asOf),
+            'tax'        => abort(422, 'Tax computation is not available yet.'),
         };
 
         return response()->json($result);
@@ -229,6 +241,7 @@ class PayrollContributionConfigController extends Controller
             'sss'        => PayrollSssConfig::class,
             'pagibig'    => PayrollPagibigConfig::class,
             'philhealth' => PayrollPhilhealthConfig::class,
+            'tax'        => PayrollTaxConfig::class,
         };
     }
 
@@ -266,6 +279,81 @@ class PayrollContributionConfigController extends Controller
                 'maximum_contribution' => 'nullable|numeric|min:0',
                 'employee_share_rate'  => 'required|numeric|min:0|max:1',
             ]),
+            'tax' => $this->validateTax($request, $ignoreId),
         };
+    }
+
+    /**
+     * Tax bracket validation.
+     * tax = fixed_tax + (taxable_pay - range_from) * rate
+     */
+    private function validateTax(Request $request, ?int $ignoreId = null): array
+    {
+        $data = $request->validate([
+            'pay_frequency'  => ['required', Rule::in(self::TAX_FREQUENCIES)],
+            'range_from'     => [
+                'required', 'numeric', 'min:0',
+                Rule::unique('tax_config', 'range_from')
+                    ->where(fn ($q) => $q
+                        ->where('pay_frequency', $request->input('pay_frequency'))
+                        ->where('effective_date', $request->input('effective_date')))
+                    ->ignore($ignoreId),
+            ],
+            'range_to'       => 'nullable|numeric|min:0|gte:range_from',
+            'fixed_tax'      => 'required|numeric|min:0',
+            'rate'           => 'required|numeric|min:0|max:1',
+            'effective_date' => 'required|date',
+            'end_date'       => 'nullable|date|after_or_equal:effective_date',
+            'is_active'      => 'nullable|boolean',
+        ], [
+            'range_from.unique' => 'A bracket with the same frequency, Range From and Effective Date already exists.',
+            'range_to.gte'      => 'Range To must be greater than or equal to Range From.',
+            'rate.max'          => 'Rate must be a decimal (0.15 = 15%), not more than 1.',
+        ]);
+
+        $this->assertNoTaxOverlap($data, $ignoreId);
+
+        return $data;
+    }
+
+    /**
+     * Bawal mag-overlap ang dalawang ACTIVE bracket ng parehong frequency
+     * kung magkasabay ang effective period nila.
+     * (Magkadikit na boundary, hal. 10,417 -> 10,417, ay pinapayagan.)
+     */
+    private function assertNoTaxOverlap(array $d, ?int $ignoreId = null): void
+    {
+        if (! filter_var($d['is_active'] ?? true, FILTER_VALIDATE_BOOLEAN)) {
+            return; // inactive rows ay hindi kasama sa lookup
+        }
+
+        $from      = (float) $d['range_from'];
+        $to        = isset($d['range_to']) && $d['range_to'] !== null ? (float) $d['range_to'] : null;
+        $effective = $d['effective_date'];
+        $end       = $d['end_date'] ?? null;
+
+        $conflict = PayrollTaxConfig::query()
+            ->where('pay_frequency', $d['pay_frequency'])
+            ->where('is_active', true)
+            // overlap sa petsa
+            ->when($end, fn ($q) => $q->whereDate('effective_date', '<=', $end))
+            ->where(fn ($q) => $q->whereNull('end_date')->orWhereDate('end_date', '>=', $effective))
+            // overlap sa range
+            ->where(fn ($q) => $q->whereNull('range_to')->orWhere('range_to', '>', $from))
+            ->when($to !== null, fn ($q) => $q->where('range_from', '<', $to))
+            ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
+            ->first();
+
+        if ($conflict) {
+            $conflictTo = $conflict->range_to === null ? 'and above' : number_format((float) $conflict->range_to, 2);
+
+            throw ValidationException::withMessages([
+                'range_from' => [
+                    'Overlaps with an existing active ' . $conflict->pay_frequency . ' bracket ('
+                    . number_format((float) $conflict->range_from, 2) . ' - ' . $conflictTo
+                    . ') in the same effective period.',
+                ],
+            ]);
+        }
     }
 }

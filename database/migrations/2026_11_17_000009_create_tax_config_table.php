@@ -2,38 +2,41 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Create the tax_config table using the captured MySQL schema.
-     * Generated from the supplied INFORMATION_SCHEMA exports.
-     */
     public function up(): void
     {
+        if (Schema::hasTable('tax_config')) {
+            return;
+        }
+
         DB::unprepared(<<<'SQL'
 CREATE TABLE `tax_config` (
-  `id` bigint(20) unsigned NOT NULL DEFAULT 'NULL' AUTO_INCREMENT,
-  `tax_code` varchar(50) NOT NULL DEFAULT 'NULL',
-  `sal_rate1` decimal(12,2) NOT NULL DEFAULT 0.00,
-  `sal_rate2` decimal(12,2) NOT NULL DEFAULT 0.00,
-  `per_over` decimal(8,4) NOT NULL DEFAULT 0.0000,
-  `base_tax` decimal(12,2) NOT NULL DEFAULT 0.00,
-  `effective_date` date NOT NULL DEFAULT 'NULL',
-  `end_date` date NULL DEFAULT 'NULL',
-  `is_active` tinyint(1) NOT NULL DEFAULT 1,
-  `created_at` timestamp NULL DEFAULT 'NULL',
-  `updated_at` timestamp NULL DEFAULT 'NULL',
-  PRIMARY KEY (`id`)
-)
+  `id`             BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `pay_frequency`  VARCHAR(20)     NOT NULL DEFAULT 'semi_monthly',
+  `tax_code`       VARCHAR(50)     NULL DEFAULT NULL,
+  `range_from`     DECIMAL(12,2)   NOT NULL DEFAULT 0.00,
+  `range_to`       DECIMAL(12,2)   NULL DEFAULT NULL,
+  `fixed_tax`      DECIMAL(12,2)   NOT NULL DEFAULT 0.00,
+  `rate`           DECIMAL(5,4)    NOT NULL DEFAULT 0.0000,
+  `effective_date` DATE            NOT NULL,
+  `end_date`       DATE            NULL DEFAULT NULL,
+  `is_active`      TINYINT(1)      NOT NULL DEFAULT 1,
+  `created_by`     BIGINT UNSIGNED NULL DEFAULT NULL,
+  `updated_by`     BIGINT UNSIGNED NULL DEFAULT NULL,
+  `created_at`     TIMESTAMP       NULL DEFAULT NULL,
+  `updated_at`     TIMESTAMP       NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `tax_config_lookup_idx` (`pay_frequency`, `is_active`, `range_from`),
+  UNIQUE KEY `tax_config_unique_bracket` (`pay_frequency`, `range_from`, `effective_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
 SQL);
     }
 
-    /**
-     * Drop the tax_config table when rolling back this migration.
-     */
     public function down(): void
     {
-        DB::statement('DROP TABLE IF EXISTS `tax_config`');
+        Schema::dropIfExists('tax_config');
     }
 };

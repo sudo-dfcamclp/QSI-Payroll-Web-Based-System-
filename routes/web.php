@@ -17,7 +17,7 @@ use App\Http\Controllers\PayrollComputationController;
 use App\Http\Controllers\PayrollContributionConfigController;
 use App\Http\Controllers\PayrollReportController;
 use App\Http\Controllers\PayrollPayslipController;
-use App\Http\Controllers\PayrollFormController;   
+use App\Http\Controllers\PayrollFormController;
 
 // Login page
 Route::get('/login', function () {
@@ -83,7 +83,7 @@ Route::middleware('auth')->group(function () {
         ->name('api.employee-master.archive');
 
     Route::get('/employee/employee-batch', function () {
-    return view('employee.employee-batch');
+        return view('employee.employee-batch');
     })->name('employee.batch');
 
     // =========================================================
@@ -95,8 +95,8 @@ Route::middleware('auth')->group(function () {
     })->name('contract.monitoring');
 
     // =========================================================
-// EMPLOYEE BATCH EXPORT
-// =========================================================
+    // EMPLOYEE BATCH EXPORT
+    // =========================================================
 
     Route::get('/api/employee-batch/clients',
         [EmployeeBatchController::class, 'getClients']
@@ -107,12 +107,12 @@ Route::middleware('auth')->group(function () {
     )->name('api.employee-batch.employees');
 
     Route::post(
-    '/api/employee-batch/review',
-    [EmployeeBatchController::class, 'getReviewEmployees']
+        '/api/employee-batch/review',
+        [EmployeeBatchController::class, 'getReviewEmployees']
     )->name('api.employee-batch.review');
 
     Route::post('/api/employee-batch/export', [EmployeeBatchController::class, 'export'])
-    ->name('api.employee-batch.export');
+        ->name('api.employee-batch.export');
 
     // =========================================================
     // CLIENT MASTER
@@ -128,7 +128,6 @@ Route::middleware('auth')->group(function () {
         ->name('api.client-master.search');
 
     // Client details
-    // Uses client_id as the model binding key.
     Route::get(
         '/api/client-master/{client:client_id}',
         [ClientMasterController::class, 'show']
@@ -139,14 +138,12 @@ Route::middleware('auth')->group(function () {
         ->name('api.client-master.store');
 
     // Update client
-    // Uses client_id as the model binding key.
     Route::put(
         '/api/client-master/{client:client_id}',
         [ClientMasterController::class, 'update']
     )->name('api.client-master.update');
 
     // Archive / Recover client
-    // Uses client_id as the model binding key.
     Route::delete(
         '/api/client-master/{client:client_id}',
         [ClientMasterController::class, 'destroy']
@@ -211,12 +208,8 @@ Route::middleware('auth')->group(function () {
     // =========================================================
 
     // Employee payroll page
-    Route::get('/employee/employee-payroll', function () {
-        return view('employee.employee-payroll');
-    })->name('employee.payroll');
-    
     Route::get('/employee/employee-payroll', [PayrollFormController::class, 'index'])
-    ->name('employee.payroll');
+        ->name('employee.payroll');
 
     // Fetch payroll clients
     Route::get(
@@ -230,18 +223,15 @@ Route::middleware('auth')->group(function () {
         [PayrollCutoffController::class, 'index']
     )->name('api.employee-payroll.cutoffs');
 
-    Route::post('/cutoffs', [PayrollCutoffController::class, 'store'])
-    ->name('api.employee-payroll.cutoffs.store');
-
     // Create new payroll cutoff
     Route::post(
-    '/api/employee-payroll/cutoffs',
-    [PayrollCutoffController::class, 'store']
+        '/api/employee-payroll/cutoffs',
+        [PayrollCutoffController::class, 'store']
     )->name('api.employee-payroll.cutoffs.store');
 
     // Fetch employees with basic rates
     Route::get('/api/employee-payroll/employees',
-        [PayrollEmployeeController::class,'getEmployeesWithBasicRates']
+        [PayrollEmployeeController::class, 'getEmployeesWithBasicRates']
     )->name('payroll.employees');
 
     // Payroll computation preview
@@ -255,12 +245,7 @@ Route::middleware('auth')->group(function () {
         return view('employee.payroll-config');
     })->name('employee.payroll-config');
 
-    // Payroll computation preview
-    Route::post(
-        '/api/employee-payroll/compute-preview',
-        [PayrollComputationController::class, 'preview']
-    )->name('payroll.compute.preview');
-
+    // Retrieve saved payroll
     Route::get(
         '/api/employee-payroll/saved',
         [PayrollComputationController::class, 'getSavedPayroll']
@@ -278,8 +263,9 @@ Route::middleware('auth')->group(function () {
         [PayrollComputationController::class, 'reopen']
     )->name('payroll.reopen');
 
+    // Export payroll report
     Route::get('/api/payroll/report/export', [PayrollReportController::class, 'export'])
-    ->name('payroll.report.export');
+        ->name('payroll.report.export');
 
     // =========================================================
     // PAYROLL PAYSLIP
@@ -292,14 +278,13 @@ Route::middleware('auth')->group(function () {
     )->name('payroll.payslips.batch');
 
     // Single payslip (JSON preview or PDF download with ?download=1)
-    // Uses payroll_id as the model binding key.
     Route::get(
         '/api/employee-payroll/payslips/{payroll:payroll_id}',
         [PayrollPayslipController::class, 'single']
     )->name('payroll.payslips.single');
 
     // =========================================================
-    // PAYROLL CONTRIBUTION CONFIG (SSS, Pag-IBIG, PhilHealth)
+    // PAYROLL CONTRIBUTION CONFIG (SSS, Pag-IBIG, PhilHealth, TAX)
     // =========================================================
     Route::prefix('api/payroll/configuration')->group(function () {
         Route::get('{type}', [PayrollContributionConfigController::class, 'index'])
@@ -352,37 +337,38 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('can:manage-users')->group(function () {
 
-        // User management page
         Route::get('/admin/user-management', [UserManagementController::class, 'index'])
             ->name('UserManagement');
 
-        // Get users
         Route::get('/api/admin/users', [UserManagementController::class, 'users'])
             ->name('api.admin.users');
 
-        // Get deleted users
         Route::get('/api/admin/users/deleted', [UserManagementController::class, 'deletedUsers'])
             ->name('api.admin.users.deleted');
 
-        // Permanently delete user
+        // ✅ IDAGDAG: user types list (exclude Super Admin)
+        Route::get('/api/admin/user-types', [UserManagementController::class, 'userTypes'])
+            ->name('api.admin.user-types');
+
+        // ✅ IDAGDAG: set user type
+        Route::patch('/api/admin/users/{user}/user-type', [UserManagementController::class, 'setUserType'])
+            ->name('api.admin.users.user-type');
+
         Route::delete(
             '/api/admin/users/force-delete/{userId}',
             [UserManagementController::class, 'forceDeleteUser']
         )->name('api.admin.users.force-delete');
 
-        // Update user status
         Route::patch(
             '/api/admin/users/{user}/status',
             [UserManagementController::class, 'toggleStatus']
         )->name('api.admin.users.status');
 
-        // Reset user password
         Route::patch(
             '/api/admin/users/{user}/password',
             [UserManagementController::class, 'resetPassword']
         )->name('api.admin.users.password');
 
-        // Delete user
         Route::delete(
             '/api/admin/users/{user}',
             [UserManagementController::class, 'deleteUser']
@@ -395,29 +381,24 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('can:manage-roles')->group(function () {
 
-        // Role management page
         Route::get('/admin/role-management', [RoleManagementController::class, 'index'])
             ->name('RoleManagement');
 
-        // Get role users
         Route::get(
             '/api/admin/role-management/users',
             [RoleManagementController::class, 'users']
         )->name('api.admin.role-management.users');
 
-        // Get roles
         Route::get(
             '/api/admin/role-management/roles',
             [RoleManagementController::class, 'roles']
         )->name('api.admin.role-management.roles');
 
-        // Get user roles
         Route::get(
             '/api/admin/role-management/users/{user}/roles',
             [RoleManagementController::class, 'userRoles']
         )->name('api.admin.role-management.user-roles');
 
-        // Update user role
         Route::patch(
             '/api/admin/role-management/users/{user}/roles',
             [RoleManagementController::class, 'updateRole']

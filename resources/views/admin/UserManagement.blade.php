@@ -77,13 +77,15 @@
         </div>
 
         <div class="min-h-210">
-            <div
+                <div
                 id="userGrid"
                 data-users-url="{{ route('api.admin.users') }}"
                 data-status-url="{{ url('/api/admin/users') }}"
                 data-delete-url="{{ url('/api/admin/users') }}"
-                class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
-            ></div>
+                data-user-types-url="{{ url('/api/admin/user-types') }}"
+                data-user-type-url="{{ url('/api/admin/users') }}"
+                class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            </div>
 
             <div id="pagination"></div>
 
