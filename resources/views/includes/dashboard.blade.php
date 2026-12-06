@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -21,21 +20,12 @@
 
 <body class="bg-gray-100 dark:bg-gray-800 min-h-screen">
 
-    <!-- Sidebar -->
     @include('includes.components.sidebar')
 
-    <!-- Main Application Content -->
     <main id="mainContent" class="min-h-screen transition-all duration-300">
-
-        <!-- Tab System -->
         <div id="tabSystem" class="min-h-screen">
-
-            <!-- Tab Header -->
             <div id="tabHeader" class="sticky top-0 z-30 bg-white dark:bg-gray-700 border-b border-gray-200 dark:border-gray-500 shadow-sm">
-
                 <div id="tabList" class="flex items-center overflow-x-auto">
-
-                    <!-- Dashboard Tab -->
                     <button
                         type="button"
                         class="tab-item active flex items-center gap-3 px-5 py-4 text-base font-semibold text-green-600 border-b-2 border-green-600 whitespace-nowrap hover:bg-green-50 dark:hover:bg-green-900/20 transition-colors cursor-pointer"
@@ -44,32 +34,51 @@
                         data-tab-icon="fa-solid fa-display"
                         data-page="/dashboard"
                     >
-
                         <i class="fa-solid fa-display text-lg"></i>
-
                         <span>Dashboard</span>
-
                     </button>
-
                 </div>
-
             </div>
 
-            <!-- Tab Content -->
             <div id="tabContent" class="min-h-[calc(100vh-57px)]">
-
-                <!-- Dashboard Panel -->
                 <div id="tab-dashboard" class="tab-panel">
+                    @auth
+                        @php
+                            $typeId = (int) Auth::user()->user_type;
+                        @endphp
 
-                    <!-- Role-Based Dashboard Content -->
-                    <!-- HR, Accounting, and Admin dashboard content will be included here -->
+                        {{-- ID 2: Super Admin (System/IT) --}}
+                        @if($typeId == 2)
+                            @include('includes.layout.system-content')
 
+                        {{-- ID 3: Admin (Administrative Office) --}}
+                        @elseif($typeId == 3)
+                            @include('includes.layout.admin-content')
+
+                        {{-- ID 4: HR --}}
+                        @elseif($typeId == 4)
+                            @include('includes.layout.hr-content')
+
+                        {{-- ID 5: Payroll --}}
+                        @elseif($typeId == 5)
+                            @include('includes.layout.payroll-content')
+
+                        {{-- ID 1: Not Assigned / Fallback --}}
+                        @else
+                            <div class="flex flex-col items-center justify-center h-[60vh] text-center px-4">
+                                <div class="w-16 h-16 rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center mb-4">
+                                    <i class="fa-solid fa-user-tag text-gray-400 text-2xl"></i>
+                                </div>
+                                <h2 class="text-xl font-bold text-gray-800 dark:text-gray-100">No Dashboard Assigned</h2>
+                                <p class="text-gray-500 dark:text-gray-400 mt-2">Your account is set to "Not Assigned". Please contact the Super Admin to assign your user type.</p>
+                            </div>
+                        @endif
+                    @else
+                        <script>window.location.href = "{{ route('login') }}";</script>
+                    @endauth
                 </div>
-
             </div>
-
         </div>
-
     </main>
 
 </body>
