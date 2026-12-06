@@ -310,7 +310,7 @@
                     </button>
                 </div>
 
-                <div class="payroll-deduction-scroll-wrapper max-h-64 overflow-y-auto overflow-x-hidden rounded-md scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100 dark:scrollbar-thumb-gray-600 dark:scrollbar-track-gray-800">
+                <div class="payroll-deduction-scroll-wrapper max-h-54 overflow-y-auto overflow-x-hidden rounded-md scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100 dark:scrollbar-thumb-gray-600 dark:scrollbar-track-gray-800">
                     <table class="w-full text-left text-sm">
                         <thead class="sticky top-0 z-10 bg-gray-50 text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-900 dark:text-gray-100">
                             <tr>

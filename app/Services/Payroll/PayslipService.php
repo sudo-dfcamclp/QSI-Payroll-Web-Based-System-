@@ -48,8 +48,6 @@ class PayslipService
     {
         return [
             'daily' => (float) ($payroll->daily_rate_snapshot ?? 0),
-            'hourly' => (float) ($payroll->hourly_rate_snapshot ?? 0),
-            'monthly' => (float) ($payroll->monthly_rate_snapshot ?? 0),
         ];
     }
 
@@ -73,7 +71,7 @@ class PayslipService
             ['seq' => 6,  'label' => 'SundayOT',      'qty' => $payroll->sunday_ot,           'amt' => $payroll->sunday_ot_pay],
             ['seq' => 7,  'label' => 'SH',            'qty' => $payroll->sp_hol_days,         'amt' => $payroll->sp_hol_pay],
             ['seq' => 8,  'label' => 'SH/OT',         'qty' => $payroll->sp_hol_ot_hrs,       'amt' => $payroll->sp_hol_ot_pay],
-            ['seq' => 9,  'label' => 'SH/RD',         'qty' => $payroll->excess_sp_hol_ot_hrs,'amt' => $payroll->excess_sp_hol_ot_pay],
+            ['seq' => 9,  'label' => 'SH/RD',         'qty' => $payroll->excess_ot_hrs,       'amt' => $payroll->excess_ot_pay],
             ['seq' => 10, 'label' => 'SH/RD/OT',      'qty' => $payroll->excess_sun_sp_hrs,   'amt' => $payroll->excess_sun_sp_pay],
             ['seq' => 11, 'label' => 'LH',            'qty' => $payroll->leg_hol_days,        'amt' => $payroll->leg_hol_pay],
             ['seq' => 12, 'label' => 'LH/OT',         'qty' => $payroll->leg_hol_ot_hrs,      'amt' => $payroll->leg_hol_ot_pay],
@@ -86,7 +84,22 @@ class PayslipService
             ['seq' => 21, 'label' => 'Meal Allw',     'qty' => null,                         'amt' => $payroll->meal_allow],
             ['seq' => 22, 'label' => 'Transpo Allw',  'qty' => null,                         'amt' => $payroll->transpo_allow],
             ['seq' => 23, 'label' => 'Incentive',     'qty' => null,                         'amt' => $payroll->incentive_pay],
-            ['seq' => 24, 'label' => 'Abs/Late',      'qty' => null,                         'amt' => -((float)$payroll->absent_ded + (float)$payroll->tardy_ded)],
+
+            // Night differential / premium combinations (8)
+            ['seq' => 25, 'label' => 'LH/ND',       'qty' => $payroll->leg_hol_nd_hrs,           'amt' => $payroll->leg_hol_nd_pay],
+            ['seq' => 26, 'label' => 'SH/ND',       'qty' => $payroll->sp_hol_nd_hrs,            'amt' => $payroll->sp_hol_nd_pay],
+            ['seq' => 27, 'label' => 'RD/ND/OT',    'qty' => $payroll->rest_day_nd_ot_hrs,       'amt' => $payroll->rest_day_nd_ot_pay],
+            ['seq' => 28, 'label' => 'RD/ND',       'qty' => $payroll->rest_day_nd_hrs,          'amt' => $payroll->rest_day_nd_pay],
+            ['seq' => 29, 'label' => 'ND/OT',       'qty' => $payroll->nd_ot_hrs,                'amt' => $payroll->nd_ot_pay],
+            ['seq' => 30, 'label' => 'SH/RD/ND',    'qty' => $payroll->sp_hol_rest_day_nd_hrs,   'amt' => $payroll->sp_hol_rest_day_nd_pay],
+            ['seq' => 31, 'label' => 'LH/RD/ND',    'qty' => $payroll->leg_hol_rest_day_nd_hrs,  'amt' => $payroll->leg_hol_rest_day_nd_pay],
+            ['seq' => 32, 'label' => 'SH/ND/OT',    'qty' => $payroll->sp_hol_nd_ot_hrs,         'amt' => $payroll->sp_hol_nd_ot_pay],
+
+            // SIL and Commission (encode only, walang qty)
+            ['seq' => 33, 'label' => 'SIL',          'qty' => null,                              'amt' => $payroll->sil_pay],
+            ['seq' => 34, 'label' => 'Commission',   'qty' => null,                              'amt' => $payroll->commission_pay],
+
+            ['seq' => 35, 'label' => 'Abs/Late',      'qty' => null,                         'amt' => -((float)$payroll->absent_ded + (float)$payroll->tardy_ded)],
         ];
 
         foreach ($map as $row) {
