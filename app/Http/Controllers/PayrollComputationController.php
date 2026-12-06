@@ -95,7 +95,28 @@ class PayrollComputationController extends Controller
             'inputs.deduct_sss' => ['nullable', 'boolean'],
             'inputs.deduct_pagibig' => ['nullable', 'boolean'],
             'inputs.deduct_philhealth' => ['nullable', 'boolean'],
+
+            // Withholding tax: checked = auto (tax_config), unchecked = manual encode
+            'inputs.deduct_tax' => ['nullable', 'boolean'],
+            'inputs.wtax' => ['nullable', 'numeric', 'min:0'],
         ];
+    }
+
+    /**
+     * Throw a validation error if the cutoff is already closed.
+     * Lookup by period_id (primary key) para gumana rin sa legacy periods.
+     */
+    private function ensurePeriodOpen(int $periodId): void
+    {
+        $period = PayrollPeriod::query()
+            ->where('period_id', $periodId)
+            ->firstOrFail();
+
+        if ($period->isClosed()) {
+            throw ValidationException::withMessages([
+                'period_id' => 'Closed na ang cutoff na ito. Hindi na pwedeng i-edit.',
+            ]);
+        }
     }
 
     // Validate inputs and return payroll preview.
@@ -106,35 +127,47 @@ class PayrollComputationController extends Controller
         try {
             $result = $this->payrollComputationService->compute($validated);
 
-            $deductSss = array_key_exists('deduct_sss', $validated['inputs'] ?? [])
-                ? $validated['inputs']['deduct_sss'] : true;
+            // Sa closed cutoff, pwede pa ring mag-view/preview,
+            // pero hindi na magsusulat sa employee_payroll_settings.
+            $period = PayrollPeriod::query()
+                ->where('period_id', $validated['period_id'])
+                ->first();
 
-            $deductPagibig = array_key_exists('deduct_pagibig', $validated['inputs'] ?? [])
-                ? $validated['inputs']['deduct_pagibig'] : true;
+            if (!$period || !$period->isClosed()) {
+                $deductSss = array_key_exists('deduct_sss', $validated['inputs'] ?? [])
+                    ? $validated['inputs']['deduct_sss'] : true;
 
-            $deductPhilhealth = array_key_exists('deduct_philhealth', $validated['inputs'] ?? [])
-                ? $validated['inputs']['deduct_philhealth'] : true;
+                $deductPagibig = array_key_exists('deduct_pagibig', $validated['inputs'] ?? [])
+                    ? $validated['inputs']['deduct_pagibig'] : true;
 
-            DB::table('employee_payroll_settings')->updateOrInsert(
-                [
-                    'emp_id' => $validated['emp_id'],
-                    'period_id' => $validated['period_id'],
-                    'client_id' => $validated['client_id'],
-                ],
-                [
-                    'deduct_sss' => (bool) $deductSss,
-                    'deduct_pagibig' => (bool) $deductPagibig,
-                    'deduct_philhealth' => (bool) $deductPhilhealth,
-                    'deduct_tax' => true,
-                    'updated_at' => now(),
-                    'created_at' => now(),
-                ]
-            );
+                $deductPhilhealth = array_key_exists('deduct_philhealth', $validated['inputs'] ?? [])
+                    ? $validated['inputs']['deduct_philhealth'] : true;
+
+                $deductTax = array_key_exists('deduct_tax', $validated['inputs'] ?? [])
+                    ? $validated['inputs']['deduct_tax'] : true;
+
+                DB::table('employee_payroll_settings')->updateOrInsert(
+                    [
+                        'emp_id' => $validated['emp_id'],
+                        'period_id' => $validated['period_id'],
+                        'client_id' => $validated['client_id'],
+                    ],
+                    [
+                        'deduct_sss' => (bool) $deductSss,
+                        'deduct_pagibig' => (bool) $deductPagibig,
+                        'deduct_philhealth' => (bool) $deductPhilhealth,
+                        'deduct_tax' => (bool) $deductTax,
+                        'updated_at' => now(),
+                        'created_at' => now(),
+                    ]
+                );
+            }
 
             return response()->json([
                 'success' => true,
                 'message' => 'Payroll computation completed.',
                 'data' => $result,
+                'is_closed' => (bool) $period?->isClosed(),
             ]);
         } catch (ValidationException $e) {
             throw $e;
@@ -192,11 +225,28 @@ class PayrollComputationController extends Controller
                 'message' => 'Saved payroll retrieved successfully.',
                 'other_deductions' => $otherDeductions,
 
+                // Para ma-disable ng UI ang inputs/save kapag closed ang cutoff.
+                'period_status' => (int) $period->status,
+                'is_closed' => $period->isClosed(),
+
                 'data' => [
                     // Raw saved values needed to restore payroll form inputs.
                     'payroll' => $payroll->only([
                         'days_present',
                         'basic_pay',
+
+                        // Switches + contributions + tax (para ma-restore ang Done records)
+                        'deduct_sss',
+                        'deduct_pagibig',
+                        'deduct_philhealth',
+                        'deduct_tax',
+                        'sss_ee',
+                        'sss_er',
+                        'pagibig_ee',
+                        'pagibig_er',
+                        'philhealth_ee',
+                        'philhealth_er',
+                        'wtax',
 
                         'ot_hrs',
                         'ot_pay',
@@ -362,6 +412,10 @@ class PayrollComputationController extends Controller
     {
         $validated = $request->validate($this->payrollRules());
 
+        // Maagang reject para malinaw ang error message.
+        // (Ang totoong proteksyon ay nasa PayrollSaveService, may lock.)
+        $this->ensurePeriodOpen((int) $validated['period_id']);
+
         try {
             $payroll = $this->payrollSaveService->save($validated);
 
@@ -384,6 +438,7 @@ class PayrollComputationController extends Controller
 
     /**
      * Reopen payroll (back to pending).
+     * Ang closed-cutoff check ay nasa PayrollSaveService::reopen().
      */
     public function reopen(int $payrollId)
     {
@@ -396,6 +451,8 @@ class PayrollComputationController extends Controller
                 'message' => 'Payroll reopened.',
                 'data' => $payroll->fresh(),
             ]);
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (Throwable $e) {
             report($e);
 

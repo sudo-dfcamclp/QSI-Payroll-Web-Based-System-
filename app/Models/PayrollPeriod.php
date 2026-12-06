@@ -8,6 +8,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PayrollPeriod extends Model
 {
+    public const STATUS_OPEN = 0;
+    public const STATUS_CLOSED = 1;
+
     protected $table = 'payroll_period';
 
     protected $primaryKey = 'period_id';
@@ -29,6 +32,20 @@ class PayrollPeriod extends Model
         'cutoff_no' => 'integer',
         'status' => 'integer',
     ];
+
+    /*
+    |--------------------------------------------------------------------------
+    | Helpers
+    |--------------------------------------------------------------------------
+    */
+
+    /**
+     * Closed cutoff = locked. No more saving / reopening of payroll.
+     */
+    public function isClosed(): bool
+    {
+        return (int) $this->status === self::STATUS_CLOSED;
+    }
 
     /*
     |--------------------------------------------------------------------------

@@ -285,7 +285,11 @@
                 </div>
 
                 <div class="mt-5 grid grid-cols-[minmax(0,1fr)_120px] items-center gap-3 border-t border-gray-200 pt-4 dark:border-gray-700">
-                    <label for="payrollWithholdingTax" class="text-sm font-medium text-gray-600 dark:text-gray-300">Withholding Tax</label>
+                    <label class="flex items-center gap-2 text-sm font-medium text-gray-600 dark:text-gray-300">
+                        <input type="checkbox" id="switchTax" class="w-4 h-4 text-green-600 rounded cursor-pointer" checked
+                            title="Checked = auto-compute from Tax Table. Unchecked = manual encode.">
+                        Withholding Tax
+                    </label>
                     <input id="payrollWithholdingTax" type="number" min="0" max="1000000" step="0.01" value="0"
                         class="payroll-money w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-right text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 transition-colors">
                 </div>

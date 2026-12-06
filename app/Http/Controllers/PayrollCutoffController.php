@@ -4,12 +4,18 @@ namespace App\Http\Controllers;
 
 use App\Models\ClientMaster;
 use App\Models\PayrollPeriod;
+use App\Services\Payroll\CutoffEmployeeService;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class PayrollCutoffController extends Controller
 {
+    public function __construct(
+        private CutoffEmployeeService $cutoffEmployees
+    ) {}
+
     /**
      * Load payroll cutoff list.
      */
@@ -286,6 +292,102 @@ class PayrollCutoffController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Unable to create payroll cutoff.',
+            ], 500);
+        }
+    }
+
+
+    /**
+     * Close (status = 1) or reopen (status = 0) a payroll cutoff.
+     *
+     * Close rules:
+     *  - Lahat ng eligible employee ay dapat Done na.
+     *  - Kapag closed, hinaharang na ng PayrollSaveService ang save/reopen.
+     */
+    public function updateStatus(Request $request, int $periodId)
+    {
+        $validated = $request->validate([
+            'client_id' => ['required', 'integer', 'exists:client_master,client_id'],
+            'status' => ['required', 'integer', 'in:0,1'],
+        ]);
+
+        $newStatus = (int) $validated['status'];
+
+        try {
+            $period = DB::transaction(function () use ($validated, $periodId, $newStatus) {
+
+                $client = ClientMaster::query()
+                    ->where('client_id', $validated['client_id'])
+                    ->firstOrFail();
+
+                // Lock the period. Same lock ang kinukuha ng PayrollSaveService::save(),
+                // kaya hindi sabay na makakapag-save at makakapag-close.
+                $period = PayrollPeriod::query()
+                    ->where('period_id', $periodId)
+                    ->where(function ($periodQuery) use ($client) {
+                        $periodQuery->where('client_id', $client->client_id);
+
+                        if (trim((string) ($client->legacy_client_id ?? '')) !== '') {
+                            $periodQuery->orWhere(function ($legacyQuery) use ($client) {
+                                $legacyQuery
+                                    ->whereNull('client_id')
+                                    ->where('legacy_client_id', $client->legacy_client_id);
+                            });
+                        }
+                    })
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                // Walang pagbabago.
+                if ((int) $period->status === $newStatus) {
+                    return $period;
+                }
+
+                // Closing: siguraduhing walang pending employee.
+                if ($newStatus === PayrollPeriod::STATUS_CLOSED) {
+                    $pending = $this->cutoffEmployees
+                        ->classify($client, $period)['pending'];
+
+                    if ($pending->isNotEmpty()) {
+                        throw ValidationException::withMessages([
+                            'status' => "May {$pending->count()} employee na wala pang Done payroll.",
+                            'pending_employees' => $pending->map(fn ($e) => [
+                                'emp_id' => $e->emp_id,
+                                'employee_num' => $e->employee_num,
+                                'name' => trim("{$e->last_name}, {$e->first_name}"),
+                            ])->values()->all(),
+                        ]);
+                    }
+                }
+
+                $period->update(['status' => $newStatus]);
+
+                return $period;
+            });
+
+            return response()->json([
+                'success' => true,
+                'message' => $newStatus === PayrollPeriod::STATUS_CLOSED
+                    ? 'Cutoff closed.'
+                    : 'Cutoff reopened.',
+                'data' => $period,
+            ]);
+
+        } catch (ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Cutoff not found for the selected client.',
+            ], 404);
+
+        } catch (ValidationException $e) {
+            throw $e;
+
+        } catch (\Throwable $e) {
+            report($e);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to update cutoff status.',
             ], 500);
         }
     }

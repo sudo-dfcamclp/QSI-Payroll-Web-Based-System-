@@ -232,7 +232,8 @@ document.addEventListener('DOMContentLoaded', () => {
         setButtonLoading(registerButton, true, 'Creating account...');
 
         try {
-            const response = await fetch('/payroll/public/api/register', {
+            // ✅ Pinalitan ang hardcoded path ng dynamic APP_URL
+            const response = await fetch(`${APP_URL}/api/register`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': getCsrfToken() },
                 credentials: 'same-origin',

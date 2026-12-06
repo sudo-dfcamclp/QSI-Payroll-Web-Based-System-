@@ -163,13 +163,15 @@ export function createPayrollRetrieval({
         const switches = {
             deduct_sss: 'switchSss',
             deduct_pagibig: 'switchPagibig',
-            deduct_philhealth: 'switchPhilhealth'
+            deduct_philhealth: 'switchPhilhealth',
+            deduct_tax: 'switchTax'
         };
 
         const resolved = {
             switchSss: true,
             switchPagibig: true,
-            switchPhilhealth: true
+            switchPhilhealth: true,
+            switchTax: true
         };
 
         Object.entries(switches).forEach(([field, id]) => {

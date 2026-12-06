@@ -1,12 +1,21 @@
 // payrollcomputation.js
 import Swal from 'sweetalert2';
 
+
+function swalTheme() {
+    const isDark = document.documentElement.classList.contains('dark');
+    return {
+        background: '#374151', // gray-700
+        color: '#e5e7eb'       // gray-200
+    };
+}
+
 export function createPayrollComputation({ panel, view, get, getDeductions, persistState }) {
     let debounceTimer = null;
     let activeController = null;
     let requestSequence = 0;
     let activeEmployeeKey = null;
-    const switchState = { switchSss: true, switchPagibig: true, switchPhilhealth: true };
+    const switchState = { switchSss: true, switchPagibig: true, switchPhilhealth: true, switchTax: true };
     let skipBackendSwitchesOnNextCompute = false;
     let hasReceivedInitialSwitches = false;
     let userSetSwitchIntent = false;
@@ -94,12 +103,13 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         if (typeof newState.switchSss === 'boolean') switchState.switchSss = newState.switchSss;
         if (typeof newState.switchPagibig === 'boolean') switchState.switchPagibig = newState.switchPagibig;
         if (typeof newState.switchPhilhealth === 'boolean') switchState.switchPhilhealth = newState.switchPhilhealth;
+        if (typeof newState.switchTax === 'boolean') switchState.switchTax = newState.switchTax;
         userSetSwitchIntent = true;
         applySwitchStateToDOM();
     }
 
     function getSwitchState() {
-        return { switchSss: switchState.switchSss, switchPagibig: switchState.switchPagibig, switchPhilhealth: switchState.switchPhilhealth };
+        return { switchSss: switchState.switchSss, switchPagibig: switchState.switchPagibig, switchPhilhealth: switchState.switchPhilhealth, switchTax: switchState.switchTax };
     }
 
     function skipBackendSwitchesOnce() { skipBackendSwitchesOnNextCompute = true; }
@@ -124,6 +134,9 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         if (!switchState.switchSss) { inputs.sss_ee = get('payrollSss')?.value || '0'; inputs.sss_er = get('payrollSssEmployer')?.value || '0'; }
         if (!switchState.switchPagibig) { inputs.pagibig_ee = get('payrollPagibig')?.value || '0'; inputs.pagibig_er = get('payrollPagibigEmployer')?.value || '0'; }
         if (!switchState.switchPhilhealth) { inputs.philhealth_ee = get('payrollPhilhealth')?.value || '0'; inputs.philhealth_er = get('payrollPhilhealthEmployer')?.value || '0'; }
+        // Withholding tax: auto kapag checked; manual encode kapag unchecked
+        inputs.deduct_tax = switchState.switchTax;
+        if (!switchState.switchTax) inputs.wtax = get('payrollWithholdingTax')?.value || '0';
         const overUnder = get('payrollOverUnderPay');
         if (overUnder) inputs.over_under_pay = overUnder.value || '0';
         inputs.other_deductions = typeof getDeductions === 'function' ? getDeductions() : [];
@@ -163,7 +176,7 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
             input.value = getNumericValue(source, [key]).toFixed(2);
         });
         const wtaxInput = get('payrollWithholdingTax');
-        if (wtaxInput && document.activeElement !== wtaxInput) wtaxInput.value = getNumericValue(deductions, ['wtax']).toFixed(2);
+        if (wtaxInput && switchState.switchTax && document.activeElement !== wtaxInput) wtaxInput.value = getNumericValue(deductions, ['wtax']).toFixed(2);
     }
 
     function renderSummary(summary = {}) {
@@ -180,7 +193,8 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         const mapping = [
             { switchId: 'switchSss', empId: 'payrollSss', emprId: 'payrollSssEmployer', stateKey: 'switchSss' },
             { switchId: 'switchPagibig', empId: 'payrollPagibig', emprId: 'payrollPagibigEmployer', stateKey: 'switchPagibig' },
-            { switchId: 'switchPhilhealth', empId: 'payrollPhilhealth', emprId: 'payrollPhilhealthEmployer', stateKey: 'switchPhilhealth' }
+            { switchId: 'switchPhilhealth', empId: 'payrollPhilhealth', emprId: 'payrollPhilhealthEmployer', stateKey: 'switchPhilhealth' },
+            { switchId: 'switchTax', empId: 'payrollWithholdingTax', emprId: null, stateKey: 'switchTax' }
         ];
         mapping.forEach(({ switchId, empId, emprId, stateKey }) => {
             const switchEl = get(switchId);
@@ -199,24 +213,29 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         });
     }
 
-    /**
-     * Ibinabalik ang normalized input values mula sa backend papunta sa form.
-     * Wala nang NW skip: lahat ng ND fields ay wired na sa backend, kaya
-     * hindi na sila babalik sa 0 pagkatapos ng computation.
-     */
-    function syncInputValues(inputs = {}) {
+
+    // sentInputs = ang mga value na ipinadala sa server. Kapag iba na ang laman ng field
+    // ngayon (nag-type ang user habang naghihintay ng response) o ito ang may focus,
+    // HUWAG nang i-overwrite — ito ang dahilan kung bakit bumabalik ang 0.3 sa 0.2.
+    function syncInputValues(inputs = {}, sentInputs = null) {
         Object.entries(inputValueMap).forEach(([inputId, key]) => {
             const input = get(inputId);
-            if (input && inputs[key] !== undefined && inputs[key] !== null) input.value = inputs[key] ?? '0';
+            if (!input || inputs[key] === undefined || inputs[key] === null) return;
+            if (document.activeElement === input) return;
+            if (sentInputs && sentInputs[key] !== undefined) {
+                const current = input.value === '' ? '0' : input.value;
+                if (String(current) !== String(sentInputs[key])) return;
+            }
+            input.value = inputs[key] ?? '0';
         });
     }
 
-    function renderResult(result) {
+    function renderResult(result, sentInputs = null) {
         renderEarnings(result.earnings || {});
         renderSummary(result.summary || {});
         applySwitchStateToDOM();
         renderDeductions(result.deductions || {}, result.contributions || {});
-        syncInputValues(result.inputs || {});
+        syncInputValues(result.inputs || {}, sentInputs);
     }
 
     function resetPreviews() {
@@ -263,7 +282,7 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         activeController = new AbortController();
         const controller = activeController;
         const sequence = ++requestSequence;
-        const sentSwitchState = { sss: switchState.switchSss, pagibig: switchState.switchPagibig, philhealth: switchState.switchPhilhealth };
+        const sentSwitchState = { sss: switchState.switchSss, pagibig: switchState.switchPagibig, philhealth: switchState.switchPhilhealth, tax: switchState.switchTax };
         const shouldSkipBackendSwitches = skipBackendSwitchesOnNextCompute;
         skipBackendSwitchesOnNextCompute = false;
 
@@ -293,21 +312,22 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
                 if (typeof result.switches.deduct_sss === 'boolean') switchState.switchSss = result.switches.deduct_sss;
                 if (typeof result.switches.deduct_pagibig === 'boolean') switchState.switchPagibig = result.switches.deduct_pagibig;
                 if (typeof result.switches.deduct_philhealth === 'boolean') switchState.switchPhilhealth = result.switches.deduct_philhealth;
+                if (typeof result.switches.deduct_tax === 'boolean') switchState.switchTax = result.switches.deduct_tax;
                 hasReceivedInitialSwitches = true;
             } else if (shouldSkipBackendSwitches || userSetSwitchIntent) {
                 hasReceivedInitialSwitches = true;
             }
 
-            const switchChangedSinceSend = sentSwitchState.sss !== switchState.switchSss || sentSwitchState.pagibig !== switchState.switchPagibig || sentSwitchState.philhealth !== switchState.switchPhilhealth;
+            const switchChangedSinceSend = sentSwitchState.sss !== switchState.switchSss || sentSwitchState.pagibig !== switchState.switchPagibig || sentSwitchState.philhealth !== switchState.switchPhilhealth || sentSwitchState.tax !== switchState.switchTax;
 
             if (shouldSkipBackendSwitches || switchChangedSinceSend) {
                 renderEarnings(result.earnings || {});
                 renderSummary(result.summary || {});
                 applySwitchStateToDOM();
                 renderDeductions(result.deductions || {}, result.contributions || {});
-                syncInputValues(result.inputs || {});
+                syncInputValues(result.inputs || {}, payload.inputs);
             } else {
-                renderResult(result);
+                renderResult(result, payload.inputs);
             }
 
             if (typeof persistState === 'function') persistState();
@@ -330,7 +350,7 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         const periodId = view.dataset.periodId;
         const employeeId = view.dataset.selectedEmployeeId;
         if (!saveUrl || !clientId || !periodId || !employeeId) {
-            Swal.fire({ icon: 'error', title: 'Cannot Save', text: 'Please select an employee first.', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 });
+            Swal.fire({ icon: 'error', title: 'Cannot Save', text: 'Please select an employee first.', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000, ...swalTheme() });
             return;
         }
 
@@ -354,6 +374,7 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
             Swal.fire({
                 toast: true, position: 'top-end', icon: 'success', title: 'Payroll Successfully Saved',
                 showConfirmButton: false, timer: 2000, timerProgressBar: true,
+                ...swalTheme(),
                 didOpen: (toast) => {
                     toast.addEventListener('mouseenter', Swal.stopTimer);
                     toast.addEventListener('mouseleave', Swal.resumeTimer);
@@ -369,7 +390,8 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
             Swal.fire({
                 toast: true, position: 'top-end', icon: 'error', title: 'Save Failed',
                 text: error.message || 'Unable to save payroll.',
-                showConfirmButton: false, timer: 3000, timerProgressBar: true
+                showConfirmButton: false, timer: 3000, timerProgressBar: true,
+                ...swalTheme()
             });
         } finally {
             loadingElement?.classList.add('hidden');
@@ -378,6 +400,9 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
 
     function scheduleComputation(delay = 400) {
         clearTimeout(debounceTimer);
+        // May bagong input: patayin ang lumang request para hindi na ma-apply ang stale response.
+        requestSequence++;
+        cancelActiveRequest();
         debounceTimer = setTimeout(() => {
             if (typeof persistState === 'function') persistState();
             computePayroll();
@@ -392,11 +417,16 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         get('payrollComputationLoading')?.classList.add('hidden');
     }
 
-    ['switchSss', 'switchPagibig', 'switchPhilhealth'].forEach(id => {
+    ['switchSss', 'switchPagibig', 'switchPhilhealth', 'switchTax'].forEach(id => {
         const element = get(id);
         if (!element) return;
         element.addEventListener('change', event => {
             switchState[id] = event.target.checked;
+            // Tax unchecked -> i-set sa 0 para sa manual encode
+            if (id === 'switchTax' && !event.target.checked) {
+                const wtax = get('payrollWithholdingTax');
+                if (wtax) wtax.value = '0';
+            }
             hasReceivedInitialSwitches = true;
             userSetSwitchIntent = true;
             applySwitchStateToDOM();

@@ -7,6 +7,7 @@ use App\Models\EmployeePayroll;
 use App\Models\PayrollPeriod;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class PayrollSaveService
 {
@@ -19,7 +20,7 @@ class PayrollSaveService
      * Save payroll computation as "done".
      *
      * Process:
-     * 1. Validate payroll period.
+     * 1. Validate + lock payroll period, reject if cutoff is closed.
      * 2. Find and lock existing payroll.
      * 3. Restore previous Other Deduction snapshots if re-saving.
      * 4. Recompute payroll using restored balances.
@@ -35,11 +36,15 @@ class PayrollSaveService
     {
         return DB::transaction(function () use ($data) {
 
-            // 1. Validate payroll period.
+            // 1. Validate + lock payroll period.
+            // Lock = hindi makakapag-save habang may nagc-close ng cutoff.
             $period = PayrollPeriod::query()
                 ->where('period_id', $data['period_id'])
                 ->where('client_id', $data['client_id'])
+                ->lockForUpdate()
                 ->firstOrFail();
+
+            $this->assertPeriodOpen($period);
 
             // 2. Find and lock existing payroll.
             $payroll = EmployeePayroll::query()
@@ -91,6 +96,18 @@ class PayrollSaveService
 
             return $payroll->fresh();
         });
+    }
+
+    /**
+     * Reject any change when the cutoff is already closed.
+     */
+    private function assertPeriodOpen(PayrollPeriod $period): void
+    {
+        if ($period->isClosed()) {
+            throw ValidationException::withMessages([
+                'period_id' => 'Closed na ang cutoff na ito. Hindi na pwedeng i-edit.',
+            ]);
+        }
     }
 
     /**
@@ -146,14 +163,25 @@ class PayrollSaveService
 
     /**
      * Reopen payroll (back to pending).
+     * Hindi pwede kapag closed na ang cutoff.
      */
     public function reopen(EmployeePayroll $payroll): EmployeePayroll
     {
-        $payroll->update([
-            'payroll_status' => 'pending',
-        ]);
+        return DB::transaction(function () use ($payroll) {
 
-        return $payroll->fresh();
+            $period = PayrollPeriod::query()
+                ->where('period_id', $payroll->period_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $this->assertPeriodOpen($period);
+
+            $payroll->update([
+                'payroll_status' => 'pending',
+            ]);
+
+            return $payroll->fresh();
+        });
     }
 
     /**
@@ -308,7 +336,7 @@ class PayrollSaveService
             'deduct_sss'        => (bool) ($switches['deduct_sss'] ?? true),
             'deduct_pagibig'    => (bool) ($switches['deduct_pagibig'] ?? true),
             'deduct_philhealth' => (bool) ($switches['deduct_philhealth'] ?? true),
-            'deduct_tax'        => true,
+            'deduct_tax'        => (bool) ($switches['deduct_tax'] ?? true),
 
             // Status
             'payroll_status' => 'done',

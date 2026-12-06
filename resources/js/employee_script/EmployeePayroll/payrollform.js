@@ -199,14 +199,15 @@ export function initializePayrollForm(ctx, options = {}) {
 
     const fields = {};
     panel.querySelectorAll('input[id], select[id], textarea[id]').forEach(input => {
-      if (['payrollClientName', 'payrollCutoffPeriod', 'payrollCutoffNumber', 'payrollPayDate', 'switchSss', 'switchPagibig', 'switchPhilhealth'].includes(input.id)) return;
+      if (['payrollClientName', 'payrollCutoffPeriod', 'payrollCutoffNumber', 'payrollPayDate', 'switchSss', 'switchPagibig', 'switchPhilhealth', 'switchTax'].includes(input.id)) return;
       fields[input.id] = input.value;
     });
 
     const switches = {
       deduct_sss: get('switchSss')?.checked ?? true,
       deduct_pagibig: get('switchPagibig')?.checked ?? true,
-      deduct_philhealth: get('switchPhilhealth')?.checked ?? true
+      deduct_philhealth: get('switchPhilhealth')?.checked ?? true,
+      deduct_tax: get('switchTax')?.checked ?? true
     };
 
     const data = {
@@ -293,6 +294,7 @@ export function initializePayrollForm(ctx, options = {}) {
       if (get('switchSss')) get('switchSss').checked = saved.switches.deduct_sss;
       if (get('switchPagibig')) get('switchPagibig').checked = saved.switches.deduct_pagibig;
       if (get('switchPhilhealth')) get('switchPhilhealth').checked = saved.switches.deduct_philhealth;
+      if (get('switchTax')) get('switchTax').checked = saved.switches.deduct_tax ?? true;
     }
 
     restoreOtherDeductions(saved.deductions || []);
@@ -312,7 +314,8 @@ export function initializePayrollForm(ctx, options = {}) {
     computation.setSwitchState({
       switchSss: savedState.switches.deduct_sss,
       switchPagibig: savedState.switches.deduct_pagibig,
-      switchPhilhealth: savedState.switches.deduct_philhealth
+      switchPhilhealth: savedState.switches.deduct_philhealth,
+      switchTax: savedState.switches.deduct_tax ?? true
     });
     computation.skipBackendSwitchesOnce();
   }
@@ -471,7 +474,8 @@ function renderPreviews(result) {
         computation?.setSwitchState({
           switchSss: payroll.deduct_sss ?? true,
           switchPagibig: payroll.deduct_pagibig ?? true,
-          switchPhilhealth: payroll.deduct_philhealth ?? true
+          switchPhilhealth: payroll.deduct_philhealth ?? true,
+          switchTax: payroll.deduct_tax ?? true
         });
       }
       otherDeductionManager?.renderSavedDeductions(otherDeductions, empId);
@@ -525,6 +529,29 @@ function renderPreviews(result) {
       }
       if (target.matches('input, select, textarea')) {
         persistState();
+      }
+    });
+
+    // ✅ ENTER = lipat sa susunod na number input (Shift+Enter = nakaraan).
+    // Nilalaktawan ang disabled/readonly (hal. SSS/Tax na naka-check) at ang nakatagong field.
+    panel.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' || event.isComposing) return;
+      const target = event.target;
+      if (!target.matches('input[type="number"]')) return;
+
+      const fields = [...panel.querySelectorAll('input[type="number"]')]
+        .filter(el => !el.disabled && !el.readOnly && el.offsetParent !== null);
+
+      const index = fields.indexOf(target);
+      if (index === -1) return;
+
+      event.preventDefault();
+      clampInputValue(target);
+
+      const next = fields[index + (event.shiftKey ? -1 : 1)];
+      if (next) {
+        next.focus();
+        next.select();
       }
     });
 
@@ -918,7 +945,7 @@ function renderPreviews(result) {
               if (input.type === 'number') clampInputValue(input);
             });
             computation.resetForNewEmployee();
-            computation.setSwitchState({ switchSss: true, switchPagibig: true, switchPhilhealth: true });
+            computation.setSwitchState({ switchSss: true, switchPagibig: true, switchPhilhealth: true, switchTax: true });
             otherDeductionManager?.reset();
             resetPreviews();
           }
@@ -955,7 +982,8 @@ function renderPreviews(result) {
               computation.setSwitchState({
                 switchSss: record.deduct_sss ?? true,
                 switchPagibig: record.deduct_pagibig ?? true,
-                switchPhilhealth: record.deduct_philhealth ?? true
+                switchPhilhealth: record.deduct_philhealth ?? true,
+                switchTax: record.deduct_tax ?? true
               });
               await computation.computePayroll();
               // ✅ I-clamp pagkatapos mag-load ng saved record
