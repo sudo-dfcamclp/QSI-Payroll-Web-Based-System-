@@ -1,3 +1,4 @@
+
 import { defineConfig, loadEnv } from 'vite';
 import laravel from 'laravel-vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
@@ -5,14 +6,21 @@ import os from 'os';
 
 function getLocalIp() {
     const interfaces = os.networkInterfaces();
+
     for (const devName in interfaces) {
-        const iface = interfaces[devName];
+        const iface = interfaces[devName] || [];
+
         for (const alias of iface) {
-            if (alias.family === 'IPv4' && alias.address !== '127.0.0.1' && !alias.internal) {
+            if (
+                alias.family === 'IPv4' &&
+                alias.address !== '127.0.0.1' &&
+                !alias.internal
+            ) {
                 return alias.address;
             }
         }
     }
+
     return '127.0.0.1';
 }
 
@@ -21,7 +29,7 @@ export default defineConfig(({ mode }) => {
 
     return {
         base: mode === 'production'
-            ? '/QSI-Payroll-Web-Based-System-/public/build/'
+            ? (env.VITE_ASSET_BASE || '/build/')
             : '/',
 
         plugins: [
@@ -35,14 +43,17 @@ export default defineConfig(({ mode }) => {
             }),
             tailwindcss(),
         ],
+
         server: {
             host: '0.0.0.0',
             port: 5173,
             strictPort: true,
             cors: true,
+
             hmr: {
                 host: getLocalIp(),
             },
+
             watch: {
                 ignored: ['**/storage/framework/views/**'],
             },
