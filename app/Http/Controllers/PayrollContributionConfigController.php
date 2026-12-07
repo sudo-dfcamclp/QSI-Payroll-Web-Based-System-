@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\PayrollSssConfig;
+use App\Models\PayrollSSSConfig;
 use App\Models\PayrollPagibigConfig;
 use App\Models\PayrollPhilhealthConfig;
 use App\Models\PayrollTaxConfig;

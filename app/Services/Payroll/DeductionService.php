@@ -4,7 +4,7 @@ namespace App\Services\Payroll;
 
 use App\Models\PayrollPagibigConfig;
 use App\Models\PayrollPhilhealthConfig;
-use App\Models\PayrollSssConfig;
+use App\Models\PayrollSSSConfig;
 use Illuminate\Support\Carbon;
 
 class DeductionService
