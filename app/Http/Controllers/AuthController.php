@@ -57,6 +57,10 @@ class AuthController extends Controller
                 'user-management',
                 'role-management',
                 'system-settings',
+                'billing-transaction',
+                'old-deduction',
+                'mandatory',
+                'deduction-type', // ✅ IDINAGDAG
             ]);
         }
 
@@ -67,6 +71,9 @@ class AuthController extends Controller
                 'employee-payroll',
                 'first-last-cutoff',
                 'payroll-config',
+                'billing-transaction',
+                'old-deduction',
+                'mandatory',
             ]);
         }
 
@@ -77,6 +84,7 @@ class AuthController extends Controller
                 'employee-deduction',
                 'contract-monitoring',
                 'client-master',
+                'deduction-type', // ✅ IDINAGDAG
             ]);
         }
 
@@ -112,6 +120,7 @@ class AuthController extends Controller
         Auth::logout();
 
         $request->session()->invalidate();
+
         $request->session()->regenerateToken();
 
         return redirect()->route('login');

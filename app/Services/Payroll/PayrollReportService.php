@@ -74,7 +74,11 @@ class PayrollReportService
 
         ['key' => 'ecola_payment',      'h1' => 'E-cola/Allow.',    'h2' => 'Payment',      'type' => 'money',  'width' => 10, 'total' => true],
         ['key' => 'gross_pay',          'h1' => 'GROSS PAY',        'h2' => '',             'type' => 'money',  'width' => 9,  'total' => true],
-        ['key' => 'wtax_amount',        'h1' => 'WTAX',             'h2' => 'Amount',       'type' => 'money',  'width' => 8,  'total' => true],
+
+        // ✅ TAX: Taxable Income (Gross - SSS - PhilHealth - Pag-ibig EE) at Withholding Tax
+        ['key' => 'taxable_income_calc','h1' => 'Taxable',          'h2' => 'Income',       'type' => 'formula','width' => 10, 'total' => true],
+        ['key' => 'wtax_amount',        'h1' => 'Withholding',      'h2' => 'Tax',          'type' => 'money',  'width' => 10, 'total' => true],
+
         ['key' => 'sss_ee',             'h1' => '',                 'h2' => 'SSS',          'type' => 'money',  'width' => 6,  'total' => true, 'group' => 'mandatory'],
         ['key' => 'philhealth_ee',      'h1' => '',                 'h2' => 'PhilHealth',   'type' => 'money',  'width' => 7,  'total' => true, 'group' => 'mandatory'],
         ['key' => 'pagibig_ee',         'h1' => '',                 'h2' => 'Pag-ibig',     'type' => 'money',  'width' => 6,  'total' => true, 'group' => 'mandatory'],
@@ -147,6 +151,19 @@ class PayrollReportService
         if ($payrolls->isEmpty()) {
             throw new \Exception('No payroll records found for this client and period.');
         }
+
+        // ✅ Alphabetical order ng employees: Last Name, First Name, Middle Name (A-Z)
+        $payrolls = $payrolls
+            ->sortBy(function ($payroll) {
+                $emp = $payroll->employee;
+
+                return mb_strtolower(
+                    trim($emp->last_name ?? '') . '|' .
+                    trim($emp->first_name ?? '') . '|' .
+                    trim($emp->middle_name ?? '')
+                );
+            }, SORT_NATURAL | SORT_FLAG_CASE)
+            ->values();
 
         // Dynamic letters para hindi na hardcoded kapag may nadagdag na column
         $totalDedCol = $this->letterOf('total_deduction');
@@ -260,7 +277,7 @@ class PayrollReportService
             $colLetter = $this->getColumnLetter($index + 1);
             $range = "{$colLetter}{$dataStartRow}:{$colLetter}{$lastDataRow}";
 
-            if ($config['type'] === 'money') {
+            if (in_array($config['type'], ['money', 'formula'], true)) {
                 $sheet->getStyle($range)->getNumberFormat()->setFormatCode('#,##0.00_);(#,##0.00)');
             } elseif ($config['type'] === 'text') {
                 $sheet->getStyle($range)->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
@@ -276,6 +293,9 @@ class PayrollReportService
             if ($config['total']) {
                 $colLetter = $this->getColumnLetter($index + 1);
                 $sheet->setCellValue("{$colLetter}{$totalRow}", "=SUM({$colLetter}{$dataStartRow}:{$colLetter}{$lastDataRow})");
+                if ($config['type'] === 'formula') {
+                    $sheet->getStyle("{$colLetter}{$totalRow}")->getNumberFormat()->setFormatCode('#,##0.00_);(#,##0.00)');
+                }
             }
         }
 
@@ -320,6 +340,8 @@ class PayrollReportService
                 strlen((string) $config['h2'])
             );
 
+            $isNumeric = in_array($config['type'], ['money', 'formula'], true);
+
             for ($row = $dataStartRow; $row <= $lastDataRow; $row++) {
                 $cell = $sheet->getCell("{$colLetter}{$row}");
                 $value = $cell->getValue();
@@ -328,7 +350,7 @@ class PayrollReportService
                     $value = $cell->getCalculatedValue();
                 }
 
-                if ($config['type'] === 'money') {
+                if ($isNumeric) {
                     $formatted = number_format((float) $value, 2);
                 } else {
                     $formatted = (string) $value;
@@ -340,7 +362,7 @@ class PayrollReportService
             if (!empty($config['total'])) {
                 $totalCell = $sheet->getCell("{$colLetter}{$totalRow}");
                 $totalValue = $totalCell->getCalculatedValue();
-                if ($config['type'] === 'money') {
+                if ($isNumeric) {
                     $maxLength = max($maxLength, strlen(number_format((float) $totalValue, 2)));
                 }
             }
@@ -367,6 +389,13 @@ class PayrollReportService
     private function extractValue($payroll, $emp, string $key, int $rowNum, string $lastCol): mixed
     {
         // Formulas — dynamic na ang column letters
+        if ($key === 'taxable_income_calc') {
+            // Taxable Income = Gross Pay - SSS (EE) - PhilHealth (EE) - Pag-ibig (EE)
+            return '=' . $this->letterOf('gross_pay') . $rowNum
+                 . '-' . $this->letterOf('sss_ee') . $rowNum
+                 . '-' . $this->letterOf('philhealth_ee') . $rowNum
+                 . '-' . $this->letterOf('pagibig_ee') . $rowNum;
+        }
         if ($key === 'total_charges_calc') {
             return '=' . implode('+', [
                 $this->letterOf('sss_er') . $rowNum,
