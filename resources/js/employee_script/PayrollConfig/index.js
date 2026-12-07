@@ -1,4 +1,4 @@
-export { initializePayrollConfiguration, init } from './payrollConfiguration.js';
+export { initializePayrollConfiguration, init } from './payrollconfiguration.js';
 export { createConfigNavigation } from './navigation.js';
 export { createSssForm } from './sssform.js';
 export { createPagibigForm } from './pagibigform.js';
