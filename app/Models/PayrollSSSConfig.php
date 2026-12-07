@@ -4,7 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-class PayrollSssConfig extends Model
+class PayrollSSSConfig extends Model
 {
     protected $table = 'sss_config';
 
