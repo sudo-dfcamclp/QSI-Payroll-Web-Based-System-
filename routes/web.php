@@ -7,6 +7,7 @@ use App\Http\Controllers\UserManagementController;
 use App\Http\Controllers\RoleManagementController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\ClientMasterController;
+use App\Http\Controllers\DtrSummaryReportController;
 use App\Http\Controllers\EmployeeDeductionController;
 use App\Http\Controllers\EmployeeMasterController;
 use App\Http\Controllers\EmployeeBatchController;
@@ -93,6 +94,18 @@ Route::middleware('auth')->group(function () {
     Route::get('/employee/contract-monitoring', function () {
         return view('employee.contract-monitoring');
     })->name('contract.monitoring');
+
+    // =========================================================
+    // DTR SUMMARY REPORT
+    // =========================================================
+
+    // Client / cut-off / employment status options
+    Route::get('/api/dtr-summary/options', [DtrSummaryReportController::class, 'options'])
+        ->name('api.dtr-summary.options');
+
+    // Generate DTR Summary (xlsx download)
+    Route::post('/api/dtr-summary/generate', [DtrSummaryReportController::class, 'generate'])
+        ->name('api.dtr-summary.generate');
 
     // =========================================================
     // EMPLOYEE BATCH EXPORT

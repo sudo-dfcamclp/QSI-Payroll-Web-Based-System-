@@ -106,7 +106,7 @@
 
                 <div class="dropdown-menu max-h-0 overflow-hidden opacity-0 transition-all duration-300 ease-in-out">
                     <a href="{{ route('client.master') }}" class="tab-link block px-3 py-2 text-sm text-gray-600 dark:text-gray-200 hover:text-white dark:hover:text-white hover:bg-green-600 dark:hover:bg-green-700 rounded-md cursor-pointer transition-colors" data-page="{{ url('/employee/client-master') }}" data-tab-id="client-master" data-tab-title="Client Info" data-tab-icon="fa-solid fa-building">Client Info</a>
-                    <a href="#" class="tab-link block px-3 py-2 text-sm text-gray-600 dark:text-gray-200 hover:text-white dark:hover:text-white hover:bg-green-600 dark:hover:bg-green-700 rounded-md cursor-pointer transition-colors" data-page="{{ url('/employee/deduction-type') }}" data-tab-id="deduction-type" data-tab-title="Deduction Type" data-tab-icon="fa-solid fa-shield">Deduction Type</a>
+                    <a href="{{ url('/employee/deduction-type') }}" class="tab-link block px-3 py-2 text-sm text-gray-600 dark:text-gray-200 hover:text-white dark:hover:text-white hover:bg-green-600 dark:hover:bg-green-700 rounded-md cursor-pointer transition-colors" data-page="{{ url('/employee/deduction-type') }}" data-tab-id="deduction-type" data-tab-title="Deduction Type" data-tab-icon="fa-solid fa-shield">Deduction Type</a>
                     <a href="{{ route('employee.deduction') }}" class="tab-link block px-3 py-2 text-sm text-gray-600 dark:text-gray-200 hover:text-white dark:hover:text-white hover:bg-green-600 dark:hover:bg-green-700 rounded-md cursor-pointer transition-colors" data-page="{{ url('/employee/employee-deduction') }}" data-tab-id="employee-deduction" data-tab-title="Employee Deduction" data-tab-icon="fa-solid fa-user-minus">Employee Deduction</a>
                 </div>
             </div>
@@ -122,9 +122,9 @@
                 </button>
 
                 <div class="dropdown-menu max-h-0 overflow-hidden opacity-0 transition-all duration-300 ease-in-out">
-                    <a href="#" class="tab-link block px-3 py-2 text-sm text-gray-600 dark:text-gray-200 hover:text-white dark:hover:text-white hover:bg-green-600 dark:hover:bg-green-700 rounded-md cursor-pointer transition-colors" data-page="{{ url('/employee/employee-payroll') }}" data-tab-id="employee-payroll" data-tab-title="Payroll Transaction" data-tab-icon="fa-regular fa-calendar">Payroll Transaction</a>
-                    <a href="#" class="tab-link block px-3 py-2 text-sm text-gray-600 dark:text-gray-200 hover:text-white dark:hover:text-white hover:bg-green-600 dark:hover:bg-green-700 rounded-md cursor-pointer transition-colors" data-page="{{ url('/employee/first-last-cutoff') }}" data-tab-id="first-last-cutoff" data-tab-title="First / Last Cut-Off" data-tab-icon="fa-solid fa-calendar-days">First / Last Cut-Off</a>
-                    <a href="#" class="tab-link block px-3 py-2 text-sm text-gray-600 dark:text-gray-200 hover:text-white dark:hover:text-white hover:bg-green-600 dark:hover:bg-green-700 rounded-md cursor-pointer transition-colors" data-page="{{ url('/employee/payroll-config') }}" data-tab-id="payroll-config" data-tab-title="Payroll Config" data-tab-icon="fa-solid fa-sliders">Payroll Configuration</a>
+                    <a href="{{ url('/employee/employee-payroll') }}" class="tab-link block px-3 py-2 text-sm text-gray-600 dark:text-gray-200 hover:text-white dark:hover:text-white hover:bg-green-600 dark:hover:bg-green-700 rounded-md cursor-pointer transition-colors" data-page="{{ url('/employee/employee-payroll') }}" data-tab-id="employee-payroll" data-tab-title="Payroll Transaction" data-tab-icon="fa-regular fa-calendar">Payroll Transaction</a>
+                    <a href="{{ url('/employee/first-last-cutoff') }}" class="tab-link block px-3 py-2 text-sm text-gray-600 dark:text-gray-200 hover:text-white dark:hover:text-white hover:bg-green-600 dark:hover:bg-green-700 rounded-md cursor-pointer transition-colors" data-page="{{ url('/employee/first-last-cutoff') }}" data-tab-id="first-last-cutoff" data-tab-title="First / Last Cut-Off" data-tab-icon="fa-solid fa-calendar-days">First / Last Cut-Off</a>
+                    <a href="{{ url('/employee/payroll-config') }}" class="tab-link block px-3 py-2 text-sm text-gray-600 dark:text-gray-200 hover:text-white dark:hover:text-white hover:bg-green-600 dark:hover:bg-green-700 rounded-md cursor-pointer transition-colors" data-page="{{ url('/employee/payroll-config') }}" data-tab-id="payroll-config" data-tab-title="Payroll Config" data-tab-icon="fa-solid fa-sliders">Payroll Configuration</a>
                 </div>
             </div>
         @endif
@@ -139,7 +139,7 @@
                 </button>
 
                 <div class="dropdown-menu max-h-0 overflow-hidden opacity-0 transition-all duration-300 ease-in-out">
-                    <a href="#" class="tab-link block px-3 py-2 text-sm text-gray-600 dark:text-gray-200 hover:text-white dark:hover:text-white hover:bg-green-600 dark:hover:bg-green-700 rounded-md cursor-pointer transition-colors" data-page="{{ url('/employee/billing-transaction') }}" data-tab-id="billing-transaction" data-tab-title="Billing Transaction" data-tab-icon="fa-solid fa-file-invoice">Billing Transaction</a>
+                    <a href="{{ url('/employee/billing-transaction') }}" class="tab-link block px-3 py-2 text-sm text-gray-600 dark:text-gray-200 hover:text-white dark:hover:text-white hover:bg-green-600 dark:hover:bg-green-700 rounded-md cursor-pointer transition-colors" data-page="{{ url('/employee/billing-transaction') }}" data-tab-id="billing-transaction" data-tab-title="Billing Transaction" data-tab-icon="fa-solid fa-file-invoice">Billing Transaction</a>
                 </div>
             </div>
         @endif
@@ -154,8 +154,8 @@
                 </button>
 
                 <div class="dropdown-menu max-h-0 overflow-hidden opacity-0 transition-all duration-300 ease-in-out">
-                    <a href="#" class="tab-link block px-3 py-2 text-sm text-gray-600 dark:text-gray-200 hover:text-white dark:hover:text-white hover:bg-green-600 dark:hover:bg-green-700 rounded-md cursor-pointer transition-colors" data-page="{{ url('/employee/old-deduction') }}" data-tab-id="old-deduction" data-tab-title="Old Deduction" data-tab-icon="fa-solid fa-money-bill-transfer">Old Deduction</a>
-                    <a href="#" class="tab-link block px-3 py-2 text-sm text-gray-600 dark:text-gray-200 hover:text-white dark:hover:text-white hover:bg-green-600 dark:hover:bg-green-700 rounded-md cursor-pointer transition-colors" data-page="{{ url('/employee/mandatory') }}" data-tab-id="mandatory" data-tab-title="Mandatory" data-tab-icon="fa-solid fa-handshake">Mandatory</a>
+                    <a href="{{ url('/employee/old-deduction') }}" class="tab-link block px-3 py-2 text-sm text-gray-600 dark:text-gray-200 hover:text-white dark:hover:text-white hover:bg-green-600 dark:hover:bg-green-700 rounded-md cursor-pointer transition-colors" data-page="{{ url('/employee/old-deduction') }}" data-tab-id="old-deduction" data-tab-title="Old Deduction" data-tab-icon="fa-solid fa-money-bill-transfer">Old Deduction</a>
+                    <a href="{{ url('/employee/mandatory') }}" class="tab-link block px-3 py-2 text-sm text-gray-600 dark:text-gray-200 hover:text-white dark:hover:text-white hover:bg-green-600 dark:hover:bg-green-700 rounded-md cursor-pointer transition-colors" data-page="{{ url('/employee/mandatory') }}" data-tab-id="mandatory" data-tab-title="Mandatory" data-tab-icon="fa-solid fa-handshake">Mandatory</a>
                 </div>
             </div>
         @endif
@@ -193,7 +193,7 @@
         </button>
 
         <!-- Settings -->
-        <a class="tab-link flex items-center gap-3 px-3 py-2.5 text-gray-700 dark:text-gray-100 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-500 transition-colors mb-1 cursor-pointer" data-page="{{ url('/includes/setting') }}" data-tab-id="settings" data-tab-title="Profile Settings" data-tab-icon="fa-solid fa-gear">
+        <a href="{{ url('/includes/setting') }}" class="tab-link flex items-center gap-3 px-3 py-2.5 text-gray-700 dark:text-gray-100 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-500 transition-colors mb-1 cursor-pointer" data-page="{{ url('/includes/setting') }}" data-tab-id="settings" data-tab-title="Profile Settings" data-tab-icon="fa-solid fa-gear">
             <i class="fa-solid fa-gear text-gray-500 dark:text-gray-300 text-lg shrink-0 w-5 text-center pointer-events-none"></i>
             <span class="sidebar-text whitespace-nowrap font-medium text-sm select-none">Profile Settings</span>
         </a>

@@ -15,6 +15,7 @@ document.addEventListener('DOMContentLoaded', () => {
     'employee-deduction': () => import('../employee_script/EmployeeDeduction/index.js'),
     'employee-payroll': () => import('../employee_script/EmployeePayroll/index.js'),
     'payroll-config': () => import('../employee_script/PayrollConfig/index.js'),
+    'contract-monitoring': () => import('../employee_script/HumanResourceReports/index.js'),
     'user-management': () => import('../admin_script/UserManagement.js'),
     'role-management': () => import('../admin_script/RoleManagement.js'),
     'system-settings': () => import('../admin_script/SystemSetting/index.js'),
@@ -28,6 +29,33 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!tabList || !tabContent) {
     return;
   }
+
+  // ---------------------------------------------------------
+  // Block new-tab behaviors on tab links
+  // (right-click menu, middle-click, Ctrl/Cmd/Shift+click)
+  // ---------------------------------------------------------
+
+  document.addEventListener('contextmenu', event => {
+    if (event.target.closest('.tab-link')) {
+      event.preventDefault();
+    }
+  });
+
+  document.addEventListener('auxclick', event => {
+    const link = event.target.closest('.tab-link');
+
+    if (link && event.button === 1) {
+      event.preventDefault();
+    }
+  });
+
+  document.addEventListener('click', event => {
+    const link = event.target.closest('.tab-link');
+
+    if (link && (event.ctrlKey || event.metaKey || event.shiftKey)) {
+      event.preventDefault();
+    }
+  });
 
   // load current user permissions
   async function loadCurrentUserPermissions() {

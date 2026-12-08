@@ -11,7 +11,7 @@
     <meta name="role-management-update-role-url" content="{{ url('/api/admin/role-management/users') }}">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>ePayroll - Dashboard</title>
+    <title>ePayroll</title>
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
