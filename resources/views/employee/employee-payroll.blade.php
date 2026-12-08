@@ -205,102 +205,103 @@
     </div>
 </section>
 
-            <!-- Deductions -->
-            <section class="rounded-xl border border-gray-200 bg-white p-4 sm:p-5 dark:border-gray-700 dark:bg-gray-800">
-                <div class="mb-4 flex items-center gap-3">
-                    <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-400">
-                        <i class="fa-solid fa-file-invoice-dollar"></i>
-                    </div>
-                    <div>
-                        <h3 class="font-semibold text-gray-900 dark:text-white">Deductions</h3>
-                        <p class="text-xs text-gray-500 dark:text-gray-400">Attendance, contributions, and tax deductions</p>
-                    </div>
+<!-- Deductions -->
+<section class="rounded-xl border border-gray-200 bg-white p-4 sm:p-5 dark:border-gray-700 dark:bg-gray-800">
+    <div class="mb-4 flex items-center gap-3">
+        <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-400">
+            <i class="fa-solid fa-file-invoice-dollar"></i>
+        </div>
+        <div>
+            <h3 class="font-semibold text-gray-900 dark:text-white">Deductions</h3>
+            <p class="text-xs text-gray-500 dark:text-gray-400">Attendance, contributions, and tax deductions</p>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 gap-8 lg:grid-cols-2">
+
+        <!-- Attendance Deductions -->
+        <div class="space-y-3 lg:border-r lg:border-gray-200 lg:pr-8 dark:lg:border-gray-700">
+            <div>
+                <h4 class="text-sm font-semibold text-gray-900 dark:text-white">Attendance Deductions</h4>
+                <p class="text-xs text-gray-500 dark:text-gray-400">Absences and tardiness</p>
+            </div>
+            <div class="space-y-3">
+
+                <div class="grid grid-cols-[minmax(0,1fr)_90px_115px] items-center gap-2">
+                    <label for="payrollDaysAbsent" class="text-sm text-gray-600 dark:text-gray-300">Days Absent</label>
+                    <input id="payrollDaysAbsent" type="number" min="0" max="31" step="0.01" value="0"
+                        class="payroll-number w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-right text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+                    <div id="previewDaysAbsent" class="rounded-lg bg-red-50 px-3 py-2 text-right text-sm font-medium text-red-600 dark:bg-red-900/20 dark:text-red-400">₱0.00</div>
                 </div>
 
-                <div class="grid grid-cols-1 gap-8 lg:grid-cols-2">
-                    <div class="space-y-3 lg:border-r lg:border-gray-200 lg:pr-8 dark:lg:border-gray-700">
-                        <div>
-                            <h4 class="text-sm font-semibold text-gray-900 dark:text-white">Attendance Deductions</h4>
-                            <p class="text-xs text-gray-500 dark:text-gray-400">Absences and tardiness</p>
-                        </div>
-                        <div class="space-y-3">
+                <div class="grid grid-cols-[minmax(0,1fr)_90px_115px] items-center gap-2">
+                    <label for="payrollLateHours" class="text-sm text-gray-600 dark:text-gray-300">Late Hours</label>
+                    <input id="payrollLateHours" type="number" min="0" max="744" step="0.01" value="0"
+                        class="payroll-number w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-right text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+                    <div id="previewLateHours" class="rounded-lg bg-red-50 px-3 py-2 text-right text-sm font-medium text-red-600 dark:bg-red-900/20 dark:text-red-400">₱0.00</div>
+                </div>
+            </div>
+        </div>
 
-                            <div class="grid grid-cols-[minmax(0,1fr)_90px_115px] items-center gap-2">
-                                <label for="payrollDaysAbsent" class="text-sm text-gray-600 dark:text-gray-300">Days Absent</label>
-                                <input id="payrollDaysAbsent" type="number" min="0" max="31" step="0.01" value="0"
-                                    class="payroll-number w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-right text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                                <div id="previewDaysAbsent" class="rounded-lg bg-red-50 px-3 py-2 text-right text-sm font-medium text-red-600 dark:bg-red-900/20 dark:text-red-400">₱0.00</div>
-                            </div>
+        <!-- Government Contributions + Withholding Tax -->
+        <div class="space-y-3">
+            <div>
+                <h4 class="text-sm font-semibold text-gray-900 dark:text-white">Government Contributions</h4>
+                <p class="text-xs text-gray-500 dark:text-gray-400">Employee share · check = auto-compute, uncheck = manual encode</p>
+            </div>
 
-                            <div class="grid grid-cols-[minmax(0,1fr)_90px_115px] items-center gap-2">
-                                <label for="payrollLateHours" class="text-sm text-gray-600 dark:text-gray-300">Late Hours</label>
-                                <input id="payrollLateHours" type="number" min="0" max="744" step="0.01" value="0"
-                                    class="payroll-number w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-right text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                                <div id="previewLateHours" class="rounded-lg bg-red-50 px-3 py-2 text-right text-sm font-medium text-red-600 dark:bg-red-900/20 dark:text-red-400">₱0.00</div>
-                            </div>
-                        </div>
-                    </div>
+            <div class="space-y-2">
 
-                    <div class="space-y-3">
-                        <div>
-                            <h4 class="text-sm font-semibold text-gray-900 dark:text-white">Government Contributions</h4>
-                            <p class="text-xs text-gray-500 dark:text-gray-400">Employee and employer shares</p>
-                        </div>
-                        <div class="space-y-3">
-
-                            <div class="grid grid-cols-[minmax(0,1fr)_90px_90px] items-center gap-2">
-                                <label class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
-                                    <input type="checkbox" id="switchSss" class="w-4 h-4 text-green-600 rounded cursor-pointer">
-                                    SSS
-                                </label>
-                                <input id="payrollSss" type="number" min="0" max="100000" step="0.01" value="0" title="SSS Employee Share"
-                                    class="payroll-money w-full rounded-lg border border-gray-200 bg-white px-2 py-2 text-right text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 transition-colors">
-                                <input id="payrollSssEmployer" type="number" min="0" max="100000" step="0.01" value="0" title="SSS Employer Share"
-                                    class="payroll-money w-full rounded-lg border border-gray-200 bg-white px-2 py-2 text-right text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 transition-colors">
-                            </div>
-
-                            <div class="grid grid-cols-[minmax(0,1fr)_90px_90px] items-center gap-2">
-                                <label class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
-                                    <input type="checkbox" id="switchPagibig" class="w-4 h-4 text-green-600 rounded cursor-pointer">
-                                    Pag-IBIG
-                                </label>
-                                <input id="payrollPagibig" type="number" min="0" max="100000" step="0.01" value="0" title="Pag-IBIG Employee Share"
-                                    class="payroll-money w-full rounded-lg border border-gray-200 bg-white px-2 py-2 text-right text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 transition-colors">
-                                <input id="payrollPagibigEmployer" type="number" min="0" max="100000" step="0.01" value="0" title="Pag-IBIG Employer Share"
-                                    class="payroll-money w-full rounded-lg border border-gray-200 bg-white px-2 py-2 text-right text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 transition-colors">
-                            </div>
-
-                            <div class="grid grid-cols-[minmax(0,1fr)_90px_90px] items-center gap-2">
-                                <label class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
-                                    <input type="checkbox" id="switchPhilhealth" class="w-4 h-4 text-green-600 rounded cursor-pointer">
-                                    PhilHealth
-                                </label>
-                                <input id="payrollPhilhealth" type="number" min="0" max="100000" step="0.01" value="0" title="PhilHealth Employee Share"
-                                    class="payroll-money w-full rounded-lg border border-gray-200 bg-white px-2 py-2 text-right text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 transition-colors">
-                                <input id="payrollPhilhealthEmployer" type="number" min="0" max="100000" step="0.01" value="0" title="PhilHealth Employer Share"
-                                    class="payroll-money w-full rounded-lg border border-gray-200 bg-white px-2 py-2 text-right text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 transition-colors">
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-[minmax(0,1fr)_90px_90px] gap-2">
-                            <span></span>
-                            <span class="text-center text-[10px] text-gray-400">Employee</span>
-                            <span class="text-center text-[10px] text-gray-400">Employer</span>
-                        </div>
-                    </div>
+                <div class="flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 dark:border-gray-700 dark:bg-gray-900/40">
+                    <label class="flex min-w-0 cursor-pointer items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-200">
+                        <input type="checkbox" id="switchSss" class="h-4 w-4 shrink-0 cursor-pointer rounded text-green-600">
+                        <span>SSS</span>
+                    </label>
+                    <input id="payrollSss" type="number" min="0" max="100000" step="0.01" value="0" title="SSS Employee Share"
+                        class="payroll-money w-32 rounded-lg border border-gray-200 bg-white px-3 py-2 text-right text-sm transition-colors dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+                    <input id="payrollSssEmployer" type="number" min="0" max="100000" step="0.01" value="0" title="SSS Employer Share"
+                        class="payroll-money hidden w-32 rounded-lg border border-gray-200 bg-white px-3 py-2 text-right text-sm transition-colors dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
                 </div>
 
-                <div class="mt-5 grid grid-cols-[minmax(0,1fr)_120px] items-center gap-3 border-t border-gray-200 pt-4 dark:border-gray-700">
-                    <label class="flex items-center gap-2 text-sm font-medium text-gray-600 dark:text-gray-300">
-                        <input type="checkbox" id="switchTax" class="w-4 h-4 text-green-600 rounded cursor-pointer" checked
+                <div class="flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 dark:border-gray-700 dark:bg-gray-900/40">
+                    <label class="flex min-w-0 cursor-pointer items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-200">
+                        <input type="checkbox" id="switchPagibig" class="h-4 w-4 shrink-0 cursor-pointer rounded text-green-600">
+                        <span>Pag-IBIG</span>
+                    </label>
+                    <input id="payrollPagibig" type="number" min="0" max="100000" step="0.01" value="0" title="Pag-IBIG Employee Share"
+                        class="payroll-money w-32 rounded-lg border border-gray-200 bg-white px-3 py-2 text-right text-sm transition-colors dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+                    <input id="payrollPagibigEmployer" type="number" min="0" max="100000" step="0.01" value="0" title="Pag-IBIG Employer Share"
+                        class="payroll-money hidden w-32 rounded-lg border border-gray-200 bg-white px-3 py-2 text-right text-sm transition-colors dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+                </div>
+
+                <div class="flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 dark:border-gray-700 dark:bg-gray-900/40">
+                    <label class="flex min-w-0 cursor-pointer items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-200">
+                        <input type="checkbox" id="switchPhilhealth" class="h-4 w-4 shrink-0 cursor-pointer rounded text-green-600">
+                        <span>PhilHealth</span>
+                    </label>
+                    <input id="payrollPhilhealth" type="number" min="0" max="100000" step="0.01" value="0" title="PhilHealth Employee Share"
+                        class="payroll-money w-32 rounded-lg border border-gray-200 bg-white px-3 py-2 text-right text-sm transition-colors dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+                    <input id="payrollPhilhealthEmployer" type="number" min="0" max="100000" step="0.01" value="0" title="PhilHealth Employer Share"
+                        class="payroll-money hidden w-32 rounded-lg border border-gray-200 bg-white px-3 py-2 text-right text-sm transition-colors dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+                </div>
+            </div>
+
+            <!-- Withholding Tax -->
+            <div class="border-t border-gray-200 pt-3 dark:border-gray-700">
+                <div class="flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 dark:border-gray-700 dark:bg-gray-900/40">
+                    <label class="flex min-w-0 cursor-pointer items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-200">
+                        <input type="checkbox" id="switchTax" class="h-4 w-4 shrink-0 cursor-pointer rounded text-green-600" checked
                             title="Checked = auto-compute from Tax Table. Unchecked = manual encode.">
-                        Withholding Tax
+                        <span>Withholding Tax</span>
                     </label>
                     <input id="payrollWithholdingTax" type="number" min="0" max="1000000" step="0.01" value="0"
-                        class="payroll-money w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-right text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 transition-colors">
+                        class="payroll-money w-32 rounded-lg border border-gray-200 bg-white px-3 py-2 text-right text-sm transition-colors dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
                 </div>
-            </section>
+            </div>
+        </div>
 
+    </div>
+</section>
             <!-- Other Deductions -->
             <section class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5 dark:border-gray-700 dark:bg-gray-800">
                 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">

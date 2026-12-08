@@ -6,29 +6,10 @@ use Illuminate\Support\Facades\DB;
 return new class extends Migration
 {
     /**
-     * Create the client_payroll_config table using the captured MySQL schema.
+     * Create the client_payroll_config table.
      *
-     * Changes from previous version:
-     *  - ECOLA columns REMOVED (ecola_allowance_payment, ecola_taxable,
-     *    ecola_on_rest_days, ecola_on_holidays)
-     *  - 8 new Night Differential / Premium combo columns ADDED using
-     *    SHORT names (nd_* prefix), positioned right after
-     *    ot_without_premium_rate:
-     *      nd_legal_holiday_rate      = H_ND
-     *      nd_special_holiday_rate    = SH_ND
-     *      nd_rest_day_ot_rate        = WDO_ND_OT
-     *      nd_rest_day_rate           = WDO_ND
-     *      nd_overtime_rate           = ND_OT
-     *      nd_special_rest_day_rate   = SH_WDO_ND
-     *      nd_legal_rest_day_rate     = LH_WDO_ND
-     *      nd_special_holiday_ot_rate = SH_NDOT
-     *  - CU (Compensatory) intentionally NOT added — computed on the fly,
-     *    does not need its own database column.
-     *  - Fixed DEFAULT 'NULL' → DEFAULT NULL (was a string literal, not SQL NULL)
-     *  - Fixed DEFAULT '''Semi-Monthly''' → DEFAULT 'Semi-Monthly'
-     *  - Removed redundant NOT NULL DEFAULT 'NULL' on config_id/client_id
-     *  - Added ENGINE, CHARSET, COLLATE for Laravel consistency
-     *  - Added ON UPDATE CURRENT_TIMESTAMP on updated_at
+     * Added: sss_deduction_schedule, philhealth_deduction_schedule,
+     * pagibig_deduction_schedule (both | first | last, default 'both').
      */
     public function up(): void
     {
@@ -74,9 +55,12 @@ CREATE TABLE `client_payroll_config` (
   `withhold_sss` tinyint(1) NOT NULL DEFAULT 0,
   `half_sss_monthly_basis` tinyint(1) NOT NULL DEFAULT 0,
   `sss_add_on` decimal(12,2) DEFAULT NULL,
+  `sss_deduction_schedule` varchar(10) NOT NULL DEFAULT 'both',
   `withhold_philhealth` tinyint(1) NOT NULL DEFAULT 0,
   `philhealth_add_on` decimal(12,2) DEFAULT NULL,
+  `philhealth_deduction_schedule` varchar(10) NOT NULL DEFAULT 'both',
   `withhold_pagibig` tinyint(1) NOT NULL DEFAULT 0,
+  `pagibig_deduction_schedule` varchar(10) NOT NULL DEFAULT 'both',
   `exclude_sss_pagibig_from_tax` tinyint(1) NOT NULL DEFAULT 0,
   `admin_fee` decimal(12,2) DEFAULT NULL,
   `vat` decimal(8,4) DEFAULT NULL,
@@ -96,9 +80,6 @@ CREATE TABLE `client_payroll_config` (
 SQL);
     }
 
-    /**
-     * Drop the client_payroll_config table when rolling back this migration.
-     */
     public function down(): void
     {
         DB::statement('DROP TABLE IF EXISTS `client_payroll_config`');

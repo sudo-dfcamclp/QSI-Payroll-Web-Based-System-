@@ -86,7 +86,6 @@ export async function saveClient(ctx) {
         ot_without_premium_rate: data.ot_without_premium_rate || null,
 
         // ===== Night Differential / Premium combos =====
-        // FIX: ang keys sa allFields (index.js) ay nd_* na, kaya dito rin dapat nd_*
         nd_legal_holiday_rate: data.nd_legal_holiday_rate || null,
         nd_special_holiday_rate: data.nd_special_holiday_rate || null,
         nd_rest_day_ot_rate: data.nd_rest_day_ot_rate || null,
@@ -99,15 +98,21 @@ export async function saveClient(ctx) {
         // ===== Compensatory / CU =====
         compensatory_rate: data.compensatory_rate || null,
 
+        // ===== Statutory / Tax =====
         withhold_tax: data.withhold_tax,
         use_fixed_rate_for_tax: data.use_fixed_rate_for_tax,
         withhold_sss: data.withhold_sss,
-        half_sss_monthly_basis: data.half_sss_monthly_basis,
+        sss_basis_basic_pay: !!data.sss_basis_basic_pay, // NEW: Set SSS to Basic Pay
+        sss_deduction_schedule: data.sss_deduction_schedule || 'both',
         sss_add_on: data.sss_add_on,
         withhold_philhealth: data.withhold_philhealth,
+        philhealth_deduction_schedule: data.philhealth_deduction_schedule || 'both',
         philhealth_add_on: data.philhealth_add_on,
         withhold_pagibig: data.withhold_pagibig,
+        pagibig_deduction_schedule: data.pagibig_deduction_schedule || 'both',
         exclude_sss_pagibig_from_tax: data.exclude_sss_pagibig_from_tax,
+
+        // ===== Billing / Admin =====
         admin_fee: data.admin_fee,
         vat: data.vat,
         vat_reference: data.vat_reference,

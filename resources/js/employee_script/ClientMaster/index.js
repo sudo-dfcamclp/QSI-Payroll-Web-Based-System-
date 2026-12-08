@@ -75,19 +75,24 @@ export async function init(panel) {
         nd_special_holiday_ot_rate: panel.querySelector('#specialHolidayNightDiffOvertimeRate'),
 
         // ===== Compensatory / CU =====
-        // NOTE: If this column is added to client.js payload + PHP validation + DB,
-        // it will save/load automatically. Currently not in the payload.
+        // NOTE: Wala pa ito sa DB at sa validation ng controller, kaya hindi pa nase-save.
         compensatory_rate: panel.querySelector('#compensatoryRate'),
 
+        // ===== Statutory / Tax =====
         withhold_tax: panel.querySelector('#withholdTax'),
         use_fixed_rate_for_tax: panel.querySelector('#useFixedTaxRate'),
         withhold_sss: panel.querySelector('#withholdSSS'),
-        half_sss_monthly_basis: panel.querySelector('#halfSSS'),
+        sss_basis_basic_pay: panel.querySelector('#sssBasisBasicPay'), // NEW
+        sss_deduction_schedule: panel.querySelector('#sssDeductionSchedule'),
         sss_add_on: panel.querySelector('#sssAddOn'),
         withhold_philhealth: panel.querySelector('#withholdPhilHealth'),
+        philhealth_deduction_schedule: panel.querySelector('#philhealthDeductionSchedule'),
         philhealth_add_on: panel.querySelector('#philHealthAddOn'),
         withhold_pagibig: panel.querySelector('#withholdPagibig'),
+        pagibig_deduction_schedule: panel.querySelector('#pagibigDeductionSchedule'),
         exclude_sss_pagibig_from_tax: panel.querySelector('#excludeGovernmentFromTax'),
+
+        // ===== Billing / Admin =====
         admin_fee: panel.querySelector('#adminFee'),
         vat: panel.querySelector('#vat'),
         vat_reference: panel.querySelector('#vatReference'),
@@ -133,7 +138,7 @@ export async function init(panel) {
         saveOriginalData: () => saveOriginalData(ctx),
         setFormData: data => setFormData(ctx, data),
 
-        // ✅ Expose collapse helper para magamit sa client.js (validation errors)
+        // Expose collapse helper para magamit sa client.js (validation errors)
         expandSectionsWithErrors: errorFieldIds => expandSectionsWithErrors(panel, errorFieldIds)
     };
 
@@ -166,7 +171,7 @@ export async function init(panel) {
     initializeList(ctx);
     initializeSearch(ctx);
 
-    // ✅ Initialize hybrid collapsible sections (default CLOSED)
+    // Initialize hybrid collapsible sections (default CLOSED)
     initializeCollapse(panel);
 
     editButton?.addEventListener('click', async () => {

@@ -97,12 +97,12 @@
         </section>
 
         <!-- ============================================ -->
-        <!-- ALWAYS OPEN: Client Information              -->
+        <!-- ALWAYS OPEN: Client Information (GROUPED)    -->
         <!-- ============================================ -->
 
         <section class="min-h-40 bg-white dark:bg-gray-700 rounded-2xl border border-gray-100 dark:border-gray-600 shadow-sm p-6 sm:p-8">
             <div class="flex items-center gap-4 mb-6">
-                <div class="w-12 h-12 rounded-xl bg-green-50 dark:bg-green-900/30 flex items-center justify-center">
+                <div class="w-12 h-12 shrink-0 rounded-xl bg-green-50 dark:bg-green-900/30 flex items-center justify-center">
                     <i class="fa-solid fa-user-group text-xl text-green-600 dark:text-green-400"></i>
                 </div>
                 <div>
@@ -111,66 +111,131 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                    <label for="clientName" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Client Name</label>
-                    <input type="text" id="clientName" readonly class="client-field w-full px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-xl text-sm text-gray-400 dark:text-gray-400 outline-none cursor-not-allowed transition">
+            <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+
+                <!-- Company Profile -->
+                <div class="min-w-0 rounded-xl border border-gray-100 dark:border-gray-600 p-5">
+                    <div class="mb-4 flex items-center gap-2.5 border-b border-gray-100 pb-3 dark:border-gray-600">
+                        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-green-50 text-green-600 dark:bg-green-900/30 dark:text-green-400">
+                            <i class="fa-solid fa-building text-xs"></i>
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <h4 class="truncate text-sm font-semibold text-gray-800 dark:text-gray-100">Company Profile</h4>
+                            <p class="truncate text-xs text-gray-500 dark:text-gray-400">Registered name and address</p>
+                        </div>
+                    </div>
+                    <div class="space-y-4">
+                        <div>
+                            <label for="clientName" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Client Name</label>
+                            <input type="text" id="clientName" readonly class="client-field w-full px-3 py-2.5 bg-gray-100 dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-lg text-sm text-gray-400 dark:text-gray-400 outline-none cursor-not-allowed transition">
+                        </div>
+                        <div>
+                            <label for="clientAddress" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Client Address</label>
+                            <input type="text" id="clientAddress" readonly class="client-field w-full px-3 py-2.5 bg-gray-100 dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-lg text-sm text-gray-400 dark:text-gray-400 outline-none cursor-not-allowed transition">
+                        </div>
+                    </div>
                 </div>
 
-                <div>
-                    <label for="clientAddress" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Client Address</label>
-                    <input type="text" id="clientAddress" readonly class="client-field w-full px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-xl text-sm text-gray-400 dark:text-gray-400 outline-none cursor-not-allowed transition">
+                <!-- Contact Details -->
+                <div class="min-w-0 rounded-xl border border-gray-100 dark:border-gray-600 p-5">
+                    <div class="mb-4 flex items-center gap-2.5 border-b border-gray-100 pb-3 dark:border-gray-600">
+                        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-green-50 text-green-600 dark:bg-green-900/30 dark:text-green-400">
+                            <i class="fa-solid fa-phone text-xs"></i>
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <h4 class="truncate text-sm font-semibold text-gray-800 dark:text-gray-100">Contact Details</h4>
+                            <p class="truncate text-xs text-gray-500 dark:text-gray-400">Phone numbers of the company</p>
+                        </div>
+                    </div>
+                    <div class="space-y-4">
+                        <div>
+                            <label for="clientContact" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Client Contact</label>
+                            <input type="text" id="clientContact" readonly class="client-field w-full px-3 py-2.5 bg-gray-100 dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-lg text-sm text-gray-400 dark:text-gray-400 outline-none cursor-not-allowed transition">
+                        </div>
+                        <div>
+                            <label for="alternativeContact" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Alternative Contact</label>
+                            <input type="text" id="alternativeContact" readonly class="client-field w-full px-3 py-2.5 bg-gray-100 dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-lg text-sm text-gray-400 dark:text-gray-400 outline-none cursor-not-allowed transition">
+                        </div>
+                    </div>
                 </div>
 
-                <div>
-                    <label for="clientContact" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Client Contact</label>
-                    <input type="text" id="clientContact" readonly class="client-field w-full px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-xl text-sm text-gray-400 dark:text-gray-400 outline-none cursor-not-allowed transition">
+                <!-- Owner & Contact Person -->
+                <div class="min-w-0 rounded-xl border border-gray-100 dark:border-gray-600 p-5">
+                    <div class="mb-4 flex items-center gap-2.5 border-b border-gray-100 pb-3 dark:border-gray-600">
+                        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-green-50 text-green-600 dark:bg-green-900/30 dark:text-green-400">
+                            <i class="fa-solid fa-user-tie text-xs"></i>
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <h4 class="truncate text-sm font-semibold text-gray-800 dark:text-gray-100">Owner & Contact Person</h4>
+                            <p class="truncate text-xs text-gray-500 dark:text-gray-400">Who to coordinate with</p>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div class="sm:col-span-2">
+                            <label for="clientOwner" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Owner</label>
+                            <input type="text" id="clientOwner" readonly class="client-field w-full px-3 py-2.5 bg-gray-100 dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-lg text-sm text-gray-400 dark:text-gray-400 outline-none cursor-not-allowed transition">
+                        </div>
+                        <div>
+                            <label for="contactPerson" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Contact Person</label>
+                            <input type="text" id="contactPerson" readonly class="client-field w-full px-3 py-2.5 bg-gray-100 dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-lg text-sm text-gray-400 dark:text-gray-400 outline-none cursor-not-allowed transition">
+                        </div>
+                        <div>
+                            <label for="contactPosition" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Contact Position</label>
+                            <input type="text" id="contactPosition" readonly class="client-field w-full px-3 py-2.5 bg-gray-100 dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-lg text-sm text-gray-400 dark:text-gray-400 outline-none cursor-not-allowed transition">
+                        </div>
+                    </div>
                 </div>
 
-                <div>
-                    <label for="alternativeContact" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Alternative Contact</label>
-                    <input type="text" id="alternativeContact" readonly class="client-field w-full px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-xl text-sm text-gray-400 dark:text-gray-400 outline-none cursor-not-allowed transition">
+                <!-- Assistant -->
+                <div class="min-w-0 rounded-xl border border-gray-100 dark:border-gray-600 p-5">
+                    <div class="mb-4 flex items-center gap-2.5 border-b border-gray-100 pb-3 dark:border-gray-600">
+                        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-green-50 text-green-600 dark:bg-green-900/30 dark:text-green-400">
+                            <i class="fa-solid fa-user-group text-xs"></i>
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <h4 class="truncate text-sm font-semibold text-gray-800 dark:text-gray-100">Client Assistant</h4>
+                            <p class="truncate text-xs text-gray-500 dark:text-gray-400">Secondary point of contact</p>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div>
+                            <label for="clientAssistant" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Client Assistant</label>
+                            <input type="text" id="clientAssistant" readonly class="client-field w-full px-3 py-2.5 bg-gray-100 dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-lg text-sm text-gray-400 dark:text-gray-400 outline-none cursor-not-allowed transition">
+                        </div>
+                        <div>
+                            <label for="assistantPosition" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Assistant Position</label>
+                            <input type="text" id="assistantPosition" readonly class="client-field w-full px-3 py-2.5 bg-gray-100 dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-lg text-sm text-gray-400 dark:text-gray-400 outline-none cursor-not-allowed transition">
+                        </div>
+                    </div>
                 </div>
 
-                <div>
-                    <label for="clientOwner" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Owner</label>
-                    <input type="text" id="clientOwner" readonly class="client-field w-full px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-xl text-sm text-gray-400 dark:text-gray-400 outline-none cursor-not-allowed transition">
+                <!-- Permit & Bank -->
+                <div class="min-w-0 rounded-xl border border-gray-100 dark:border-gray-600 p-5 lg:col-span-2">
+                    <div class="mb-4 flex items-center gap-2.5 border-b border-gray-100 pb-3 dark:border-gray-600">
+                        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-green-50 text-green-600 dark:bg-green-900/30 dark:text-green-400">
+                            <i class="fa-solid fa-building-columns text-xs"></i>
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <h4 class="truncate text-sm font-semibold text-gray-800 dark:text-gray-100">Permit & Bank Details</h4>
+                            <p class="truncate text-xs text-gray-500 dark:text-gray-400">Business permit and bank account</p>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                        <div>
+                            <label for="permitNo" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Permit No.</label>
+                            <input type="text" id="permitNo" readonly class="client-field w-full px-3 py-2.5 bg-gray-100 dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-lg text-sm text-gray-400 dark:text-gray-400 outline-none cursor-not-allowed transition">
+                        </div>
+                        <div>
+                            <label for="bankName" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Bank Name</label>
+                            <input type="text" id="bankName" readonly class="client-field w-full px-3 py-2.5 bg-gray-100 dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-lg text-sm text-gray-400 dark:text-gray-400 outline-none cursor-not-allowed transition">
+                        </div>
+                        <div>
+                            <label for="accountNo" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Account No.</label>
+                            <input type="text" id="accountNo" readonly class="client-field w-full px-3 py-2.5 bg-gray-100 dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-lg text-sm text-gray-400 dark:text-gray-400 outline-none cursor-not-allowed transition">
+                        </div>
+                    </div>
                 </div>
 
-                <div>
-                    <label for="contactPerson" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Contact Person</label>
-                    <input type="text" id="contactPerson" readonly class="client-field w-full px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-xl text-sm text-gray-400 dark:text-gray-400 outline-none cursor-not-allowed transition">
-                </div>
-
-                <div>
-                    <label for="contactPosition" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Contact Position</label>
-                    <input type="text" id="contactPosition" readonly class="client-field w-full px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-xl text-sm text-gray-400 dark:text-gray-400 outline-none cursor-not-allowed transition">
-                </div>
-
-                <div>
-                    <label for="clientAssistant" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Client Assistant</label>
-                    <input type="text" id="clientAssistant" readonly class="client-field w-full px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-xl text-sm text-gray-400 dark:text-gray-400 outline-none cursor-not-allowed transition">
-                </div>
-
-                <div>
-                    <label for="assistantPosition" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Assistant Position</label>
-                    <input type="text" id="assistantPosition" readonly class="client-field w-full px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-xl text-sm text-gray-400 dark:text-gray-400 outline-none cursor-not-allowed transition">
-                </div>
-
-                <div>
-                    <label for="permitNo" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Permit No.</label>
-                    <input type="text" id="permitNo" readonly class="client-field w-full px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-xl text-sm text-gray-400 dark:text-gray-400 outline-none cursor-not-allowed transition">
-                </div>
-
-                <div>
-                    <label for="bankName" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Bank Name</label>
-                    <input type="text" id="bankName" readonly class="client-field w-full px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-xl text-sm text-gray-400 dark:text-gray-400 outline-none cursor-not-allowed transition">
-                </div>
-
-                <div>
-                    <label for="accountNo" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Account No.</label>
-                    <input type="text" id="accountNo" readonly class="client-field w-full px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-xl text-sm text-gray-400 dark:text-gray-400 outline-none cursor-not-allowed transition">
-                </div>
             </div>
         </section>
 
@@ -178,7 +243,7 @@
         <!-- COLLAPSIBLE SECTIONS (default CLOSED)        -->
         <!-- ============================================ -->
 
-        <!-- 1. Payroll Configuration -->
+        <!-- 1. Payroll Configuration (GROUPED) -->
         <details class="client-collapsible group bg-white dark:bg-gray-700 rounded-2xl border border-gray-100 dark:border-gray-600 shadow-sm overflow-hidden">
             <summary class="flex items-center justify-between gap-4 px-6 sm:px-8 py-5 cursor-pointer list-none select-none hover:bg-gray-50 dark:hover:bg-gray-600/30 transition-colors">
                 <div class="flex items-center gap-4 min-w-0">
@@ -194,50 +259,87 @@
             </summary>
 
             <div class="px-6 sm:px-8 pb-8">
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                    <div>
-                        <label for="payrollFrequency" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Payroll Frequency / Cutoff</label>
-                        <select id="payrollFrequency" disabled class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
-                            <option value="semi_monthly">Semi-Monthly</option>
-                            <option value="monthly">Monthly</option>
-                            <option value="weekly">Weekly</option>
-                        </select>
+                <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+
+                    <!-- Payroll Schedule -->
+                    <div class="min-w-0 rounded-xl border border-gray-100 dark:border-gray-600 p-5">
+                        <div class="mb-4 flex items-center gap-2.5 border-b border-gray-100 pb-3 dark:border-gray-600">
+                            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-green-50 text-green-600 dark:bg-green-900/30 dark:text-green-400">
+                                <i class="fa-solid fa-calendar-days text-xs"></i>
+                            </span>
+                            <div class="min-w-0 flex-1">
+                                <h4 class="truncate text-sm font-semibold text-gray-800 dark:text-gray-100">Payroll Schedule</h4>
+                                <p class="truncate text-xs text-gray-500 dark:text-gray-400">How often payroll is processed</p>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div>
+                                <label for="payrollFrequency" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Payroll Frequency / Cutoff</label>
+                                <select id="payrollFrequency" disabled class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 text-sm cursor-not-allowed">
+                                    <option value="semi_monthly">Semi-Monthly</option>
+                                    <option value="monthly">Monthly</option>
+                                    <option value="weekly">Weekly</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="workingDaysPerCutoff" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Working Days per Cutoff</label>
+                                <input type="number" id="workingDaysPerCutoff" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 text-sm cursor-not-allowed">
+                            </div>
+                        </div>
                     </div>
 
-                    <div>
-                        <label for="workingDaysPerCutoff" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Working Days per Cutoff</label>
-                        <input type="number" id="workingDaysPerCutoff" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
+                    <!-- Working Days & Hours -->
+                    <div class="min-w-0 rounded-xl border border-gray-100 dark:border-gray-600 p-5">
+                        <div class="mb-4 flex items-center gap-2.5 border-b border-gray-100 pb-3 dark:border-gray-600">
+                            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-green-50 text-green-600 dark:bg-green-900/30 dark:text-green-400">
+                                <i class="fa-solid fa-clock text-xs"></i>
+                            </span>
+                            <div class="min-w-0 flex-1">
+                                <h4 class="truncate text-sm font-semibold text-gray-800 dark:text-gray-100">Working Days & Hours</h4>
+                                <p class="truncate text-xs text-gray-500 dark:text-gray-400">Basis for daily and hourly rates</p>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                            <div>
+                                <label for="workingDaysPerYear" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Days per Year</label>
+                                <input type="number" id="workingDaysPerYear" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 text-sm cursor-not-allowed">
+                            </div>
+                            <div>
+                                <label for="workingDaysPerMonth" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Days per Month</label>
+                                <input type="number" id="workingDaysPerMonth" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 text-sm cursor-not-allowed">
+                            </div>
+                            <div>
+                                <label for="hoursPerDay" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Hours per Day</label>
+                                <input type="number" id="hoursPerDay" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 text-sm cursor-not-allowed">
+                            </div>
+                        </div>
                     </div>
 
-                    <div>
-                        <label for="workingDaysPerYear" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Working Days per Year</label>
-                        <input type="number" id="workingDaysPerYear" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
+                    <!-- 13th Month -->
+                    <div class="min-w-0 rounded-xl border border-gray-100 dark:border-gray-600 p-5 lg:col-span-2">
+                        <div class="mb-4 flex items-center gap-2.5 border-b border-gray-100 pb-3 dark:border-gray-600">
+                            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-green-50 text-green-600 dark:bg-green-900/30 dark:text-green-400">
+                                <i class="fa-solid fa-gift text-xs"></i>
+                            </span>
+                            <div class="min-w-0 flex-1">
+                                <h4 class="truncate text-sm font-semibold text-gray-800 dark:text-gray-100">13th Month Pay</h4>
+                                <p class="truncate text-xs text-gray-500 dark:text-gray-400">13th month is encoded in Earnings</p>
+                            </div>
+                        </div>
+                        <label for="add13thMonthGross" class="flex items-start gap-3 p-4 rounded-xl border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-800 cursor-pointer max-w-xl">
+                            <input type="checkbox" id="add13thMonthGross" disabled class="config-field w-4 h-4 mt-0.5 shrink-0 rounded border-gray-300 text-green-600 focus:ring-green-500 cursor-not-allowed">
+                            <span>
+                                <span class="block text-sm font-medium text-gray-700 dark:text-gray-200">Add 13th Month to Gross Pay</span>
+                                <span class="block text-xs text-gray-500 dark:text-gray-400 mt-1">Include the encoded 13th month amount in the gross pay.</span>
+                            </span>
+                        </label>
                     </div>
 
-                    <div>
-                        <label for="workingDaysPerMonth" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Working Days per Month</label>
-                        <input type="number" id="workingDaysPerMonth" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
-                    </div>
-
-                    <div>
-                        <label for="hoursPerDay" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Hours per Day</label>
-                        <input type="number" id="hoursPerDay" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:bg-gray-600 border-gray-200 dark:border-gray-500 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
-                    </div>
-
-                    <div class="flex items-center gap-3 pt-7">
-                        <input type="checkbox" id="include13thMonth" disabled class="config-field w-4 h-4 rounded border-gray-300 text-green-600 focus:ring-green-500 cursor-not-allowed">
-                        <label for="include13thMonth" class="text-sm font-medium text-gray-700 dark:text-gray-200">Include 13th Month Pay</label>
-                    </div>
-
-                    <div class="flex items-center gap-3 pt-7">
-                        <input type="checkbox" id="add13thMonthGross" disabled class="config-field w-4 h-4 rounded border-gray-300 text-green-600 focus:ring-green-500 cursor-not-allowed">
-                        <label for="add13thMonthGross" class="text-sm font-medium text-gray-700 dark:text-gray-200">Add 13th Month to Gross Pay</label>
-                    </div>
                 </div>
             </div>
         </details>
 
-        <!-- 2. Payroll Rates -->
+        <!-- 2. Payroll Rates (GROUPED) -->
         <details class="client-collapsible group bg-white dark:bg-gray-700 rounded-2xl border border-gray-100 dark:border-gray-600 shadow-sm overflow-hidden">
             <summary class="flex items-center justify-between gap-4 px-6 sm:px-8 py-5 cursor-pointer list-none select-none hover:bg-gray-50 dark:hover:bg-gray-600/30 transition-colors">
                 <div class="flex items-center gap-4 min-w-0">
@@ -253,39 +355,152 @@
             </summary>
 
             <div class="px-6 sm:px-8 pb-8">
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                    <div>
-                        <label for="agencyFeeBasis" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Agency Fee Basis</label>
-                        <select id="agencyFeeBasis" disabled class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
-                            <option value="agency_rate">Agency Rate</option>
-                            <option value="client_charge_per_day">Client Charge per Day</option>
-                        </select>
+                <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+
+                    <!-- Agency Fee -->
+                    <div class="min-w-0 rounded-xl border border-gray-100 dark:border-gray-600 p-5">
+                        <div class="mb-4 flex items-center gap-2.5 border-b border-gray-100 pb-3 dark:border-gray-600">
+                            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-green-50 text-green-600 dark:bg-green-900/30 dark:text-green-400">
+                                <i class="fa-solid fa-handshake text-xs"></i>
+                            </span>
+                            <div class="min-w-0 flex-1">
+                                <h4 class="truncate text-sm font-semibold text-gray-800 dark:text-gray-100">Agency Fee</h4>
+                                <p class="truncate text-xs text-gray-500 dark:text-gray-400">How the agency fee is charged</p>
+                            </div>
+                        </div>
+                        <div class="space-y-4">
+                            <div>
+                                <label for="agencyFeeBasis" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Agency Fee Basis</label>
+                                <select id="agencyFeeBasis" disabled class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 text-sm cursor-not-allowed">
+                                    <option value="agency_rate">Agency Rate</option>
+                                    <option value="client_charge_per_day">Client Charge per Day</option>
+                                </select>
+                            </div>
+                            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <div>
+                                    <label for="agencyRate" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Agency Rate (%)</label>
+                                    <input type="number" id="agencyRate" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 text-sm cursor-not-allowed">
+                                </div>
+                                <div>
+                                    <label for="clientChargePerDay" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Client Charge per Day</label>
+                                    <input type="number" id="clientChargePerDay" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 text-sm cursor-not-allowed">
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
-                    <div>
-                        <label for="agencyRate" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Agency Rate (%)</label>
-                        <input type="number" id="agencyRate" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
+                    <!-- Attendance Charges -->
+                    <div class="min-w-0 rounded-xl border border-gray-100 dark:border-gray-600 p-5">
+                        <div class="mb-4 flex items-center gap-2.5 border-b border-gray-100 pb-3 dark:border-gray-600">
+                            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-green-50 text-green-600 dark:bg-green-900/30 dark:text-green-400">
+                                <i class="fa-solid fa-hourglass-half text-xs"></i>
+                            </span>
+                            <div class="min-w-0 flex-1">
+                                <h4 class="truncate text-sm font-semibold text-gray-800 dark:text-gray-100">Tardiness</h4>
+                                <p class="truncate text-xs text-gray-500 dark:text-gray-400">Rates applied to late attendance</p>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div>
+                                <label for="tardinessRate" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Tardiness Rate</label>
+                                <input type="number" id="tardinessRate" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 text-sm cursor-not-allowed">
+                            </div>
+                            <div>
+                                <label for="lateChargePerMinute" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Late Charge per Minute</label>
+                                <input type="number" id="lateChargePerMinute" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 text-sm cursor-not-allowed">
+                            </div>
+                        </div>
                     </div>
 
-                    <div>
-                        <label for="clientChargePerDay" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Client Charge per Day</label>
-                        <input type="number" id="clientChargePerDay" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
-                    </div>
-
-                    <div>
-                        <label for="tardinessRate" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Tardiness Rate</label>
-                        <input type="number" id="tardinessRate" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:bg-gray-600 border-gray-200 dark:border-gray-500 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
-                    </div>
-
-                    <div>
-                        <label for="lateChargePerMinute" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Late Charge per Minute</label>
-                        <input type="number" id="lateChargePerMinute" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
-                    </div>
                 </div>
             </div>
         </details>
 
-        <!-- 3. Overtime & Premium Rates -->
+        <!-- 3. Overtime & Premium Rates (GROUPED) -->
+        @php
+            // [id, label, code para sa Accounting reference (o null)]
+            $rateGroups = [
+                [
+                    'icon' => 'fa-sun', 'title' => 'Ordinary Day', 'subtitle' => 'Overtime on a regular working day',
+                    'rows' => [
+                        ['regularOvertimeRate', 'Regular OT', null],
+                    ],
+                ],
+                [
+                    'icon' => 'fa-bed', 'title' => 'Rest Day', 'subtitle' => 'Work rendered on a rest day',
+                    'rows' => [
+                        ['restDayRate', 'Rest Day', null],
+                        ['restDayOvertimeRate', 'Rest Day OT', null],
+                    ],
+                ],
+                [
+                    'icon' => 'fa-star', 'title' => 'Special Holiday', 'subtitle' => 'Special non-working holiday',
+                    'rows' => [
+                        ['specialHolidayRate', 'Special Holiday', null],
+                        ['specialHolidayOvertimeRate', 'Special Holiday OT', null],
+                    ],
+                ],
+                [
+                    'icon' => 'fa-star-half-stroke', 'title' => 'Special Holiday + Rest Day', 'subtitle' => 'Special holiday that falls on a rest day',
+                    'rows' => [
+                        ['specialHolidayRestDayRate', 'Special Holiday + Rest Day', null],
+                        ['specialHolidayRestDayOvertimeRate', 'Special Holiday + Rest Day OT', null],
+                    ],
+                ],
+                [
+                    'icon' => 'fa-flag', 'title' => 'Legal Holiday', 'subtitle' => 'Regular holiday',
+                    'rows' => [
+                        ['legalHolidayRate', 'Legal Holiday', null],
+                        ['legalHolidayOvertimeRate', 'Legal Holiday OT', null],
+                    ],
+                ],
+                [
+                    'icon' => 'fa-calendar-check', 'title' => 'Legal Holiday + Rest Day', 'subtitle' => 'Regular holiday that falls on a rest day',
+                    'rows' => [
+                        ['legalHolidayRestDayRate', 'Legal Holiday + Rest Day', null],
+                        ['legalHolidayRestDayOvertimeRate', 'Legal Holiday + Rest Day OT', null],
+                    ],
+                ],
+                [
+                    'icon' => 'fa-moon', 'title' => 'Night Differential: Ordinary Day', 'subtitle' => 'Night shift hours on a regular day',
+                    'rows' => [
+                        ['nightDifferentialRate', 'Night Diff', 'ND'],
+                        ['nightDiffOvertimeRate', 'Night Diff OT', 'ND_OT'],
+                    ],
+                ],
+                [
+                    'icon' => 'fa-moon', 'title' => 'Night Differential: Rest Day', 'subtitle' => 'Night shift hours on a rest day',
+                    'rows' => [
+                        ['restDayNightDiffRate', 'Rest Day ND', 'WDO_ND'],
+                        ['restDayNightDiffOvertimeRate', 'Rest Day ND OT', 'WDO_ND_OT'],
+                    ],
+                ],
+                [
+                    'icon' => 'fa-moon', 'title' => 'Night Differential: Special Holiday', 'subtitle' => 'Night shift hours on a special holiday',
+                    'rows' => [
+                        ['specialHolidayNightDiffRate', 'Special Holiday ND', 'SH_ND'],
+                        ['specialHolidayNightDiffOvertimeRate', 'Special Holiday ND OT', 'SH_NDOT'],
+                        ['specialHolidayRestDayNightDiffRate', 'Special Holiday + Rest Day ND', 'SH_WDO_ND'],
+                    ],
+                ],
+                [
+                    'icon' => 'fa-moon', 'title' => 'Night Differential: Legal Holiday', 'subtitle' => 'Night shift hours on a legal holiday',
+                    'rows' => [
+                        ['legalHolidayNightDiffRate', 'Legal Holiday ND', 'H_ND'],
+                        ['legalHolidayRestDayNightDiffRate', 'Legal Holiday + Rest Day ND', 'LH_WDO_ND'],
+                    ],
+                ],
+                [
+                    'icon' => 'fa-ellipsis', 'title' => 'Others', 'subtitle' => 'Other multipliers',
+                    'rows' => [
+                        ['compensatoryRate', 'Compensatory / CU', 'CU'],
+                    ],
+                ],
+            ];
+
+            $rateInputClass = 'config-field w-full min-w-0 rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 py-2 pl-2 pr-7 text-right text-sm cursor-not-allowed [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none';
+        @endphp
+
         <details class="client-collapsible group bg-white dark:bg-gray-700 rounded-2xl border border-gray-100 dark:border-gray-600 shadow-sm overflow-hidden">
             <summary class="flex items-center justify-between gap-4 px-6 sm:px-8 py-5 cursor-pointer list-none select-none hover:bg-gray-50 dark:hover:bg-gray-600/30 transition-colors">
                 <div class="flex items-center gap-4 min-w-0">
@@ -301,113 +516,42 @@
             </summary>
 
             <div class="px-6 sm:px-8 pb-8">
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                    <div>
-                        <label for="regularOvertimeRate" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Regular OT</label>
-                        <input type="number" id="regularOvertimeRate" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
-                    </div>
+                <p class="mb-6 text-xs text-gray-500 dark:text-gray-400">
+                    Enter the multiplier of the hourly rate. Example: <span class="font-semibold">1.25</span> = 125% of the hourly rate.
+                </p>
 
-                    <div>
-                        <label for="restDayRate" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Rest Day</label>
-                        <input type="number" id="restDayRate" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
-                    </div>
+                <div class="grid grid-cols-1 items-start gap-x-8 gap-y-6 lg:grid-cols-2">
+                    @foreach ($rateGroups as $group)
+                        <div class="min-w-0">
+                            <div class="mb-3 flex items-center gap-2.5 border-b border-gray-100 pb-2 dark:border-gray-600">
+                                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-green-50 text-green-600 dark:bg-green-900/30 dark:text-green-400">
+                                    <i class="fa-solid {{ $group['icon'] }} text-xs"></i>
+                                </span>
+                                <div class="min-w-0 flex-1">
+                                    <h4 class="truncate text-sm font-semibold text-gray-800 dark:text-gray-100">{{ $group['title'] }}</h4>
+                                    <p class="truncate text-xs text-gray-500 dark:text-gray-400">{{ $group['subtitle'] }}</p>
+                                </div>
+                            </div>
 
-                    <div>
-                        <label for="restDayOvertimeRate" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Rest Day OT</label>
-                        <input type="number" id="restDayOvertimeRate" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
-                    </div>
+                            <div class="space-y-2.5">
+                                @foreach ($group['rows'] as [$inputId, $label, $code])
+                                    <div class="grid grid-cols-[minmax(0,1fr)_112px] items-center gap-3">
+                                        <label for="{{ $inputId }}" title="{{ $label }}{{ $code ? " ({$code})" : '' }}" class="min-w-0 text-sm text-gray-600 dark:text-gray-300">
+                                            <span class="block truncate">{{ $label }}</span>
+                                            @if ($code)
+                                                <span class="block text-[10px] uppercase tracking-wide text-gray-400 dark:text-gray-500">{{ $code }}</span>
+                                            @endif
+                                        </label>
 
-                    <div>
-                        <label for="specialHolidayRate" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Special Holiday</label>
-                        <input type="number" id="specialHolidayRate" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
-                    </div>
-
-                    <div>
-                        <label for="legalHolidayRate" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Legal Holiday</label>
-                        <input type="number" id="legalHolidayRate" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
-                    </div>
-
-                    <div>
-                        <label for="nightDifferentialRate" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Night Diff</label>
-                        <input type="number" id="nightDifferentialRate" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
-                    </div>
-
-                    <div>
-                        <label for="specialHolidayOvertimeRate" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Special Holiday OT</label>
-                        <input type="number" id="specialHolidayOvertimeRate" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
-                    </div>
-
-                    <div>
-                        <label for="specialHolidayRestDayRate" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Special Holiday + Rest Day</label>
-                        <input type="number" id="specialHolidayRestDayRate" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
-                    </div>
-
-                    <div>
-                        <label for="specialHolidayRestDayOvertimeRate" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Special Holiday + Rest Day OT</label>
-                        <input type="number" id="specialHolidayRestDayOvertimeRate" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
-                    </div>
-
-                    <div>
-                        <label for="legalHolidayOvertimeRate" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Legal Holiday OT</label>
-                        <input type="number" id="legalHolidayOvertimeRate" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
-                    </div>
-
-                    <div>
-                        <label for="legalHolidayRestDayRate" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Legal Holiday + Rest Day</label>
-                        <input type="number" id="legalHolidayRestDayRate" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
-                    </div>
-
-                    <div>
-                        <label for="legalHolidayRestDayOvertimeRate" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Legal Holiday + Rest Day OT</label>
-                        <input type="number" id="legalHolidayRestDayOvertimeRate" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
-                    </div>
-
-                    <!-- ===== 8 NEW: Night Differential / Premium combos (decimal, no placeholder) ===== -->
-
-            <div>
-                <label for="legalHolidayNightDiffRate" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Legal Holiday ND (H_ND)</label>
-                <input type="number" id="legalHolidayNightDiffRate" min="0" step="0.001" readonly class="config-field w-full rounded-lg border border-dashed border-amber-300 dark:border-amber-700 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
-            </div>
-
-            <div>
-                <label for="specialHolidayNightDiffRate" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Special Holiday ND (SH_ND)</label>
-                <input type="number" id="specialHolidayNightDiffRate" min="0" step="0.001" readonly class="config-field w-full rounded-lg border border-dashed border-amber-300 dark:border-amber-700 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
-            </div>
-
-            <div>
-                <label for="restDayNightDiffOvertimeRate" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Rest Day ND OT (WDO_ND_OT)</label>
-                <input type="number" id="restDayNightDiffOvertimeRate" min="0" step="0.001" readonly class="config-field w-full rounded-lg border border-dashed border-amber-300 dark:border-amber-700 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
-            </div>
-
-            <div>
-                <label for="restDayNightDiffRate" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Rest Day ND (WDO_ND)</label>
-                <input type="number" id="restDayNightDiffRate" min="0" step="0.001" readonly class="config-field w-full rounded-lg border border-dashed border-amber-300 dark:border-amber-700 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
-            </div>
-
-            <div>
-                <label for="nightDiffOvertimeRate" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Night Diff OT (ND_OT)</label>
-                <input type="number" id="nightDiffOvertimeRate" min="0" step="0.001" readonly class="config-field w-full rounded-lg border border-dashed border-amber-300 dark:border-amber-700 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
-            </div>
-
-            <div>
-                <label for="specialHolidayRestDayNightDiffRate" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Special Holiday + Rest Day ND (SH_WDO_ND)</label>
-                <input type="number" id="specialHolidayRestDayNightDiffRate" min="0" step="0.001" readonly class="config-field w-full rounded-lg border border-dashed border-amber-300 dark:border-amber-700 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
-            </div>
-
-            <div>
-                <label for="legalHolidayRestDayNightDiffRate" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Legal Holiday + Rest Day ND (LH_WDO_ND)</label>
-                <input type="number" id="legalHolidayRestDayNightDiffRate" min="0" step="0.001" readonly class="config-field w-full rounded-lg border border-dashed border-amber-300 dark:border-amber-700 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
-            </div>
-
-            <div>
-                <label for="specialHolidayNightDiffOvertimeRate" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Special Holiday ND OT (SH_NDOT)</label>
-                <input type="number" id="specialHolidayNightDiffOvertimeRate" min="0" step="0.001" readonly class="config-field w-full rounded-lg border border-dashed border-amber-300 dark:border-amber-700 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
-            </div>
-
-            <div>
-                <label for="compensatoryRate" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Compensatory / CU</label>
-                <input type="number" id="compensatoryRate" min="0" step="0.001" readonly class="config-field w-full rounded-lg border border-dashed border-amber-300 dark:border-amber-700 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
-            </div>
+                                        <div class="relative min-w-0">
+                                            <input type="number" id="{{ $inputId }}" min="0" step="0.0001" readonly class="{{ $rateInputClass }}">
+                                            <span class="pointer-events-none absolute inset-y-0 right-2 flex items-center text-[10px] text-gray-400 dark:text-gray-500">×</span>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             </div>
         </details>
@@ -421,7 +565,7 @@
                     </div>
                     <div class="min-w-0">
                         <h2 class="text-lg font-semibold text-gray-800 dark:text-gray-100">Statutory Deductions</h2>
-                        <p class="text-sm text-gray-500 dark:text-gray-300 mt-1">Configure government deductions, add-ons, and tax treatment.</p>
+                        <p class="text-sm text-gray-500 dark:text-gray-300 mt-1">Configure government deductions, schedule, add-ons, and tax treatment.</p>
                     </div>
                 </div>
                 <i class="fa-solid fa-chevron-down text-gray-400 transition-transform duration-200 group-open:rotate-180 shrink-0"></i>
@@ -464,22 +608,44 @@
                 <div class="mt-7">
                     <div class="mb-4">
                         <h4 class="text-sm font-semibold text-gray-700 dark:text-gray-200">Government Contributions</h4>
-                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Configure contribution withholding and client-specific add-ons.</p>
+                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Configure contribution withholding, deduction schedule, and client-specific add-ons.</p>
                     </div>
 
+                    <!-- ✅ FIX: Grid wrapper para sa 3 contribution cards -->
                     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+
+                        <!-- SSS -->
                         <div class="p-4 rounded-xl border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-800">
                             <label for="withholdSSS" class="flex items-center gap-3 cursor-pointer">
                                 <input type="checkbox" id="withholdSSS" disabled class="config-field w-4 h-4 shrink-0 rounded border-gray-300 text-green-600 focus:ring-green-500 cursor-not-allowed">
                                 <span class="text-sm font-medium text-gray-700 dark:text-gray-200">Withhold SSS</span>
                             </label>
 
+                            <!-- NEW: Set SSS to Basic Pay -->
+                            <label for="sssBasisBasicPay" class="mt-4 flex items-start gap-3 cursor-pointer">
+                                <input type="checkbox" id="sssBasisBasicPay" disabled class="config-field w-4 h-4 mt-0.5 shrink-0 rounded border-gray-300 text-green-600 focus:ring-green-500 cursor-not-allowed">
+                                <span>
+                                    <span class="block text-sm font-medium text-gray-700 dark:text-gray-200">Set SSS to Basic Pay</span>
+                                    <span class="block text-xs text-gray-500 dark:text-gray-400 mt-0.5">Use basic pay (days worked only) instead of gross pay as the SSS bracket basis.</span>
+                                </span>
+                            </label>
+
+                            <div class="mt-4">
+                                <label for="sssDeductionSchedule" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">SSS Deduction Schedule</label>
+                                <select id="sssDeductionSchedule" disabled class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
+                                    <option value="both">Both Cutoff</option>
+                                    <option value="first">First Cutoff</option>
+                                    <option value="last">Last Cutoff</option>
+                                </select>
+                            </div>
+
                             <div class="mt-4">
                                 <label for="sssAddOn" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">SSS Add-On</label>
-                                <input type="number" id="sssAddOn" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
+                                <input type="number" id="sssAddOn" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
                             </div>
                         </div>
 
+                        <!-- PhilHealth -->
                         <div class="p-4 rounded-xl border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-800">
                             <label for="withholdPhilHealth" class="flex items-center gap-3 cursor-pointer">
                                 <input type="checkbox" id="withholdPhilHealth" disabled class="config-field w-4 h-4 shrink-0 rounded border-gray-300 text-green-600 focus:ring-green-500 cursor-not-allowed">
@@ -487,11 +653,21 @@
                             </label>
 
                             <div class="mt-4">
+                                <label for="philhealthDeductionSchedule" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">PhilHealth Deduction Schedule</label>
+                                <select id="philhealthDeductionSchedule" disabled class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
+                                    <option value="both">Both Cutoff</option>
+                                    <option value="first">First Cutoff</option>
+                                    <option value="last">Last Cutoff</option>
+                                </select>
+                            </div>
+
+                            <div class="mt-4">
                                 <label for="philHealthAddOn" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">PhilHealth Add-On</label>
-                                <input type="number" id="philHealthAddOn" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
+                                <input type="number" id="philHealthAddOn" min="0" step="0.01" readonly class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
                             </div>
                         </div>
 
+                        <!-- Pag-IBIG -->
                         <div class="p-4 rounded-xl border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-800">
                             <label for="withholdPagibig" class="flex items-center gap-3 cursor-pointer">
                                 <input type="checkbox" id="withholdPagibig" disabled class="config-field w-4 h-4 shrink-0 rounded border-gray-300 text-green-600 focus:ring-green-500 cursor-not-allowed">
@@ -499,20 +675,21 @@
                             </label>
 
                             <div class="mt-4">
+                                <label for="pagibigDeductionSchedule" class="block text-xs font-medium text-gray-500 dark:text-gray-300 mb-1.5">Pag-IBIG Deduction Schedule</label>
+                                <select id="pagibigDeductionSchedule" disabled class="config-field w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-400 px-3 py-2.5 cursor-not-allowed">
+                                    <option value="both">Both Cutoff</option>
+                                    <option value="first">First Cutoff</option>
+                                    <option value="last">Last Cutoff</option>
+                                </select>
+                            </div>
+
+                            <div class="mt-4">
                                 <p class="text-xs text-gray-500 dark:text-gray-400">Government contribution is applied according to the configured payroll rules.</p>
                             </div>
                         </div>
-                    </div>
 
-                    <div class="mt-4">
-                        <label for="halfSSS" class="flex items-start gap-3 p-4 rounded-xl border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-800 cursor-pointer max-w-xl">
-                            <input type="checkbox" id="halfSSS" disabled class="config-field w-4 h-4 mt-0.5 shrink-0 rounded border-gray-300 text-green-600 focus:ring-green-500 cursor-not-allowed">
-                            <span>
-                                <span class="block text-sm font-medium text-gray-700 dark:text-gray-200">Half SSS</span>
-                                <span class="block text-xs text-gray-500 dark:text-gray-400 mt-1">Apply half SSS for monthly-basis employees only.</span>
-                            </span>
-                        </label>
                     </div>
+                    <!-- ✅ END FIX -->
                 </div>
             </div>
         </details>

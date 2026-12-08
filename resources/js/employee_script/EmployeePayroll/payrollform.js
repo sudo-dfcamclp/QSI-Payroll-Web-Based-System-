@@ -782,6 +782,8 @@ function renderPreviews(result) {
 
     // ✅ ENTER = lipat sa susunod na number input (Shift+Enter = nakaraan).
     // Nilalaktawan ang disabled/readonly (hal. SSS/Tax na naka-check) at ang nakatagong field.
+    // ✅ Sa PINAKAHULING field, ang Enter ay lilipat ang focus sa "Save Payroll" button.
+    //    Pindutin ulit ang Enter para mag-save (dalawang hakbang para iwas aksidenteng save).
     panel.addEventListener('keydown', event => {
       if (event.key !== 'Enter' || event.isComposing) return;
       const target = event.target;
@@ -800,6 +802,15 @@ function renderPreviews(result) {
       if (next) {
         next.focus();
         next.select();
+        return;
+      }
+
+      // Walang susunod na field: kung pasulong (hindi Shift) at nasa dulo na, pumunta sa Save button.
+      if (!event.shiftKey) {
+        const saveBtn = get('payrollSaveButton');
+        if (saveBtn && !saveBtn.disabled) {
+          saveBtn.focus();
+        }
       }
     });
 

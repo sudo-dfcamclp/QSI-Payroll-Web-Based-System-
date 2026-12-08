@@ -53,15 +53,19 @@ class ClientPayrollConfig extends Model
         'nd_legal_rest_day_rate',
         'nd_special_holiday_ot_rate',
 
-        // ===== Statutory / Tax =====
+         // ===== Statutory / Tax =====
         'withhold_tax',
         'use_fixed_rate_for_tax',
         'withhold_sss',
         'half_sss_monthly_basis',
         'sss_add_on',
+        'sss_basis_basic_pay', // NEW: Set SSS to Basic Pay (0/1)
+        'sss_deduction_schedule',
         'withhold_philhealth',
         'philhealth_add_on',
+        'philhealth_deduction_schedule',
         'withhold_pagibig',
+        'pagibig_deduction_schedule',
         'exclude_sss_pagibig_from_tax',
 
         // ===== Billing / Admin =====
@@ -92,13 +96,13 @@ class ClientPayrollConfig extends Model
         'hours_per_day' => 'decimal:2',
         'include_13th_month_pay' => 'boolean',
         'add_13th_month_to_gross_pay' => 'boolean',
-        'agency_rate' => 'decimal:4', // <--- Inayos (8,4 sa DB)
+        'agency_rate' => 'decimal:4',
         'client_charge_per_day' => 'decimal:2',
-        'tardiness_rate' => 'decimal:4', // <--- Inayos
+        'tardiness_rate' => 'decimal:4',
         'late_charge_per_minute' => 'decimal:2',
 
         // ===== Base OT / Premium =====
-        'regular_overtime_rate' => 'decimal:4', // <--- Palitan lahat ng ito
+        'regular_overtime_rate' => 'decimal:4',
         'rest_day_rate' => 'decimal:4',
         'rest_day_overtime_rate' => 'decimal:4',
         'special_holiday_rate' => 'decimal:4',
@@ -112,17 +116,17 @@ class ClientPayrollConfig extends Model
         'legal_holiday_rest_day_overtime_rate' => 'decimal:4',
 
         // ===== NEW: OT without premium =====
-        'ot_without_premium_rate' => 'decimal:2', // Naka 8,2 sa DB
+        'ot_without_premium_rate' => 'decimal:2',
 
         // ===== NEW: 8 ND combos =====
         'nd_legal_holiday_rate' => 'decimal:4',
         'nd_special_holiday_rate' => 'decimal:4',
-        'nd_rest_day_ot_rate' => 'decimal:4',      // <--- Ito yung 1.859
+        'nd_rest_day_ot_rate' => 'decimal:4',
         'nd_rest_day_rate' => 'decimal:4',
-        'nd_overtime_rate' => 'decimal:4',         // <--- Ito yung 1.375
+        'nd_overtime_rate' => 'decimal:4',
         'nd_special_rest_day_rate' => 'decimal:4',
         'nd_legal_rest_day_rate' => 'decimal:4',
-        'nd_special_holiday_ot_rate' => 'decimal:4', // <--- Ito yung isa pang 1.859
+        'nd_special_holiday_ot_rate' => 'decimal:4',
 
         // ===== Statutory / Tax =====
         'withhold_tax' => 'boolean',
@@ -130,6 +134,7 @@ class ClientPayrollConfig extends Model
         'withhold_sss' => 'boolean',
         'half_sss_monthly_basis' => 'boolean',
         'sss_add_on' => 'decimal:2',
+        'sss_basis_basic_pay' => 'boolean', // NEW
         'withhold_philhealth' => 'boolean',
         'philhealth_add_on' => 'decimal:2',
         'withhold_pagibig' => 'boolean',
@@ -137,10 +142,10 @@ class ClientPayrollConfig extends Model
 
         // ===== Billing / Admin =====
         'admin_fee' => 'decimal:2',
-        'vat' => 'decimal:4', // <--- Inayos
+        'vat' => 'decimal:4',
         'meal_on_bill' => 'boolean',
         'vale_on_bill' => 'boolean',
-        'severance_pay' => 'boolean', // Actually tinyint(1) ito sa DB mo, hindi decimal
+        'severance_pay' => 'boolean',
 
         // ===== Legacy ECOLA =====
         'ecola_allowance_payment' => 'decimal:2',

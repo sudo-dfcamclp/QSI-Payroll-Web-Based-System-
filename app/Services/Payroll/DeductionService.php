@@ -45,13 +45,46 @@ class DeductionService
 
         $cutoffs = max(1, (int) ($ctx['cutoffs'] ?? 1));
 
+        // ============================================================
+        // DEDUCTION SCHEDULE (both / first / last) PER CONTRIBUTION
+        // ============================================================
+        $sssSched        = $this->resolveSchedule($config->sss_deduction_schedule ?? null, $period, $cutoffs);
+        $philhealthSched = $this->resolveSchedule($config->philhealth_deduction_schedule ?? null, $period, $cutoffs);
+        $pagibigSched    = $this->resolveSchedule($config->pagibig_deduction_schedule ?? null, $period, $cutoffs);
+
         // ==========================================
         // 1. SSS — DYNAMIC (auto-compute when CHECKED)
+        // ------------------------------------------------------------
+        // Basis priority:
+        //   1. "Set SSS to Basic Pay" (sss_basis_basic_pay = 1):
+        //        basic pay lang (days worked lang, walang OT/premium/allowance)
+        //        — sa KAHIT ANONG schedule (both / first / last)
+        //   2. Single-cutoff mode (first/last) na hindi naka-check ang basic pay:
+        //        buwanang sahod (monthly_rate)
+        //   3. Default: gross pay
         // ==========================================
-        if ($sssChecked && empty($overrides['sss'])) {
-            $sssBasis = !empty($config->sss_basis_basic_pay) ? $basicPay : $grossPay;
+        if ($sssChecked && $sssSched['applies'] && empty($overrides['sss'])) {
+            $useBasicPay = !empty($config->sss_basis_basic_pay);
 
-            $sssBracket = PayrollSssConfig::query()
+            if ($useBasicPay) {
+                $sssBasis  = max(0, $basicPay);
+                $sssSource = 'basic_pay';
+            } elseif ($sssSched['single']) {
+                $sssBasis  = $this->monthlyBasis($rate, $grossPay, $cutoffs);
+                $sssSource = ((float) ($rate->monthly_rate ?? 0)) > 0
+                    ? 'monthly_rate'
+                    : 'gross_pay_x_cutoffs';
+            } else {
+                $sssBasis  = $grossPay;
+                $sssSource = 'gross_pay';
+            }
+
+            $result['debug']['sss_basis'] = [
+                'amount' => round($sssBasis, 2),
+                'source' => $sssSource,
+            ];
+
+            $sssBracket = PayrollSSSConfig::query()
                 ->where('is_active', true)
                 ->where('min_wage', '<=', $sssBasis)
                 ->where(fn($q) => $q->whereNull('max_wage')->orWhere('max_wage', '>=', $sssBasis))
@@ -62,19 +95,16 @@ class DeductionService
 
             if ($sssBracket) {
                 $sssAddOn = (float) ($config->sss_add_on ?? 0);
+                $d = $sssSched['divisor'];
 
-                $ee = (float) $sssBracket->ee_share + $sssAddOn;
-                $erBase = (float) $sssBracket->er_share;
-                $ecc = (float) $sssBracket->ec_share;
+                $ee     = ((float) $sssBracket->ee_share + $sssAddOn) / $d;
+                $erBase = (float) $sssBracket->er_share / $d;
+                $ecc    = (float) $sssBracket->ec_share / $d;
 
-                $ee = $ee / $cutoffs;
-                $erBase = $erBase / $cutoffs;
-                $ecc = $ecc / $cutoffs;
-
-                $result['sss_ee'] = $this->money($ee);
+                $result['sss_ee']      = $this->money($ee);
                 $result['sss_er_base'] = $this->money($erBase);
-                $result['ecc_er'] = $this->money($ecc);
-                $result['sss_er'] = $this->money($erBase + $ecc);
+                $result['ecc_er']      = $this->money($ecc);
+                $result['sss_er']      = $this->money($erBase + $ecc);
             } else {
                 $this->warnings[] = "SSS bracket not found for basis {$sssBasis} on {$periodDate}.";
             }
@@ -93,7 +123,7 @@ class DeductionService
         // `pagibig_config` row so historical payroll (backpay, late
         // runs) always uses the MFS that was in effect for that period.
         // ==========================================
-        if ($pagibigEnabled && empty($overrides['pagibig'])) {
+        if ($pagibigEnabled && $pagibigSched['applies'] && empty($overrides['pagibig'])) {
             // 1. Monthly basis
             $pagibigBasis = max(0, (float) $rate->monthly_rate);
 
@@ -121,9 +151,10 @@ class DeductionService
                 $pagibigMfs = (float) ($bracket->mfs ?? 10000);
                 $pagibigBasis = min($pagibigBasis, $pagibigMfs);
 
-                // 5. Percentage computation
-                $ee = $this->money(($pagibigBasis * (float) $bracket->pagibig_ee) / $cutoffs);
-                $er = $this->money(($pagibigBasis * (float) $bracket->pagibig_er) / $cutoffs);
+                // 5. Percentage computation (divisor depende sa schedule)
+                $d  = $pagibigSched['divisor'];
+                $ee = $this->money(($pagibigBasis * (float) $bracket->pagibig_ee) / $d);
+                $er = $this->money(($pagibigBasis * (float) $bracket->pagibig_er) / $d);
 
                 // 6. Legacy 0.02 ER workaround (kept)
                 if (number_format($er, 2, '.', '') === '0.02') {
@@ -146,8 +177,11 @@ class DeductionService
         // ==========================================
         // 3. PHILHEALTH — DYNAMIC (auto-compute when CHECKED)
         // ==========================================
-        if ($philhealthChecked && empty($overrides['philhealth'])) {
-            $contributionBase = max(0, $grossPay + $absentDeduction + $tardinessDeduction);
+        if ($philhealthChecked && $philhealthSched['applies'] && empty($overrides['philhealth'])) {
+            // Single-cutoff mode: buwanang sahod ang base, hindi gross ng cutoff.
+            $contributionBase = $philhealthSched['single']
+                ? $this->monthlyBasis($rate, $grossPay, $cutoffs)
+                : max(0, $grossPay + $absentDeduction + $tardinessDeduction);
 
             if ($contributionBase > 0) {
                 $cfg = PayrollPhilhealthConfig::query()
@@ -187,8 +221,8 @@ class DeductionService
                         $er    = min($er, $max);
                     }
 
-                    $ee = round($ee / $cutoffs, 2);
-                    $er = round($er / $cutoffs, 2);
+                    $ee = round($ee / $philhealthSched['divisor'], 2);
+                    $er = round($er / $philhealthSched['divisor'], 2);
 
                     if ($ee > 0 && !empty($config->philhealth_add_on)) {
                         $ee += (float) $config->philhealth_add_on;
@@ -227,6 +261,31 @@ class DeductionService
     // ============================================================
     // HELPERS
     // ============================================================
+
+    /**
+     * both  → kakaltas sa bawat cutoff, hinati sa bilang ng cutoff (dating asal)
+     * first → buong buwanang halaga, first cutoff lang
+     * last  → buong buwanang halaga, last cutoff lang
+     *
+     * @return array{applies: bool, divisor: int, single: bool}
+     */
+    private function resolveSchedule(?string $schedule, $period, int $cutoffs): array
+    {
+        $cutoffNo = (int) ($period->cutoff_no ?? 1);
+
+        return match (strtolower(trim((string) $schedule))) {
+            'first' => ['applies' => $cutoffNo === 1,        'divisor' => 1,        'single' => true],
+            'last'  => ['applies' => $cutoffNo === $cutoffs, 'divisor' => 1,        'single' => true],
+            default => ['applies' => true,                   'divisor' => $cutoffs, 'single' => false],
+        };
+    }
+
+    // Buwanang basis kapag isang beses lang kakaltas
+    private function monthlyBasis($rate, float $grossPay, int $cutoffs): float
+    {
+        $monthly = (float) ($rate->monthly_rate ?? 0);
+        return $monthly > 0 ? $monthly : $grossPay * $cutoffs; // fallback na pagtantiya
+    }
 
     private function resolveSwitch(?bool $runSwitch, $configFlag): bool
     {

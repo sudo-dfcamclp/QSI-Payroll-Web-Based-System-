@@ -304,6 +304,10 @@ class PayrollReportService
 
         $this->autoFitColumnWidths($sheet, $dataStartRow, $lastDataRow, $totalRow);
 
+        // ✅ Itago (hide) ang mga column na puro 0 / walang laman.
+        // Kasama pa rin sila sa file at sa mga formula; naka-hide lang sa Excel.
+        $this->hideEmptyColumns($sheet, $dataStartRow, $lastDataRow);
+
         // Signatories
         $sigRow = $totalRow + 4;
         $signatories = [
@@ -325,7 +329,8 @@ class PayrollReportService
         $sheet->getPageSetup()->setFitToWidth(1);
         $sheet->getPageSetup()->setFitToHeight(0);
         $sheet->getPageSetup()->setPrintArea("A1:{$lastColLetter}" . ($sigRow + 2));
-        $sheet->setShowGridlines(false);
+        // ✅ Ipakita ang gridlines (cell lines) sa buong sheet, kasama ang walang laman na area
+        $sheet->setShowGridlines(true);
 
         return $spreadsheet;
     }
@@ -383,6 +388,97 @@ class PayrollReportService
 
         foreach ($sheet->getRowDimensions() as $rowDimension) {
             $rowDimension->setRowHeight(-1);
+        }
+    }
+
+    /**
+     * Mga column na laging nakikita kahit puro 0 / walang laman.
+     */
+    private array $alwaysVisibleColumns = [
+        'employee_name',
+        'daily_rate',
+        'basic_pay',
+        'gross_pay',
+        'total_deduction',
+        'net_pay',
+    ];
+
+    /**
+     * Mga column na magkakadikit ang merged header. Itatago lang sila
+     * kapag LAHAT ng column sa grupo ay walang laman.
+     */
+    private array $linkedColumns = [
+        ['agency_charge', 'total_charges_calc'],
+    ];
+
+    /**
+     * Itago ang mga column na puro 0 (numeric) o puro blank (text) sa lahat ng data row.
+     * Hindi ito nagtatanggal ng column, kaya buo pa rin ang data at mga formula.
+     */
+    private function hideEmptyColumns($sheet, int $dataStartRow, int $lastDataRow): void
+    {
+        // 1. Alamin kung alin ang walang laman, kada column.
+        $emptyByKey = [];
+
+        foreach ($this->columnConfig as $index => $config) {
+            $colLetter = $this->getColumnLetter($index + 1);
+            $isText = ($config['type'] === 'text');
+            $isEmpty = true;
+
+            for ($row = $dataStartRow; $row <= $lastDataRow; $row++) {
+                $cell = $sheet->getCell("{$colLetter}{$row}");
+                $value = $cell->getValue();
+
+                if (is_string($value) && str_starts_with($value, '=')) {
+                    $value = $cell->getCalculatedValue();
+                }
+
+                if ($isText) {
+                    if (trim((string) $value) !== '') {
+                        $isEmpty = false;
+                        break;
+                    }
+                } elseif (abs((float) $value) > 0.00001) {
+                    $isEmpty = false;
+                    break;
+                }
+            }
+
+            $emptyByKey[$config['key']] = $isEmpty;
+        }
+
+        // 2. Ang grupo (Mandatory / Employer) ay itatago lang kapag walang laman ang LAHAT.
+        $groups = [];
+        foreach ($this->columnConfig as $config) {
+            if (!empty($config['group'])) {
+                $groups[$config['group']][] = $config['key'];
+            }
+        }
+        foreach ($groups as $keys) {
+            $allEmpty = !in_array(false, array_map(fn ($k) => $emptyByKey[$k], $keys), true);
+            foreach ($keys as $k) {
+                $emptyByKey[$k] = $allEmpty;
+            }
+        }
+
+        // 3. Magkakadikit na merged header: itatago lang kapag walang laman ang lahat.
+        foreach ($this->linkedColumns as $keys) {
+            $allEmpty = !in_array(false, array_map(fn ($k) => $emptyByKey[$k] ?? true, $keys), true);
+            foreach ($keys as $k) {
+                $emptyByKey[$k] = $allEmpty;
+            }
+        }
+
+        // 4. I-hide.
+        foreach ($this->columnConfig as $index => $config) {
+            if (in_array($config['key'], $this->alwaysVisibleColumns, true)) {
+                continue;
+            }
+
+            if ($emptyByKey[$config['key']] ?? false) {
+                $colLetter = $this->getColumnLetter($index + 1);
+                $sheet->getColumnDimension($colLetter)->setVisible(false);
+            }
         }
     }
 

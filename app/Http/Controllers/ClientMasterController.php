@@ -160,10 +160,14 @@ class ClientMasterController extends Controller
             'payroll_config.withhold_sss' => 'nullable|boolean',
             'payroll_config.half_sss_monthly_basis' => 'nullable|boolean',
             'payroll_config.sss_add_on' => 'nullable|numeric',
+            'payroll_config.sss_basis_basic_pay' => 'nullable|boolean', // NEW: Set SSS to Basic Pay
             'payroll_config.withhold_philhealth' => 'nullable|boolean',
             'payroll_config.philhealth_add_on' => 'nullable|numeric',
             'payroll_config.withhold_pagibig' => 'nullable|boolean',
             'payroll_config.exclude_sss_pagibig_from_tax' => 'nullable|boolean',
+            'payroll_config.sss_deduction_schedule' => 'nullable|in:both,first,last',
+            'payroll_config.philhealth_deduction_schedule' => 'nullable|in:both,first,last',
+            'payroll_config.pagibig_deduction_schedule' => 'nullable|in:both,first,last',
             'payroll_config.admin_fee' => 'nullable|numeric',
             'payroll_config.vat' => 'nullable|numeric',
             'payroll_config.vat_reference' => 'nullable|string|max:100',
@@ -196,6 +200,7 @@ class ClientMasterController extends Controller
             $configData = $validated['payroll_config'] ?? [];
             $configData['payroll_frequency'] = $this->normalizePayrollFrequency($configData['payroll_frequency'] ?? 'semi_monthly');
             $configData['severance_pay'] = $configData['severance_pay'] ?? 0;
+            $configData['sss_basis_basic_pay'] = $configData['sss_basis_basic_pay'] ?? 0;
 
             if ($client) {
                 $client->update($clientData);

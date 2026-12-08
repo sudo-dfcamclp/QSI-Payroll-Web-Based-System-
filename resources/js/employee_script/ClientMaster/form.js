@@ -27,6 +27,14 @@ const inputClasses = {
     ]
 };
 
+// Mga dropdown ng deduction schedule (both | first | last)
+const SCHEDULE_KEYS = [
+    'sss_deduction_schedule',
+    'philhealth_deduction_schedule',
+    'pagibig_deduction_schedule'
+];
+const SCHEDULE_VALUES = ['both', 'first', 'last'];
+
 export function setFieldState(ctx, enabled) {
     Object.values(ctx.allFields).forEach(field => {
         if (!field) return;
@@ -34,11 +42,30 @@ export function setFieldState(ctx, enabled) {
         const isCheckbox = field.type === 'checkbox';
         const isSelect = field.tagName === 'SELECT';
 
-        if (isCheckbox || isSelect) {
+        if (isCheckbox) {
             field.disabled = !enabled;
             field.classList.toggle('cursor-pointer', enabled);
             field.classList.toggle('cursor-not-allowed', !enabled);
             field.classList.toggle('opacity-60', !enabled);
+            return;
+        }
+
+        if (isSelect) {
+            field.disabled = !enabled;
+
+            field.classList.remove(
+                ...inputClasses.normal,
+                ...inputClasses.disabled,
+                'cursor-pointer',
+                'opacity-60'
+            );
+            field.classList.add(...(enabled ? inputClasses.normal : inputClasses.disabled));
+
+            // Ang dropdown ay pointer, hindi text cursor, kapag enabled
+            if (enabled) {
+                field.classList.remove('cursor-text');
+                field.classList.add('cursor-pointer');
+            }
             return;
         }
 
@@ -192,10 +219,13 @@ export function setFormData(ctx, data = {}) {
             }
         }
 
-        // 🔑 FIX: I-format ang date value para sa <input type="date">
+        // Default 'both' kapag walang valid na value (null / lumang record)
+        if (SCHEDULE_KEYS.includes(key) && !SCHEDULE_VALUES.includes(value)) {
+            value = 'both';
+        }
+
+        // I-format ang date value para sa <input type="date">
         if (field.type === 'date' && value) {
-            // Kukunin lang ang unang 10 characters (YYYY-MM-DD)
-            // Mula sa "2019-03-25T00:00:00.000000Z" → "2019-03-25"
             value = String(value).split('T')[0];
         }
 
@@ -237,6 +267,10 @@ export function clearFormData(ctx) {
     if (ctx.configFields.salary_release) {
         ctx.configFields.salary_release.value = 'Not configured';
     }
+
+    SCHEDULE_KEYS.forEach(key => {
+        if (ctx.configFields[key]) ctx.configFields[key].value = 'both';
+    });
 }
 
 export function saveOriginalData(ctx) {
