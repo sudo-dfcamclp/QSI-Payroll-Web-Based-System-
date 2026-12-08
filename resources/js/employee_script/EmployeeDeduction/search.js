@@ -1,7 +1,8 @@
+// resources/js/employee_script/EmployeeDeduction/search.js
 
 import { state } from './state.js';
 
-import { loadClients } from './clients.js';
+import { loadClients, searchAllEmployees } from './clients.js';
 import { loadEmployees } from './employees.js';
 
 export function initSearch(panel) {
@@ -16,6 +17,7 @@ export function initSearch(panel) {
         const value = searchInput.value.trim();
 
         if (state.selectedClientId) {
+            // May selected client → search sa loob ng client na iyon
             state.employeeSearchTimeout = setTimeout(() => {
                 loadEmployees(
                     panel,
@@ -25,9 +27,30 @@ export function initSearch(panel) {
                 );
             }, 300);
         } else {
-            state.clientSearchTimeout = setTimeout(() => {
-                loadClients(panel, 1, value);
+            // Walang selected client → GLOBAL employee search
+            state.employeeSearchTimeout = setTimeout(() => {
+                searchAllEmployees(panel, 1, value);
             }, 300);
+        }
+    });
+
+    // Kapag na-clear ang input at wala pang selected client,
+    // ibalik sa client list view
+    searchInput.addEventListener('search', () => {
+        if (searchInput.value.trim() === '' && !state.selectedClientId) {
+            // I-reset ang employee list
+            const empContainer = panel.querySelector('#employeeListContainer');
+            if (empContainer) {
+                empContainer.classList.add('hidden');
+                empContainer.innerHTML = '';
+            }
+            panel.querySelector('#employeePaginationContainer')?.classList.add('hidden');
+
+            // Ibalik ang client list
+            panel.querySelector('#clientListContainer')?.classList.remove('hidden');
+            panel.querySelector('#clientPaginationContainer')?.classList.remove('hidden');
+
+            loadClients(panel, 1, '');
         }
     });
 }

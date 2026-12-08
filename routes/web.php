@@ -168,6 +168,11 @@ Route::middleware('auth')->group(function () {
         [EmployeeDeductionController::class, 'employeesByClient']
     )->name('api.employee-deduction.employees');
 
+            // Global employee search (walang client filter)
+    Route::get('/api/employee-deduction/search-employees',
+        [EmployeeDeductionController::class, 'searchEmployees']
+    )->name('api.employee-deduction.search-employees');
+
     // Employee details (top box)
     Route::get('/api/employee-deduction/employees/{emp_id}',
         [EmployeeDeductionController::class, 'showEmployee']

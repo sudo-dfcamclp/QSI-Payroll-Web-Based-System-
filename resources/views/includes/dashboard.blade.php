@@ -25,7 +25,7 @@
     <main id="mainContent" class="min-h-screen transition-all duration-300">
         <div id="tabSystem" class="min-h-screen">
             <div id="tabHeader" class="sticky top-0 z-30 bg-white dark:bg-gray-700 border-b border-gray-200 dark:border-gray-500 shadow-sm">
-                <div id="tabList" class="flex items-center overflow-x-auto">
+                <div id="tabList" class="flex items-center overflow-x-auto scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100 dark:scrollbar-thumb-gray-600 dark:scrollbar-track-gray-800">
                     <button
                         type="button"
                         class="tab-item active flex items-center gap-3 px-5 py-4 text-base font-semibold text-green-600 border-b-2 border-green-600 whitespace-nowrap hover:bg-green-50 dark:hover:bg-green-900/20 transition-colors cursor-pointer"

@@ -178,6 +178,109 @@ class EmployeeDeductionController extends Controller
     }
 
     // =========================================================
+    // 1.7 Global employee search (walang client filter)
+    // =========================================================
+    public function searchEmployees(Request $request)
+    {
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'page'   => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        try {
+            $page   = max(1, (int) ($validated['page'] ?? 1));
+            $search = trim((string) ($validated['search'] ?? ''));
+
+            // Kung walang search, huwag magbalik ng kahit ano
+            if ($search === '') {
+                return response()->json([
+                    'success' => true,
+                    'data'    => [],
+                    'meta'    => [
+                        'current_page' => 1,
+                        'last_page'    => 1,
+                        'per_page'     => self::PER_PAGE,
+                        'total'        => 0,
+                        'from'         => 0,
+                        'to'           => 0,
+                    ],
+                ]);
+            }
+
+            $query = EmployeeMaster::query()
+                ->select([
+                    'employee_master.emp_id',
+                    'employee_master.employee_num',
+                    'employee_master.first_name',
+                    'employee_master.middle_name',
+                    'employee_master.last_name',
+                    'employee_master.employment_status',
+                    'employee_master.status',
+                    'employee_master.client_id',
+                ])
+                ->with(['client:client_id,client_name'])
+                ->whereNotIn('employee_master.employment_status', self::EXCLUDED_EMPLOYMENT_STATUSES)
+                ->whereExists(function ($sub) {
+                    $sub->select(DB::raw(1))
+                        ->from('employee_basic_rate')
+                        ->whereColumn('employee_basic_rate.emp_id', 'employee_master.emp_id')
+                        ->where('employee_basic_rate.employee_status', self::ACTIVE_EMPLOYEE_STATUS)
+                        ->whereRaw('employee_basic_rate.rate_id = (
+                            SELECT MAX(rate_id)
+                            FROM employee_basic_rate AS ebr2
+                            WHERE ebr2.emp_id = employee_basic_rate.emp_id
+                        )');
+                })
+                ->where(function ($q) use ($search) {
+                    $q->where('employee_master.first_name', 'like', "%{$search}%")
+                      ->orWhere('employee_master.last_name', 'like', "%{$search}%")
+                      ->orWhere('employee_master.middle_name', 'like', "%{$search}%")
+                      ->orWhere('employee_master.employee_num', 'like', "%{$search}%");
+                })
+                ->orderBy('employee_master.last_name', 'asc')
+                ->orderBy('employee_master.first_name', 'asc');
+
+            $total = (clone $query)->count();
+            $rows  = $query
+                ->skip(($page - 1) * self::PER_PAGE)
+                ->take(self::PER_PAGE)
+                ->get();
+
+            $employees = $rows->map(function ($emp) {
+                return [
+                    'emp_id'      => $emp->emp_id,
+                    'full_name'   => trim("{$emp->last_name}, {$emp->first_name} {$emp->middle_name}"),
+                    'client_id'   => $emp->client_id,
+                    'client_name' => $emp->client?->client_name,
+                ];
+            });
+
+            $lastPage = $total > 0 ? (int) ceil($total / self::PER_PAGE) : 1;
+            $from     = $total > 0 ? (($page - 1) * self::PER_PAGE) + 1 : 0;
+            $to       = $total > 0 ? min($page * self::PER_PAGE, $total) : 0;
+
+            return response()->json([
+                'success' => true,
+                'data'    => $employees,
+                'meta'    => [
+                    'current_page' => $page,
+                    'last_page'    => $lastPage,
+                    'per_page'     => self::PER_PAGE,
+                    'total'        => $total,
+                    'from'         => $from,
+                    'to'           => $to,
+                ],
+            ]);
+        } catch (Throwable $e) {
+            report($e);
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to search employees. Error: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    // =========================================================
     // 1.6 Employee details
     // =========================================================
     public function showEmployee($emp_id)
@@ -291,53 +394,53 @@ class EmployeeDeductionController extends Controller
         }
     }
    
-        // =========================================================
-        // 4. Update deduction
-        // =========================================================
-        public function update(Request $request, $id)
-        {
-            $validated = $request->validate([
-                'payment'      => ['sometimes', 'numeric', 'min:0'],
-                'total_amount' => ['sometimes', 'numeric', 'min:0'],
-                'start_date'   => ['sometimes', 'date'],
-                'end_date'     => ['sometimes', 'nullable', 'date'],
-                'status'       => ['sometimes', 'required', 'boolean'],
+    // =========================================================
+    // 4. Update deduction
+    // =========================================================
+    public function update(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'payment'      => ['sometimes', 'numeric', 'min:0'],
+            'total_amount' => ['sometimes', 'numeric', 'min:0'],
+            'start_date'   => ['sometimes', 'date'],
+            'end_date'     => ['sometimes', 'nullable', 'date'],
+            'status'       => ['sometimes', 'required', 'boolean'],
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $deduction = EmployeeDeductions::findOrFail($id);
+
+            // Update only the fields included in the request.
+            foreach ($validated as $field => $value) {
+                $deduction->{$field} = $value;
+            }
+
+            $deduction->save();
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Deduction updated successfully.',
+                'data'    => $deduction->fresh(),
             ]);
 
-            try {
-                DB::beginTransaction();
+        } catch (ValidationException $e) {
+            DB::rollBack();
+            throw $e;
 
-                $deduction = EmployeeDeductions::findOrFail($id);
+        } catch (Throwable $e) {
+            DB::rollBack();
+            report($e);
 
-                // Update only the fields included in the request.
-                foreach ($validated as $field => $value) {
-                    $deduction->{$field} = $value;
-                }
-
-                $deduction->save();
-
-                DB::commit();
-
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Deduction updated successfully.',
-                    'data'    => $deduction->fresh(),
-                ]);
-
-            } catch (ValidationException $e) {
-                DB::rollBack();
-                throw $e;
-
-            } catch (Throwable $e) {
-                DB::rollBack();
-                report($e);
-
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Unable to update deduction.',
-                ], 500);
-            }
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to update deduction.',
+            ], 500);
         }
+    }
 
 
     // =========================================================

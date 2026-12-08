@@ -1,4 +1,3 @@
-
 // resources/js/employee_script/EmployeeDeduction/config.js
 
 const APP_URL = (
@@ -14,6 +13,9 @@ export const API = {
     // Employees under selected client
     employees: (clientId) =>
         `${APP_URL}/api/employee-deduction/clients/${encodeURIComponent(clientId)}/employees`,
+
+    // Global employee search (walang client filter)
+    searchEmployees: `${APP_URL}/api/employee-deduction/search-employees`,
 
     // Employee information
     employee: (empId) =>
