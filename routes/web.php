@@ -20,6 +20,8 @@ use App\Http\Controllers\PayrollReportController;
 use App\Http\Controllers\PayrollPayslipController;
 use App\Http\Controllers\PayrollFormController;
 use App\Http\Controllers\PermissionController;
+// 🆕 ADD THIS IMPORT (Change DeductionTypeController to your actual controller name if different)
+use App\Http\Controllers\DeductionTypeController;
 
 // Login page
 Route::get('/login', function () {
@@ -113,7 +115,7 @@ Route::middleware('auth')->group(function () {
         ->name('api.dtr-summary.generate');
 
     // =========================================================
-    // EMPLOYEE BATCH EXPORT
+    // EMPLOYEE BATCH EXPORT / IMPORT
     // =========================================================
 
     Route::get('/api/employee-batch/clients',
@@ -129,9 +131,15 @@ Route::middleware('auth')->group(function () {
         [EmployeeBatchController::class, 'getReviewEmployees']
     )->name('api.employee-batch.review');
 
+    // Export
     Route::middleware('permission:employee-batch.create')
         ->post('/api/employee-batch/export', [EmployeeBatchController::class, 'export'])
         ->name('api.employee-batch.export');
+
+    // Import (IF you have this endpoint)
+    Route::middleware('permission:employee-batch.import')
+        ->post('/api/employee-batch/import', [EmployeeBatchController::class, 'import'])
+        ->name('api.employee-batch.import');
 
     // =========================================================
     // CLIENT MASTER
@@ -170,6 +178,31 @@ Route::middleware('auth')->group(function () {
             '/api/client-master/{client:client_id}',
             [ClientMasterController::class, 'destroy']
         )->name('api.client-master.destroy');
+
+    // =========================================================
+    // DEDUCTION TYPE (🆕 ADDED)
+    // =========================================================
+
+    // Page
+    Route::get('/employee/deduction-type', function () {
+        return view('employee.deduction-type');
+    })->name('employee.deduction-type');
+
+    // API Routes (Ensure you have these methods in DeductionTypeController)
+    Route::get('/api/deduction-type', [DeductionTypeController::class, 'index'])
+        ->name('api.deduction-type.index');
+
+    Route::middleware('permission:deduction-type.create')
+        ->post('/api/deduction-type', [DeductionTypeController::class, 'store'])
+        ->name('api.deduction-type.store');
+
+    Route::middleware('permission:deduction-type.update')
+        ->put('/api/deduction-type/{id}', [DeductionTypeController::class, 'update'])
+        ->name('api.deduction-type.update');
+
+    Route::middleware('permission:deduction-type.delete')
+        ->delete('/api/deduction-type/{id}', [DeductionTypeController::class, 'destroy'])
+        ->name('api.deduction-type.destroy');
 
     // =========================================================
     // EMPLOYEE DEDUCTION
@@ -395,11 +428,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/api/admin/users/deleted', [UserManagementController::class, 'deletedUsers'])
             ->name('api.admin.users.deleted');
 
-        // ✅ IDAGDAG: user types list (exclude Super Admin)
         Route::get('/api/admin/user-types', [UserManagementController::class, 'userTypes'])
             ->name('api.admin.user-types');
 
-        // ✅ IDAGDAG: set user type
         Route::patch('/api/admin/users/{user}/user-type', [UserManagementController::class, 'setUserType'])
             ->name('api.admin.users.user-type');
 

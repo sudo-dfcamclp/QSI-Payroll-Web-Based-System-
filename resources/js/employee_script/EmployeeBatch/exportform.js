@@ -1,5 +1,6 @@
 import Swal from 'sweetalert2';
 import { API } from './config.js';
+import permissionManager from '../../components/permission-manager.js';
 
 import {
     allColumns, escapeHtml, getEmployeeName,
@@ -66,14 +67,9 @@ export function createEmployeeBatchExport({ panel, get }) {
         return {
             background: dark ? '#1f2937' : '#ffffff',
             color: dark ? '#f3f4f6' : '#1f2937',
-            customClass: {
-                popup: 'employee-export-swal',
-                title: 'employee-export-swal-title',
-                htmlContainer: 'employee-export-swal-html',
-                confirmButton: 'employee-export-swal-confirm',
-                cancelButton: 'employee-export-swal-cancel'
-            },
-            buttonsStyling: false
+            confirmButtonColor: '#16a34a', 
+            cancelButtonColor: '#6b7280'   
+
         };
     }
 
@@ -147,6 +143,19 @@ export function createEmployeeBatchExport({ panel, get }) {
     }
 
     async function exportExcel() {
+        // 🆕 Permission guard
+        if (!permissionManager.can('employee-batch.create')) {
+            await Swal.fire({
+                ...swalBaseOptions(),
+                icon: 'error',
+                title: 'Access Denied',
+                text: 'You do not have permission to export employee batch.',
+                confirmButtonText: 'OK',
+                confirmButtonColor: '#dc2626'
+            });
+            return;
+        }
+
         if (state.isExporting) return;
 
         const selectedIds = Array.from(state.selectedEmployees);

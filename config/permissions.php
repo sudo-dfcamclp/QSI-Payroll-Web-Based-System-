@@ -11,6 +11,14 @@ return [
         ],
     ],
 
+     'employee-batch' => [
+        'label'   => 'Employee Batch',
+        'actions' => [
+            'create' => 'Export Employee Batch',
+            'import' => 'Import Employee Batch',
+        ],
+    ],   
+
     'client-master' => [
         'label'   => 'Client Master',
         'actions' => [

@@ -559,42 +559,77 @@ async function openPermissionModal(userId, panel) {
             });
         });
 
-// Hide groups that don't fit the Write/Update/Delete model
-const HIDDEN_GROUPS = ['employee-batch', 'dtr-summary'];
+        // Hide groups that don't fit the standard model
+        const HIDDEN_GROUPS = ['dtr-summary']; // Removed employee-batch from here
 
-const rowsHtml = (catalogData.groups || [])
-    .filter(group => !HIDDEN_GROUPS.includes(group.group))
-    .map(group => {
-            const cells = COLUMNS.map(actionKey => {
-                const action = catalogLookup[group.group]?.[actionKey];
+        const rowsHtml = (catalogData.groups || [])
+            .filter(group => !HIDDEN_GROUPS.includes(group.group))
+            .map(group => {
+            
+                // 🆕 SPECIAL HANDLING: Employee Batch (Write + Import)
+                if (group.group === 'employee-batch') {
+                    const exportAction = catalogLookup['employee-batch']?.['create'];
+                    const importAction = catalogLookup['employee-batch']?.['import'];
 
-                if (!action) {
-                    return `<td class="px-3 py-2 text-center text-gray-300 dark:text-gray-600 text-xs">—</td>`;
+                    const exportChecked = exportAction && granted.has(exportAction.key) ? 'checked' : '';
+                    const importChecked = importAction && granted.has(importAction.key) ? 'checked' : '';
+
+                    return `
+                        <tr class="border-b border-gray-100 dark:border-gray-600 last:border-b-0 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors">
+                            <td class="px-3 py-3 text-left text-sm font-medium text-gray-700 dark:text-gray-100">
+                                ${escapeHtml(group.label)}
+                            </td>
+                            <td class="px-3 py-2 text-center">
+                                <label class="inline-flex flex-col items-center gap-1 cursor-pointer">
+                                    <input type="checkbox" class="perm-checkbox cursor-pointer w-4 h-4 mx-auto"
+                                        data-perm-key="${escapeHtml(exportAction?.key || '')}"
+                                        ${exportChecked}>
+                                    <span class="text-[10px] text-gray-500 dark:text-gray-400">Export</span>
+                                </label>
+                            </td>
+                            <td class="px-3 py-2 text-center">
+                                <label class="inline-flex flex-col items-center gap-1 cursor-pointer">
+                                    <input type="checkbox" class="perm-checkbox cursor-pointer w-4 h-4 mx-auto"
+                                        data-perm-key="${escapeHtml(importAction?.key || '')}"
+                                        ${importChecked}>
+                                    <span class="text-[10px] text-gray-500 dark:text-gray-400">Import</span>
+                                </label>
+                            </td>
+                            <td class="px-3 py-2 text-center text-gray-300 dark:text-gray-600 text-xs">—</td>
+                        </tr>
+                    `;
                 }
 
-                const isChecked = granted.has(action.key);
+                const cells = COLUMNS.map(actionKey => {
+                    const action = catalogLookup[group.group]?.[actionKey];
+
+                    if (!action) {
+                        return `<td class="px-3 py-2 text-center text-gray-300 dark:text-gray-600 text-xs">—</td>`;
+                    }
+
+                    const isChecked = granted.has(action.key);
+
+                    return `
+                        <td class="px-3 py-2 text-center">
+                            <input
+                                type="checkbox"
+                                class="perm-checkbox cursor-pointer w-4 h-4 mx-auto"
+                                data-perm-key="${escapeHtml(action.key)}"
+                                ${isChecked ? 'checked' : ''}
+                            >
+                        </td>
+                    `;
+                }).join('');
 
                 return `
-                    <td class="px-3 py-2 text-center">
-                        <input
-                            type="checkbox"
-                            class="perm-checkbox cursor-pointer w-4 h-4 mx-auto"
-                            data-perm-key="${escapeHtml(action.key)}"
-                            ${isChecked ? 'checked' : ''}
-                        >
-                    </td>
+                    <tr class="border-b border-gray-100 dark:border-gray-600 last:border-b-0 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors">
+                        <td class="px-3 py-3 text-left text-sm font-medium text-gray-700 dark:text-gray-100">
+                            ${escapeHtml(group.label)}
+                        </td>
+                        ${cells}
+                    </tr>
                 `;
             }).join('');
-
-            return `
-                <tr class="border-b border-gray-100 dark:border-gray-600 last:border-b-0 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors">
-                    <td class="px-3 py-3 text-left text-sm font-medium text-gray-700 dark:text-gray-100">
-                        ${escapeHtml(group.label)}
-                    </td>
-                    ${cells}
-                </tr>
-            `;
-        }).join('');
 
         const headerHtml = COLUMNS.map(actionKey => `
             <th class="px-3 py-2 text-center text-xs font-semibold text-gray-500 dark:text-gray-300 uppercase tracking-wide">
