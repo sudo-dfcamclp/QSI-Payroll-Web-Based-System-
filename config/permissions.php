@@ -11,7 +11,7 @@ return [
         ],
     ],
 
-     'employee-batch' => [
+    'employee-batch' => [
         'label'   => 'Employee Batch',
         'actions' => [
             'create' => 'Export Employee Batch',
@@ -25,6 +25,15 @@ return [
             'create' => 'Create Client',
             'update' => 'Update Client',
             'delete' => 'Archive / Recover Client',
+        ],
+    ],
+
+    'deduction-type' => [
+        'label'   => 'Deduction Type',
+        'actions' => [
+            'create' => 'Create Deduction Type',
+            'update' => 'Update Deduction Type',
+            'delete' => 'Delete Deduction Type',
         ],
     ],
 
@@ -52,13 +61,6 @@ return [
             'create' => 'Create Contribution Rule',
             'update' => 'Update Contribution Rule',
             'delete' => 'Delete Contribution Rule',
-        ],
-    ],
-
-    'employee-batch' => [
-        'label'   => 'Employee Batch Export',
-        'actions' => [
-            'create' => 'Export Employee Batch',
         ],
     ],
 

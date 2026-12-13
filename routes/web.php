@@ -20,7 +20,6 @@ use App\Http\Controllers\PayrollReportController;
 use App\Http\Controllers\PayrollPayslipController;
 use App\Http\Controllers\PayrollFormController;
 use App\Http\Controllers\PermissionController;
-// 🆕 ADD THIS IMPORT (Change DeductionTypeController to your actual controller name if different)
 use App\Http\Controllers\DeductionTypeController;
 
 // Login page
@@ -136,7 +135,7 @@ Route::middleware('auth')->group(function () {
         ->post('/api/employee-batch/export', [EmployeeBatchController::class, 'export'])
         ->name('api.employee-batch.export');
 
-    // Import (IF you have this endpoint)
+    // Import
     Route::middleware('permission:employee-batch.import')
         ->post('/api/employee-batch/import', [EmployeeBatchController::class, 'import'])
         ->name('api.employee-batch.import');
@@ -180,7 +179,7 @@ Route::middleware('auth')->group(function () {
         )->name('api.client-master.destroy');
 
     // =========================================================
-    // DEDUCTION TYPE (🆕 ADDED)
+    // DEDUCTION TYPE
     // =========================================================
 
     // Page
@@ -188,7 +187,7 @@ Route::middleware('auth')->group(function () {
         return view('employee.deduction-type');
     })->name('employee.deduction-type');
 
-    // API Routes (Ensure you have these methods in DeductionTypeController)
+    // API Routes
     Route::get('/api/deduction-type', [DeductionTypeController::class, 'index'])
         ->name('api.deduction-type.index');
 

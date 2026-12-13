@@ -600,6 +600,7 @@ async function openPermissionModal(userId, panel) {
                     `;
                 }
 
+                // STANDARD HANDLING: All other modules (including Deduction Type)
                 const cells = COLUMNS.map(actionKey => {
                     const action = catalogLookup[group.group]?.[actionKey];
 
@@ -700,6 +701,7 @@ async function openPermissionModal(userId, panel) {
         });
     }
 }
+
 async function savePermissionChanges(userId, checkboxes, saveButton, cancelButton, panel) {
     const updateBaseUrl = document.querySelector('meta[name="permission-user-url"]')?.getAttribute('content');
     const updateUrl = updateBaseUrl ? `${updateBaseUrl.replace(/\/$/, '')}/${userId}/permissions` : null;
