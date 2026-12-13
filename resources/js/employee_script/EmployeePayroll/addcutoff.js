@@ -1,6 +1,7 @@
 import Swal from 'sweetalert2';
 import { state } from './state.js';
 import { API } from './config.js';
+import permissionManager from '../../components/permission-manager.js';
 
 // Initialize add cutoff button
 export function initializeAddCutoff(ctx) {
@@ -14,6 +15,16 @@ export function initializeAddCutoff(ctx) {
 
 // Add cutoff modal
 export async function openAddCutoffModal(ctx) {
+    // 🆕 Permission guard
+    if (!permissionManager.can('employee-payroll.create')) {
+        await Swal.fire({
+            icon: 'error',
+            title: 'Access Denied',
+            text: 'You do not have permission to add payroll cutoffs.',
+        });
+        return;
+    }
+
     const clientId = state.payrollSelectedClientId;
 
     if (!clientId) {
@@ -121,6 +132,16 @@ export async function openAddCutoffModal(ctx) {
 
 // Save cutoff
 async function saveCutoff(ctx, data) {
+    // 🆕 Permission guard (defense in depth — openAddCutoffModal already checks)
+    if (!permissionManager.can('employee-payroll.create')) {
+        await Swal.fire({
+            icon: 'error',
+            title: 'Access Denied',
+            text: 'You do not have permission to save payroll cutoffs.',
+        });
+        return;
+    }
+
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
     const isDark = document.documentElement.classList.contains('dark');
 

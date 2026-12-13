@@ -3,6 +3,7 @@ import Swal from 'sweetalert2';
 import { createPayrollComputation } from './payrollcomputation.js';
 import { createOtherDeductionManager } from './otherdeduction.js';
 import { createPayrollRetrieval } from './payrollretrieval.js';
+import permissionManager from '../../components/permission-manager.js';  
 
 /**
  * ✅ SweetAlert dark/light theme helper.
@@ -411,11 +412,66 @@ export function initializePayrollForm(ctx, options = {}) {
     });
   }
 
-  /**
-   * PATCH /api/employee-payroll/cutoffs/{periodId}/status
-   * body: { client_id, status }   status: 1 = Done/closed, 0 = reopen
-   */
+    // 🆕 Apply permission-driven UI (hide buttons, lock form for read-only users)
+  function applyPermissionUI() {
+    const canCreate = permissionManager.can('employee-payroll.create');
+    const canUpdate = permissionManager.can('employee-payroll.update');
+
+    // Add Cutoff button
+    const addCutoffButton = get('payrollAddCutoffButton');
+    if (addCutoffButton) {
+      addCutoffButton.dataset.perm = 'employee-payroll.create';
+      if (!canCreate) {
+        addCutoffButton.hidden = true;
+      }
+    }
+
+    // Save button
+    const saveButton = get('payrollSaveButton');
+    if (saveButton) {
+      saveButton.dataset.perm = 'employee-payroll.update';
+      if (!canUpdate) {
+        saveButton.hidden = true;
+      }
+    }
+
+    // Mark as Done / Reopen button
+    const closeCutoffButton = get('payrollCloseCutoffButton');
+    if (closeCutoffButton) {
+      closeCutoffButton.dataset.perm = 'employee-payroll.update';
+      if (!canUpdate) {
+        closeCutoffButton.hidden = true;
+      }
+    }
+
+    // Add Deduction button
+    const addDeductionButton = get('payrollAddDeductionButton');
+    if (addDeductionButton) {
+      addDeductionButton.dataset.perm = 'employee-payroll.update';
+      if (!canUpdate) {
+        addDeductionButton.hidden = true;
+      }
+    }
+
+    // If user lacks update, force-lock the form
+    if (!canUpdate) {
+      computation?.setLocked(true);
+    }
+
+    if (window.permissionReady) {
+      window.permissionReady.then(() => permissionManager.apply(panel));
+    } else {
+      permissionManager.apply(panel);
+    }
+  }
+
+
   async function submitCutoffStatus(newStatus) {
+    // 🆕 Permission guard — Mark as Done / Reopen requires employee-payroll.update
+    if (!permissionManager.can('employee-payroll.update')) {
+      throw new Error('You do not have permission to change the cutoff status.');
+    }
+
     const activeClientId = String(view.dataset.clientId || '');
     const activePeriodId = String(view.dataset.periodId || '');
     const baseUrl = view.dataset.cutoffStatusUrl;
@@ -562,6 +618,8 @@ export function initializePayrollForm(ctx, options = {}) {
   const savedState = restoreState();
 
   computation = createPayrollComputation({ panel, view, get, getDeductions, persistState });
+
+    applyPermissionUI();
 
   if (savedState?.switches) {
     computation.setSwitchState({
@@ -1339,3 +1397,4 @@ function renderPreviews(result) {
     }
   }
 }
+

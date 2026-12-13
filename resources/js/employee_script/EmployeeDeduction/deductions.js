@@ -9,6 +9,7 @@ import {
 import { API } from './config.js';
 
 import Swal from 'sweetalert2';
+import permissionManager from '../../components/permission-manager.js';
 
 // ---------------------------------------------------------
 // DARK MODE HELPERS
@@ -142,6 +143,19 @@ export async function loadDeductions(panel, empId) {
 // ---------------------------------------------------------
 
 async function updateDeductionStatus(panel, checkbox) {
+    // 🆕 Permission guard
+    if (!permissionManager.can('employee-deduction.update')) {
+        checkbox.checked = !checkbox.checked;
+        await Swal.fire({
+            icon: 'error',
+            title: 'Access Denied',
+            text: 'You do not have permission to stop or activate deductions.',
+            confirmButtonColor: '#dc2626',
+            ...swalTheme(),
+        });
+        return;
+    }
+
     const deductionId = checkbox.dataset.id;
     const newStatus = checkbox.checked ? 1 : 0;
 

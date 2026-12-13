@@ -1,5 +1,6 @@
 // payrollcomputation.js
 import Swal from 'sweetalert2';
+import permissionManager from '../../components/permission-manager.js';
 
 
 function swalTheme() {
@@ -39,7 +40,7 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         payrollRestDayHours: 'rest_day_ot_hrs', payrollRestDayOtHours: 'sunday_ot',
         payrollSpecialHolidayHours: 'sp_hol_hrs', payrollSpecialHolidayOtHours: 'sp_hol_ot_hrs',
         payrollSpecialHolidayRestDayHours: 'excess_ot_hrs', payrollSpecialHolidayRestDayOtHours: 'excess_sun_sp_ot_hrs',
-        payrollLegalHolidayHours: 'leg_hol_hrs', payrollLegalHolidayOtHours: 'leg_hol_ot_hrs', 
+        payrollLegalHolidayHours: 'leg_hol_hrs', payrollLegalHolidayOtHours: 'leg_hol_ot_hrs',
         payrollLegalHolidayRestDayHours: 'excess_leg_hol_ot_hrs', payrollLegalHolidayRestDayOtHours: 'excess_sun_leg_ot_hrs',
         payrollFixedAllowance: 'allowance', payrollLoadAllowance: 'load_allow', payrollMealAllowance: 'meal_allow', payrollTranspoAllowance: 'transpo_allow',
         payrollAdjustment: 'salary_adj', payrollIncentive: 'incentive_pay', payrollThirteenthMonth: 'thirteenth_month_pay', payrollLateHours: 'tardy_hrs',
@@ -236,9 +237,14 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
      * ✅ I-lock / i-unlock ang buong payroll form.
      * Tinatawag ng payrollform.js base sa is_closed ng cutoff.
      * Ang backend pa rin ang totoong proteksyon (PayrollSaveService).
+     *
+     * 🆕 Kung walang `employee-payroll.update` permission ang user,
+     *     palaging naka-lock ang form (read-only).
      */
     function setLocked(value) {
-        locked = Boolean(value);
+        // 🆕 If user lacks update permission, always locked
+        const canUpdate = permissionManager.can('employee-payroll.update');
+        locked = Boolean(value) || !canUpdate;
 
         panel.querySelectorAll('.payroll-number, .payroll-money').forEach(input => {
             // Ang contribution/tax inputs ay hawak ng applySwitchStateToDOM()
@@ -386,6 +392,21 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
     }
 
     async function savePayroll() {
+        // 🆕 Permission guard
+        if (!permissionManager.can('employee-payroll.update')) {
+            Swal.fire({
+                icon: 'error',
+                title: 'Access Denied',
+                text: 'You do not have permission to save payroll.',
+                toast: true,
+                position: 'top-end',
+                showConfirmButton: false,
+                timer: 3000,
+                ...swalTheme()
+            });
+            return;
+        }
+
         // ✅ Naka-lock ang cutoff: huwag nang mag-request. (Hinaharang din ito ng backend.)
         if (locked) {
             Swal.fire({ icon: 'info', title: 'Cutoff is Done', text: 'This cutoff is already marked as done. Editing is disabled.', toast: true, position: 'top-end', showConfirmButton: false, timer: 2500, ...swalTheme() });
@@ -446,8 +467,12 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
     }
 
     function scheduleComputation(delay = 400) {
+        // 🆕 No recompute for users without update permission
+        if (!permissionManager.can('employee-payroll.update')) {
+            return;
+        }
+
         clearTimeout(debounceTimer);
-        // May bagong input: patayin ang lumang request para hindi na ma-apply ang stale response.
         requestSequence++;
         cancelActiveRequest();
         debounceTimer = setTimeout(() => {

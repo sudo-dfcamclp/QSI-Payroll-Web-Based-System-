@@ -4,6 +4,7 @@ import { state } from './state.js';
 import { API } from './config.js';
 import { fetchJson, escapeHtml } from './helpers.js';
 import { loadDeductions } from './deductions.js';
+import permissionManager from '../../components/permission-manager.js';
 
 // ---------------------------------------------------------
 // DARK MODE HELPERS
@@ -68,6 +69,18 @@ function renderDeductionTypeOptions(types) {
 }
 
 async function openAddDeduction(panel) {
+    // 🆕 Permission guard
+    if (!permissionManager.can('employee-deduction.create')) {
+        await Swal.fire({
+            icon: 'error',
+            title: 'Access Denied',
+            text: 'You do not have permission to add deductions.',
+            confirmButtonColor: '#dc2626',
+            ...swalTheme(),
+        });
+        return;
+    }
+
     const employeeId = state.selectedEmployeeId;
     const clientId = state.selectedClientId;
 

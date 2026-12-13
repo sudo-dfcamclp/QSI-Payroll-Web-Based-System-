@@ -3,6 +3,7 @@ import { createPagibigForm } from './pagibigform.js';
 import { createPhilhealthForm } from './philhealthform.js';
 import { createTaxForm } from './taxform.js';
 import { createConfigNavigation } from './navigation.js';
+import permissionManager from '../../components/permission-manager.js';
 
 export function initializePayrollConfiguration(ctx) {
     const panel = ctx.panel;
@@ -39,8 +40,47 @@ export function initializePayrollConfiguration(ctx) {
             if (!forms[key]) return;
             contentArea.innerHTML = forms[key].render();
             forms[key].mount();
+            applyPermissionUI(contentArea);
         }
     });
+}
+
+/**
+ * 🆕 Hide write buttons based on permissions.
+ * Runs after each tab renders.
+ */
+function applyPermissionUI(container) {
+    if (!container) return;
+
+    const canCreate = permissionManager.can('payroll-config.create');
+    const canUpdate = permissionManager.can('payroll-config.update');
+    const canDelete = permissionManager.can('payroll-config.delete');
+
+    // Hide "Add" buttons if no create permission
+    if (!canCreate) {
+        container.querySelectorAll('[id$="AddBracketButton"]').forEach(btn => {
+            btn.hidden = true;
+        });
+    }
+
+    // Hide "Edit" buttons if no update permission
+    if (!canUpdate) {
+        container.querySelectorAll('.sss-edit-btn, .pagibig-edit-btn, .tax-edit-btn').forEach(btn => {
+            btn.hidden = true;
+        });
+        // PhilHealth edit + save buttons
+        const phEdit = container.querySelector('#philhealthEditButton');
+        const phSave = container.querySelector('#philhealthSaveButton');
+        if (phEdit) phEdit.hidden = true;
+        if (phSave) phSave.hidden = true;
+    }
+
+    // Hide "Delete" buttons if no delete permission
+    if (!canDelete) {
+        container.querySelectorAll('.sss-delete-btn, .pagibig-delete-btn, .tax-delete-btn').forEach(btn => {
+            btn.hidden = true;
+        });
+    }
 }
 
 export function init(panel) {

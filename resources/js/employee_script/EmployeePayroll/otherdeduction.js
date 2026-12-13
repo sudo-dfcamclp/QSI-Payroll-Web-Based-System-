@@ -1,5 +1,6 @@
 import Swal from 'sweetalert2';
 import { API } from './config.js';
+import permissionManager from '../../components/permission-manager.js';
 
 export function createOtherDeductionManager({
     panel,
@@ -394,9 +395,20 @@ export function createOtherDeductionManager({
 
     // Add deduction
     async function openAddDeduction() {
-        if (isSubmitting) return;
-        const employeeId = view?.dataset.selectedEmployeeId;
-        const clientId = view?.dataset.clientId;
+            // 🆕 Permission guard
+            if (!permissionManager.can('employee-payroll.update')) {
+                await Swal.fire({
+                    icon: 'error',
+                    title: 'Access Denied',
+                    text: 'You do not have permission to add payroll deductions.',
+                    ...swalTheme()
+                });
+                return;
+            }
+
+            if (isSubmitting) return;
+            const employeeId = view?.dataset.selectedEmployeeId;
+            const clientId = view?.dataset.clientId;
 
         if (!employeeId) {
             await Swal.fire({
@@ -578,7 +590,18 @@ export function createOtherDeductionManager({
     }
 
     // Remove manual deduction
-    async function removeManualDeduction(row) {
+     async function removeManualDeduction(row) {
+        // 🆕 Permission guard
+        if (!permissionManager.can('employee-payroll.update')) {
+            await Swal.fire({
+                icon: 'error',
+                title: 'Access Denied',
+                text: 'You do not have permission to remove payroll deductions.',
+                ...swalTheme()
+            });
+            return;
+        }
+
         if (row.dataset.deductionKind !== 'manual') return;
         const result = await Swal.fire({
             icon: 'warning',

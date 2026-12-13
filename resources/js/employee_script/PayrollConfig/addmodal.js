@@ -2,6 +2,7 @@
 import Swal from 'sweetalert2';
 import 'sweetalert2/dist/sweetalert2.min.css';
 import { contributionService } from './contributionservice.js';
+import permissionManager from '../../components/permission-manager.js';
 
 const DARK  = { bg: '#1f2937', fg: '#f3f4f6' }; // gray-800 / gray-100
 const LIGHT = { bg: '#ffffff', fg: '#1f2937' }; // white / gray-800
@@ -29,11 +30,11 @@ export function swalTheme() {
 }
 
 /* ================================================================== */
-/* 1) Bracket modal — SSS / Pag-IBIG / PhilHealth                     */
+/* 1) Bracket modal — SSS / Pag-IBIG / PhilHealth / Tax               */
 /* ================================================================== */
 /**
  * @param {Object}   opts
- * @param {string}   opts.type        - 'sss' | 'pagibig' | 'philhealth'
+ * @param {string}   opts.type        - 'sss' | 'pagibig' | 'philhealth' | 'tax'
  * @param {Array}    opts.fields      - [{ key, label, type, required, step, min, max, default, options }]
  * @param {Function} [opts.validate]  - (payload) => string[]
  * @param {Function} [opts.onSaved]   - callback after successful save
@@ -52,6 +53,24 @@ export async function openAddBracketModal({
     initialData = null,
     label = null,
 }) {
+    // 🆕 Permission guard — create OR update depending on mode
+    const permKey = mode === 'edit'
+        ? 'payroll-config.update'
+        : 'payroll-config.create';
+
+    if (!permissionManager.can(permKey)) {
+        await Swal.fire({
+            icon: 'error',
+            title: 'Access Denied',
+            text: mode === 'edit'
+                ? 'You do not have permission to edit payroll configuration.'
+                : 'You do not have permission to add payroll configuration.',
+            confirmButtonColor: '#dc2626',
+            ...swalTheme(),
+        });
+        return;
+    }
+
     const isEdit = mode === 'edit';
     const titleName = label ?? `${type.toUpperCase()} Bracket`;
     const toastName = label ?? `${type.toUpperCase()} bracket`;
@@ -181,6 +200,18 @@ export async function confirmDelete({
     confirmText = 'Yes, delete it',
     cancelText = 'Cancel',
 }) {
+    // 🆕 Permission guard
+    if (!permissionManager.can('payroll-config.delete')) {
+        await Swal.fire({
+            icon: 'error',
+            title: 'Access Denied',
+            text: 'You do not have permission to delete payroll configuration.',
+            confirmButtonColor: '#dc2626',
+            ...swalTheme(),
+        });
+        return { isConfirmed: false };
+    }
+
     return Swal.fire({
         icon: 'warning',
         title,

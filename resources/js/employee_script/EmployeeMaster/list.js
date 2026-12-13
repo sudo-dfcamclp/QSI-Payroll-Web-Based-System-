@@ -137,7 +137,7 @@ export function renderEmployeeList(ctx, employees) {
         const fullName = ctx.getEmployeeDisplayName(employee) || 'Unnamed Employee';
 
         return `
-            <div class="employee-list-row relative group grid grid-cols-[80px_minmax(0,1fr)_44px] sm:grid-cols-[100px_minmax(0,1fr)_52px] items-center min-h-[52px] px-4 sm:px-5 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 hover:border-green-200 dark:hover:border-green-800 hover:shadow-sm transition-all duration-150 cursor-pointer" data-employee-id="${ctx.escapeHtml(employee.emp_id)}">
+            <div class="employee-list-row relative group grid grid-cols-[80px_minmax(0,1fr)_44px] sm:grid-cols-[100px_minmax(0,1fr)_52px] items-center min-h-13 px-4 sm:px-5 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 hover:border-green-200 dark:hover:border-green-800 hover:shadow-sm transition-all duration-150 cursor-pointer" data-employee-id="${ctx.escapeHtml(employee.emp_id)}">
                 <div class="text-sm font-medium text-gray-800 dark:text-gray-100 pointer-events-none">
                     ${ctx.escapeHtml(employee.emp_id || '')}
                 </div>

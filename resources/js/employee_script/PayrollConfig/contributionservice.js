@@ -1,4 +1,5 @@
 // contributionservice.js
+import permissionManager from '../../components/permission-manager.js';
 
 const CSRF_TOKEN = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 const APP_URL = () => document.querySelector('meta[name="app-url"]')?.getAttribute('content') || '';
@@ -41,6 +42,10 @@ export const contributionService = {
 
     /** POST /api/payroll/configuration/{type} */
     saveRow(type, payload) {
+        // 🆕 Permission guard (defense in depth — modal already checks)
+        if (!permissionManager.can('payroll-config.create')) {
+            return Promise.reject(new Error('You do not have permission to add payroll configuration.'));
+        }
         return request(`${BASE}/${type}`, {
             method: 'POST',
             body: JSON.stringify(payload),
@@ -49,6 +54,10 @@ export const contributionService = {
 
     /** PUT /api/payroll/configuration/{type}/{id} */
     updateRow(type, id, payload) {
+        // 🆕 Permission guard
+        if (!permissionManager.can('payroll-config.update')) {
+            return Promise.reject(new Error('You do not have permission to update payroll configuration.'));
+        }
         return request(`${BASE}/${type}/${id}`, {
             method: 'PUT',
             body: JSON.stringify(payload),
@@ -57,11 +66,19 @@ export const contributionService = {
 
     /** DELETE /api/payroll/configuration/{type}/{id} */
     deleteRow(type, id) {
+        // 🆕 Permission guard
+        if (!permissionManager.can('payroll-config.delete')) {
+            return Promise.reject(new Error('You do not have permission to delete payroll configuration.'));
+        }
         return request(`${BASE}/${type}/${id}`, { method: 'DELETE' });
     },
 
     /** POST /api/payroll/configuration/{type}/compute */
     compute(type, salary, asOf = null) {
+        // 🆕 Permission guard — compute is a write action (requires update)
+        if (!permissionManager.can('payroll-config.update')) {
+            return Promise.reject(new Error('You do not have permission to compute payroll configuration.'));
+        }
         const body = { salary };
         if (asOf) body.as_of = asOf;
         return request(`${BASE}/${type}/compute`, {
