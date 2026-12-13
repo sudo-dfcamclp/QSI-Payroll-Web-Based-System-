@@ -1,4 +1,5 @@
 import Swal from 'sweetalert2';
+import permissionManager from '../../components/permission-manager.js';
 
 export function getFields(ctx) {
     if (!ctx.dom.form) return [];
@@ -57,11 +58,9 @@ export function setFieldValue(ctx, name, value) {
         return;
     }
 
-    // 🔑 FIX: I-format ang date value para sa <input type="date">
     let finalValue = value ?? '';
 
     if (first.type === 'date' && finalValue) {
-        // Kukunin lang ang unang 10 characters (YYYY-MM-DD)
         finalValue = String(finalValue).split('T')[0];
     }
 
@@ -248,23 +247,37 @@ export function setMode(ctx, newMode) {
 }
 
 export function updateButtons(ctx) {
+    // 🆕 Permission-aware button visibility
+    const canCreate = permissionManager.can('employee-master.create');
+    const canUpdate = permissionManager.can('employee-master.update');
+
     if (ctx.state.mode === 'view') {
-        ctx.dom.employeeAddButton?.classList.remove('hidden');
-        ctx.dom.editButton?.classList.remove('hidden');
-        ctx.dom.employeeAddButton?.removeAttribute('disabled');
-        if (ctx.state.currentEmployeeId) {
-            ctx.dom.editButton?.removeAttribute('disabled');
-            ctx.dom.editButton?.classList.remove('opacity-50', 'cursor-not-allowed');
-            ctx.dom.editButton?.classList.add('cursor-pointer');
+        if (canCreate) {
+            ctx.dom.employeeAddButton?.classList.remove('hidden');
+            ctx.dom.employeeAddButton?.removeAttribute('disabled');
         } else {
-            ctx.dom.editButton?.setAttribute('disabled', 'disabled');
-            ctx.dom.editButton?.classList.add('opacity-50', 'cursor-not-allowed');
-            ctx.dom.editButton?.classList.remove('cursor-pointer');
+            ctx.dom.employeeAddButton?.classList.add('hidden');
         }
+
+        if (ctx.state.currentEmployeeId) {
+            if (canUpdate) {
+                ctx.dom.editButton?.classList.remove('hidden');
+                ctx.dom.editButton?.removeAttribute('disabled');
+                ctx.dom.editButton?.classList.remove('opacity-50', 'cursor-not-allowed');
+                ctx.dom.editButton?.classList.add('cursor-pointer');
+            } else {
+                ctx.dom.editButton?.classList.add('hidden');
+            }
+        } else {
+            ctx.dom.editButton?.classList.add('hidden');
+        }
+
         ctx.dom.saveButton?.classList.add('hidden');
         ctx.dom.cancelButton?.classList.add('hidden');
         return;
     }
+
+    // Edit/Add mode — Save/Cancel always shown (user already entered mode)
     ctx.dom.employeeAddButton?.classList.add('hidden');
     ctx.dom.editButton?.classList.add('hidden');
     ctx.dom.saveButton?.classList.remove('hidden');

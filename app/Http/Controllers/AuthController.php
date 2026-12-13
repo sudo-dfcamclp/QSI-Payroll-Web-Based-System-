@@ -60,7 +60,7 @@ class AuthController extends Controller
                 'billing-transaction',
                 'old-deduction',
                 'mandatory',
-                'deduction-type', // ✅ IDINAGDAG
+                'deduction-type',
             ]);
         }
 
@@ -84,7 +84,7 @@ class AuthController extends Controller
                 'employee-deduction',
                 'contract-monitoring',
                 'client-master',
-                'deduction-type', // ✅ IDINAGDAG
+                'deduction-type',
             ]);
         }
 
@@ -111,6 +111,11 @@ class AuthController extends Controller
             'roles' => $roleIds,
 
             'allowed_tabs' => $allowedTabs,
+
+            // NEW: per-user write permissions (Shape 2)
+            // { "employee-deduction.create": true, ... }
+            // Missing key = denied.
+            'permissions' => $user->permissionMap(),
         ]);
     }
 

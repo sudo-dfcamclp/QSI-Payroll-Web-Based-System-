@@ -8,6 +8,7 @@ import { addSearchStyles, initializeSearch, resetSearchHighlight } from './searc
 import { saveClient, loadClient } from './client.js';
 import { closeActionMenus, createActionMenu } from './actions.js';
 import { initializeCollapse, expandSectionsWithErrors } from './collapse.js';
+import permissionManager from '../../components/permission-manager.js';
 
 export async function init(panel) {
     const listingView = panel.querySelector('#clientListingView');
@@ -63,8 +64,6 @@ export async function init(panel) {
         legal_holiday_overtime_rate: panel.querySelector('#legalHolidayOvertimeRate'),
         legal_holiday_rest_day_rate: panel.querySelector('#legalHolidayRestDayRate'),
         legal_holiday_rest_day_overtime_rate: panel.querySelector('#legalHolidayRestDayOvertimeRate'),
-
-        // ===== Night Differential / Premium combos (keys match DB columns in client.js payload) =====
         nd_legal_holiday_rate: panel.querySelector('#legalHolidayNightDiffRate'),
         nd_special_holiday_rate: panel.querySelector('#specialHolidayNightDiffRate'),
         nd_rest_day_ot_rate: panel.querySelector('#restDayNightDiffOvertimeRate'),
@@ -73,16 +72,11 @@ export async function init(panel) {
         nd_special_rest_day_rate: panel.querySelector('#specialHolidayRestDayNightDiffRate'),
         nd_legal_rest_day_rate: panel.querySelector('#legalHolidayRestDayNightDiffRate'),
         nd_special_holiday_ot_rate: panel.querySelector('#specialHolidayNightDiffOvertimeRate'),
-
-        // ===== Compensatory / CU =====
-        // NOTE: Wala pa ito sa DB at sa validation ng controller, kaya hindi pa nase-save.
         compensatory_rate: panel.querySelector('#compensatoryRate'),
-
-        // ===== Statutory / Tax =====
         withhold_tax: panel.querySelector('#withholdTax'),
         use_fixed_rate_for_tax: panel.querySelector('#useFixedTaxRate'),
         withhold_sss: panel.querySelector('#withholdSSS'),
-        sss_basis_basic_pay: panel.querySelector('#sssBasisBasicPay'), // NEW
+        sss_basis_basic_pay: panel.querySelector('#sssBasisBasicPay'),
         sss_deduction_schedule: panel.querySelector('#sssDeductionSchedule'),
         sss_add_on: panel.querySelector('#sssAddOn'),
         withhold_philhealth: panel.querySelector('#withholdPhilHealth'),
@@ -91,8 +85,6 @@ export async function init(panel) {
         withhold_pagibig: panel.querySelector('#withholdPagibig'),
         pagibig_deduction_schedule: panel.querySelector('#pagibigDeductionSchedule'),
         exclude_sss_pagibig_from_tax: panel.querySelector('#excludeGovernmentFromTax'),
-
-        // ===== Billing / Admin =====
         admin_fee: panel.querySelector('#adminFee'),
         vat: panel.querySelector('#vat'),
         vat_reference: panel.querySelector('#vatReference'),
@@ -137,8 +129,6 @@ export async function init(panel) {
         clearFormData: () => clearFormData(ctx),
         saveOriginalData: () => saveOriginalData(ctx),
         setFormData: data => setFormData(ctx, data),
-
-        // Expose collapse helper para magamit sa client.js (validation errors)
         expandSectionsWithErrors: errorFieldIds => expandSectionsWithErrors(panel, errorFieldIds)
     };
 
@@ -170,8 +160,6 @@ export async function init(panel) {
     initializeSort(ctx);
     initializeList(ctx);
     initializeSearch(ctx);
-
-    // Initialize hybrid collapsible sections (default CLOSED)
     initializeCollapse(panel);
 
     editButton?.addEventListener('click', async () => {
@@ -234,4 +222,21 @@ export async function init(panel) {
     setButtonState(ctx);
 
     await loadClientList(ctx, '', 1, state.clientStatus);
+
+    // 🆕 Apply permission-driven UI after init
+    applyPermissionUI(panel);
+}
+
+function applyPermissionUI(panel) {
+    if (!panel) return;
+
+    const addButton = panel.querySelector('#clientAddButton');
+    if (addButton) addButton.dataset.perm = 'client-master.create';
+
+    const editButton = panel.querySelector('#clientEditButton');
+    const saveButton = panel.querySelector('#clientSaveButton');
+    if (editButton) editButton.dataset.perm = 'client-master.update';
+    if (saveButton) saveButton.dataset.perm = 'client-master.update';
+
+    permissionManager.apply();
 }

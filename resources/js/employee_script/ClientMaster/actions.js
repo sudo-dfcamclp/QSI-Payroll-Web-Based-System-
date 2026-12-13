@@ -2,6 +2,7 @@ import Swal from 'sweetalert2';
 import { state } from './state.js';
 import { escapeHtml, swalConfig } from './helpers.js';
 import { API } from './config.js';
+import permissionManager from '../../components/permission-manager.js';
 
 export function closeActionMenus(ctx) {
     ctx.closeSortMenu();
@@ -19,6 +20,11 @@ export function closeActionMenus(ctx) {
 
 export function createActionMenu(ctx, button, clientId, clientName) {
     closeActionMenus(ctx);
+
+    // 🆕 Hide entire action menu for users without delete permission
+    if (!permissionManager.can('client-master.delete')) {
+        return;
+    }
 
     const isArchive = state.clientStatus === 'archive';
 
@@ -69,6 +75,16 @@ export function createActionMenu(ctx, button, clientId, clientName) {
 }
 
 export async function archiveClient(ctx, clientId, clientName) {
+    // 🆕 Permission guard
+    if (!permissionManager.can('client-master.delete')) {
+        await Swal.fire(swalConfig({
+            icon: 'error',
+            title: 'Access Denied',
+            text: 'You do not have permission to archive clients.'
+        }));
+        return;
+    }
+
     const result = await Swal.fire(
         swalConfig({
             icon: 'warning',
@@ -114,7 +130,6 @@ export async function archiveClient(ctx, clientId, clientName) {
             })
         );
 
-        // ✅ I-reload gamit ang kasalukuyang status (active pa rin ang view, nawala ang archived client)
         await ctx.loadClientList(ctx.dom.clientListSearch?.value || '', 1);
     } catch (error) {
         console.error('Archive client error:', error);
@@ -129,6 +144,16 @@ export async function archiveClient(ctx, clientId, clientName) {
 }
 
 export async function restoreClient(ctx, clientId, clientName) {
+    // 🆕 Permission guard
+    if (!permissionManager.can('client-master.delete')) {
+        await Swal.fire(swalConfig({
+            icon: 'error',
+            title: 'Access Denied',
+            text: 'You do not have permission to restore clients.'
+        }));
+        return;
+    }
+
     const result = await Swal.fire(
         swalConfig({
             icon: 'question',
@@ -174,7 +199,6 @@ export async function restoreClient(ctx, clientId, clientName) {
             })
         );
 
-        // ✅ I-reload gamit ang kasalukuyang status (archive pa rin ang view, nawala ang restored client)
         await ctx.loadClientList(ctx.dom.clientListSearch?.value || '', 1);
     } catch (error) {
         console.error('Restore client error:', error);

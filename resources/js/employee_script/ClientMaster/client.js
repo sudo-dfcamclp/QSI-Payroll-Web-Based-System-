@@ -2,17 +2,27 @@ import Swal from 'sweetalert2';
 import { state } from './state.js';
 import { swalConfig, normalizePayrollFrequency } from './helpers.js';
 import { API } from './config.js';
+import permissionManager from '../../components/permission-manager.js';
 
-/**
- * Ang keys sa ctx.allFields (index.js) ay snake_case na at tugma na sa
- * DB columns (nd_*, compensatory_rate). Kaya hindi na kailangan ng
- * special mapping — diretso nang ini-spread ang payroll_config.
- */
 function mapPayrollConfigToFormFields(pc = {}) {
     return { ...pc };
 }
 
 export async function saveClient(ctx) {
+    // 🆕 Permission guard
+    const permKey = state.currentClientId
+        ? 'client-master.update'
+        : 'client-master.create';
+
+    if (!permissionManager.can(permKey)) {
+        await Swal.fire(swalConfig({
+            icon: 'error',
+            title: 'Access Denied',
+            text: 'You do not have permission to save clients.'
+        }));
+        return;
+    }
+
     const data = {};
 
     Object.entries(ctx.allFields).forEach(([key, field]) => {
@@ -84,8 +94,6 @@ export async function saveClient(ctx) {
         legal_holiday_rest_day_rate: data.legal_holiday_rest_day_rate,
         legal_holiday_rest_day_overtime_rate: data.legal_holiday_rest_day_overtime_rate,
         ot_without_premium_rate: data.ot_without_premium_rate || null,
-
-        // ===== Night Differential / Premium combos =====
         nd_legal_holiday_rate: data.nd_legal_holiday_rate || null,
         nd_special_holiday_rate: data.nd_special_holiday_rate || null,
         nd_rest_day_ot_rate: data.nd_rest_day_ot_rate || null,
@@ -94,15 +102,11 @@ export async function saveClient(ctx) {
         nd_special_rest_day_rate: data.nd_special_rest_day_rate || null,
         nd_legal_rest_day_rate: data.nd_legal_rest_day_rate || null,
         nd_special_holiday_ot_rate: data.nd_special_holiday_ot_rate || null,
-
-        // ===== Compensatory / CU =====
         compensatory_rate: data.compensatory_rate || null,
-
-        // ===== Statutory / Tax =====
         withhold_tax: data.withhold_tax,
         use_fixed_rate_for_tax: data.use_fixed_rate_for_tax,
         withhold_sss: data.withhold_sss,
-        sss_basis_basic_pay: !!data.sss_basis_basic_pay, // NEW: Set SSS to Basic Pay
+        sss_basis_basic_pay: !!data.sss_basis_basic_pay,
         sss_deduction_schedule: data.sss_deduction_schedule || 'both',
         sss_add_on: data.sss_add_on,
         withhold_philhealth: data.withhold_philhealth,
@@ -111,8 +115,6 @@ export async function saveClient(ctx) {
         withhold_pagibig: data.withhold_pagibig,
         pagibig_deduction_schedule: data.pagibig_deduction_schedule || 'both',
         exclude_sss_pagibig_from_tax: data.exclude_sss_pagibig_from_tax,
-
-        // ===== Billing / Admin =====
         admin_fee: data.admin_fee,
         vat: data.vat,
         vat_reference: data.vat_reference,

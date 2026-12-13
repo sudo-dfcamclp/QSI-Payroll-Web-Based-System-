@@ -1,7 +1,23 @@
 import Swal from 'sweetalert2';
 import { API } from './config.js';
+import permissionManager from '../../components/permission-manager.js';
 
 export async function saveEmployee(ctx) {
+    // 🆕 Permission guard
+    const permKey = ctx.state.mode === 'add'
+        ? 'employee-master.create'
+        : 'employee-master.update';
+
+    if (!permissionManager.can(permKey)) {
+        await Swal.fire({
+            icon: 'error',
+            title: 'Access Denied',
+            text: 'You do not have permission to save employees.',
+            confirmButtonColor: '#0a5d3c'
+        });
+        return;
+    }
+
     const firstName = ctx.getField('first_name')?.value.trim();
     const lastName = ctx.getField('last_name')?.value.trim();
 
@@ -175,6 +191,17 @@ export async function saveEmployee(ctx) {
 }
 
 export async function startAdd(ctx) {
+    // 🆕 Permission guard
+    if (!permissionManager.can('employee-master.create')) {
+        await Swal.fire({
+            icon: 'error',
+            title: 'Access Denied',
+            text: 'You do not have permission to add employees.',
+            confirmButtonColor: '#0a5d3c'
+        });
+        return;
+    }
+
     ctx.clearForm();
     ctx.state.searchItems = [];
     ctx.state.currentSearchIndex = -1;
@@ -191,6 +218,17 @@ export async function startAdd(ctx) {
 }
 
 export async function startEdit(ctx) {
+    // 🆕 Permission guard
+    if (!permissionManager.can('employee-master.update')) {
+        await Swal.fire({
+            icon: 'error',
+            title: 'Access Denied',
+            text: 'You do not have permission to edit employees.',
+            confirmButtonColor: '#0a5d3c'
+        });
+        return;
+    }
+
     if (!ctx.state.currentEmployeeId) {
         return;
     }

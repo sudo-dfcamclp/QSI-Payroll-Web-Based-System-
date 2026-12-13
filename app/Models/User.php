@@ -59,12 +59,20 @@ class User extends Authenticatable
 
     public function hasRoleId(int $roleId): bool
     {
-        return $this->roles->contains('role_id', $roleId);
+        if ($this->relationLoaded('roles')) {
+            return $this->roles->contains('role_id', $roleId);
+        }
+
+        return $this->roles()->where('role.role_id', $roleId)->exists();
     }
 
     public function hasAnyRoleId(array $roleIds): bool
     {
-        return $this->roles->whereIn('role_id', $roleIds)->isNotEmpty();
+        if ($this->relationLoaded('roles')) {
+            return $this->roles->whereIn('role_id', $roleIds)->isNotEmpty();
+        }
+
+        return $this->roles()->whereIn('role.role_id', $roleIds)->exists();
     }
 
     /*

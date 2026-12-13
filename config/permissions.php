@@ -38,6 +38,15 @@ return [
         ],
     ],
 
+    'payroll-config' => [
+        'label'   => 'Payroll Configuration',
+        'actions' => [
+            'create' => 'Create Contribution Rule',
+            'update' => 'Update Contribution Rule',
+            'delete' => 'Delete Contribution Rule',
+        ],
+    ],
+
     'employee-batch' => [
         'label'   => 'Employee Batch Export',
         'actions' => [

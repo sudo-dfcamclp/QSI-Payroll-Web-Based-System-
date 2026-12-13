@@ -1,4 +1,5 @@
 import Swal from 'sweetalert2';
+import permissionManager from '../components/permission-manager.js';
 
 export function init(panel) {
     loadRoles(panel);
@@ -241,7 +242,6 @@ function createUserCard(user) {
     const profile = String(user.profile || '').trim();
     const initials = escapeHtml(getInitials(user.username));
 
-    // 🔑 FIX: Dynamic APP_URL mula sa meta tag
     const APP_URL = document
         .querySelector('meta[name="app-url"]')
         ?.getAttribute('content')
@@ -250,7 +250,6 @@ function createUserCard(user) {
     let profileDisplay = '';
 
     if (profile) {
-        // Dinidikit sa APP_URL at tinatanggal ang sobrang leading slash
         const profileUrl = `${APP_URL}/${profile.replace(/^\/+/, '')}`;
 
         profileDisplay = `
@@ -291,14 +290,14 @@ function createUserCard(user) {
                     <button type="button" class="role-menu-button cursor-pointer w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 dark:text-gray-300 hover:text-gray-600 dark:hover:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-600 transition" data-user-id="${user.user_id}" title="More options">
                         <i class="fa-solid fa-ellipsis-vertical pointer-events-none"></i>
                     </button>
-                    <div class="role-menu hidden absolute right-0 top-9 z-20 w-40 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg shadow-lg overflow-hidden" data-menu-user-id="${user.user_id}">
-                        <button type="button" class="role-permission-button cursor-pointer w-full px-4 py-2.5 text-left text-sm text-gray-700 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-600 flex items-center gap-2 transition" data-user-id="${user.user_id}">
-                            <i class="fa-solid fa-key text-gray-400 dark:text-gray-300 w-4 pointer-events-none"></i>
-                            Permission
-                        </button>
+                    <div class="role-menu hidden absolute right-0 top-9 z-20 w-48 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg shadow-lg overflow-hidden" data-menu-user-id="${user.user_id}">
                         <button type="button" class="role-set-button cursor-pointer w-full px-4 py-2.5 text-left text-sm text-gray-700 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-600 flex items-center gap-2 transition" data-user-id="${user.user_id}">
                             <i class="fa-solid fa-user-shield text-gray-400 dark:text-gray-300 w-4 pointer-events-none"></i>
                             Set Role
+                        </button>
+                        <button type="button" class="role-permission-button cursor-pointer w-full px-4 py-2.5 text-left text-sm text-gray-700 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-600 flex items-center gap-2 transition" data-user-id="${user.user_id}">
+                            <i class="fa-solid fa-key text-gray-400 dark:text-gray-300 w-4 pointer-events-none"></i>
+                            Set Permission
                         </button>
                     </div>
                 </div>
@@ -329,7 +328,10 @@ function getRoleBadge(roleName) {
     return 'bg-gray-100 dark:bg-gray-600 text-gray-700 dark:text-gray-200';
 }
 
-async function openPermissionModal(userId, panel) {
+/* =========================================================
+ * SET ROLE MODAL — assigns roles to a user
+ * ========================================================= */
+async function openSetRoleModal(userId, panel) {
     if (typeof Swal === 'undefined') {
         console.error('SweetAlert2 is not loaded.');
         return;
@@ -378,7 +380,7 @@ async function openPermissionModal(userId, panel) {
         `).join('');
 
         await Swal.fire({
-            title: 'Permissions',
+            title: 'Set Role',
             html: `
                 <div class="text-left border border-gray-200 dark:border-gray-500 rounded-lg overflow-hidden">
                     ${roleRows || '<div class="px-4 py-5 text-sm text-gray-500 dark:text-gray-300 text-center">No roles available.</div>'}
@@ -416,8 +418,7 @@ async function openPermissionModal(userId, panel) {
             }
         });
     } catch (error) {
-        console.error('Permission Modal:', error);
-        const theme = getSwalTheme();
+        console.error('Set Role Modal:', error);
         Swal.fire({
             icon: 'error',
             title: 'Error',
@@ -486,6 +487,240 @@ async function saveRoleChanges(userId, checkboxes, originalRoles, saveButton, ca
     }
 }
 
+/* =========================================================
+ * SET PERMISSION MODAL — assigns write permissions to a user
+ * ========================================================= */
+async function openPermissionModal(userId, panel) {
+    if (typeof Swal === 'undefined') {
+        console.error('SweetAlert2 is not loaded.');
+        return;
+    }
+
+    const theme = getSwalTheme();
+    const catalogUrl = document.querySelector('meta[name="permission-catalog-url"]')?.getAttribute('content');
+    const userPermBaseUrl = document.querySelector('meta[name="permission-user-url"]')?.getAttribute('content');
+    const userPermUrl = userPermBaseUrl ? `${userPermBaseUrl.replace(/\/$/, '')}/${userId}/permissions` : null;
+
+    if (!catalogUrl || !userPermUrl) {
+        Swal.fire({
+            icon: 'error',
+            title: 'Configuration Error',
+            text: 'Permission management URLs are missing.',
+            background: theme.background,
+            color: theme.color,
+            confirmButtonColor: theme.confirmButtonColor,
+            cancelButtonColor: theme.cancelButtonColor
+        });
+        return;
+    }
+
+    try {
+        const [catalogResponse, userPermResponse] = await Promise.all([
+            fetch(catalogUrl, { method: 'GET', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' }),
+            fetch(userPermUrl, { method: 'GET', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+        ]);
+
+        if (!catalogResponse.ok || !userPermResponse.ok) throw new Error('Failed to load permission data.');
+
+        const catalogData = await catalogResponse.json();
+        const userPermData = await userPermResponse.json();
+
+        if (!catalogData.success || !userPermData.success) throw new Error('Failed to load permission data.');
+
+        if (userPermData.is_super) {
+            Swal.fire({
+                icon: 'info',
+                title: 'Super Admin',
+                text: 'Super Admin permissions cannot be modified — this user has full access.',
+                background: theme.background,
+                color: theme.color,
+                confirmButtonColor: theme.confirmButtonColor,
+                cancelButtonColor: theme.cancelButtonColor
+            });
+            return;
+        }
+
+        const granted = new Set(Object.keys(userPermData.granted || {}));
+
+        // Fixed columns — Option A: 3 columns (no view)
+        const COLUMNS = ['create', 'update', 'delete'];
+        const COLUMN_LABELS = {
+            create: 'Write',
+            update: 'Update',
+            delete: 'Delete',
+        };
+
+        // Build a lookup: { group: { action: { key, label } } }
+        const catalogLookup = {};
+        (catalogData.groups || []).forEach(g => {
+            catalogLookup[g.group] = {};
+            (g.actions || []).forEach(a => {
+                catalogLookup[g.group][a.action] = a;
+            });
+        });
+
+// Hide groups that don't fit the Write/Update/Delete model
+const HIDDEN_GROUPS = ['employee-batch', 'dtr-summary'];
+
+const rowsHtml = (catalogData.groups || [])
+    .filter(group => !HIDDEN_GROUPS.includes(group.group))
+    .map(group => {
+            const cells = COLUMNS.map(actionKey => {
+                const action = catalogLookup[group.group]?.[actionKey];
+
+                if (!action) {
+                    return `<td class="px-3 py-2 text-center text-gray-300 dark:text-gray-600 text-xs">—</td>`;
+                }
+
+                const isChecked = granted.has(action.key);
+
+                return `
+                    <td class="px-3 py-2 text-center">
+                        <input
+                            type="checkbox"
+                            class="perm-checkbox cursor-pointer w-4 h-4 mx-auto"
+                            data-perm-key="${escapeHtml(action.key)}"
+                            ${isChecked ? 'checked' : ''}
+                        >
+                    </td>
+                `;
+            }).join('');
+
+            return `
+                <tr class="border-b border-gray-100 dark:border-gray-600 last:border-b-0 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors">
+                    <td class="px-3 py-3 text-left text-sm font-medium text-gray-700 dark:text-gray-100">
+                        ${escapeHtml(group.label)}
+                    </td>
+                    ${cells}
+                </tr>
+            `;
+        }).join('');
+
+        const headerHtml = COLUMNS.map(actionKey => `
+            <th class="px-3 py-2 text-center text-xs font-semibold text-gray-500 dark:text-gray-300 uppercase tracking-wide">
+                ${escapeHtml(COLUMN_LABELS[actionKey])}
+            </th>
+        `).join('');
+
+        await Swal.fire({
+            title: 'Set Permission',
+            html: `
+                <div class="text-left max-h-[60vh] overflow-y-auto">
+                    <table class="w-full border-collapse bg-white dark:bg-gray-700 rounded-lg overflow-hidden">
+                        <thead class="bg-gray-50 dark:bg-gray-600 sticky top-0">
+                            <tr>
+                                <th class="px-3 py-2 text-left text-xs font-semibold text-gray-500 dark:text-gray-300 uppercase tracking-wide">
+                                    Module
+                                </th>
+                                ${headerHtml}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rowsHtml || '<tr><td colspan="4" class="px-3 py-5 text-center text-sm text-gray-500 dark:text-gray-300">No permissions available.</td></tr>'}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="flex justify-end gap-2 mt-5">
+                    <button type="button" id="perm-cancel-button" class="cursor-pointer px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-500 text-sm font-medium text-gray-700 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-600 transition">
+                        Cancel
+                    </button>
+                    <button type="button" id="perm-save-button" class="cursor-pointer px-4 py-2 rounded-lg bg-green-600 text-sm font-medium text-white hover:bg-green-700 transition">
+                        Save Permissions
+                    </button>
+                </div>
+            `,
+            background: theme.background,
+            color: theme.color,
+            showConfirmButton: false,
+            showCloseButton: true,
+            width: 640,
+            allowOutsideClick: true,
+            allowEscapeKey: true,
+            didOpen: popup => {
+                const saveButton = popup.querySelector('#perm-save-button');
+                const cancelButton = popup.querySelector('#perm-cancel-button');
+                const checkboxes = popup.querySelectorAll('.perm-checkbox');
+
+                if (saveButton) {
+                    saveButton.addEventListener('click', async () => {
+                        await savePermissionChanges(userId, checkboxes, saveButton, cancelButton, panel);
+                    });
+                }
+
+                if (cancelButton) {
+                    cancelButton.addEventListener('click', () => Swal.close());
+                }
+            }
+        });
+    } catch (error) {
+        console.error('Set Permission Modal:', error);
+        Swal.fire({
+            icon: 'error',
+            title: 'Error',
+            text: error.message || 'Unable to load permissions.',
+            background: theme.background,
+            color: theme.color,
+            confirmButtonColor: theme.confirmButtonColor,
+            cancelButtonColor: theme.cancelButtonColor
+        });
+    }
+}
+async function savePermissionChanges(userId, checkboxes, saveButton, cancelButton, panel) {
+    const updateBaseUrl = document.querySelector('meta[name="permission-user-url"]')?.getAttribute('content');
+    const updateUrl = updateBaseUrl ? `${updateBaseUrl.replace(/\/$/, '')}/${userId}/permissions` : null;
+
+    if (!updateUrl) {
+        showToast('Permission update URL is missing.', 'error');
+        return;
+    }
+
+    const permissions = {};
+    checkboxes.forEach(checkbox => {
+        const key = checkbox.dataset.permKey;
+        if (!key) return;
+        permissions[key] = checkbox.checked;
+    });
+
+    saveButton.disabled = true;
+    cancelButton.disabled = true;
+    saveButton.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-2"></i>Saving...`;
+
+    try {
+        const response = await fetch(updateUrl, {
+            method: 'PATCH',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': getCsrfToken()
+            },
+            credentials: 'same-origin',
+            body: JSON.stringify({ permissions })
+        });
+
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.message || 'Failed to save permissions.');
+
+        Swal.close();
+        showToast('Permissions saved successfully.', 'success');
+
+        // Refresh the current user's permission cache
+        if (window.permissionManager) {
+            window.permissionManager._promise = null;
+            window.permissionManager.loaded = false;
+            window.permissionManager.load();
+        }
+
+        await loadUsers(panel, 1);
+    } catch (error) {
+        console.error('Permission Update:', error);
+        showToast(error.message || 'Failed to save permissions.', 'error');
+        saveButton.disabled = false;
+        cancelButton.disabled = false;
+        saveButton.innerHTML = 'Save Permissions';
+    }
+}
+
 function showToast(message, icon = 'success') {
     if (typeof Swal === 'undefined') {
         console.log(message);
@@ -536,19 +771,19 @@ function handlePanelClick(event, panel) {
         return;
     }
 
+    const setRoleButton = event.target.closest('.role-set-button');
+    if (setRoleButton) {
+        const userId = setRoleButton.dataset.userId;
+        closeAllRoleMenus(panel);
+        openSetRoleModal(userId, panel);
+        return;
+    }
+
     const permissionButton = event.target.closest('.role-permission-button');
     if (permissionButton) {
         const userId = permissionButton.dataset.userId;
         closeAllRoleMenus(panel);
         openPermissionModal(userId, panel);
-        return;
-    }
-
-    const setRoleButton = event.target.closest('.role-set-button');
-    if (setRoleButton) {
-        const userId = setRoleButton.dataset.userId;
-        closeAllRoleMenus(panel);
-        openSetRoleModal(userId);
         return;
     }
 
@@ -559,25 +794,6 @@ function handlePanelClick(event, panel) {
 
 function closeAllRoleMenus(panel) {
     panel.querySelectorAll('.role-menu').forEach(menu => menu.classList.add('hidden'));
-}
-
-function openSetRoleModal(userId) {
-    if (typeof Swal === 'undefined') {
-        console.error('SweetAlert2 is not loaded.');
-        return;
-    }
-
-    const theme = getSwalTheme();
-    Swal.fire({
-        icon: 'info',
-        title: 'Set Role',
-        text: 'Role assignment is managed through the Permission option.',
-        confirmButtonText: 'OK',
-        background: theme.background,
-        color: theme.color,
-        confirmButtonColor: theme.confirmButtonColor,
-        cancelButtonColor: theme.cancelButtonColor
-    });
 }
 
 function getCsrfToken() {

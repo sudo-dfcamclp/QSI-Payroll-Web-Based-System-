@@ -1,3 +1,7 @@
+{{-- Permission endpoints for the Set Permission modal --}}
+<meta name="permission-catalog-url" content="{{ route('api.admin.permissions.catalog') }}">
+<meta name="permission-user-url" content="{{ url('/api/admin/users') }}">
+
 <!-- ROLE MANAGEMENT -->
 <div class="w-full px-4 sm:px-6 lg:px-8 py-5">
     <!-- PAGE HEADER -->

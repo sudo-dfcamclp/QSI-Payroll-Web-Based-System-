@@ -9,6 +9,7 @@ import { loadEmployee, navigateEmployee } from './employee.js';
 import { getClientName, updateClientDisplay, clearClient, populateClient, renderClientResults, loadClients, showClientDropdown, hideClientDropdown, selectClient, handleClientSearchInput, handleClientInputFocus, handleClientInputKeydown } from './client.js';
 import { clearComputedRates, getPayrollConfig, formatRate, updateRateFieldState, calculateRates, handleRateBasisChange, handleDailyRateBlur, buildFormData } from './rates.js';
 import { saveEmployee, startAdd, startEdit, cancelAction, handleBackToList } from './actions.js';
+import permissionManager from '../../components/permission-manager.js';
 
 export async function init(panel) {
     const dom = {
@@ -274,4 +275,29 @@ export async function init(panel) {
     ctx.showListingView();
 
     await ctx.loadEmployeeList('', 1);
+
+    // 🆕 Apply permission-driven UI after init
+    applyPermissionUI(panel, dom);
+}
+
+/**
+ * Hide Add/Edit/Save buttons based on permissionManager state.
+ * Can be re-called after dynamic renders.
+ */
+function applyPermissionUI(panel, dom) {
+    if (!panel) return;
+
+    // Add buttons (both list view + form view)
+    if (dom.employeeAddButton) dom.employeeAddButton.dataset.perm = 'employee-master.create';
+    if (dom.formAddButton) dom.formAddButton.dataset.perm = 'employee-master.create';
+
+    // Edit + Save — require update permission
+    if (dom.editButton) dom.editButton.dataset.perm = 'employee-master.update';
+    if (dom.saveButton) dom.saveButton.dataset.perm = 'employee-master.update';
+
+    if (window.permissionReady) {
+        window.permissionReady.then(() => permissionManager.apply(panel));
+    } else {
+        permissionManager.apply(panel);
+    }
 }
