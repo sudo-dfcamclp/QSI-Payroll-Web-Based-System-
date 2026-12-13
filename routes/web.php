@@ -19,6 +19,7 @@ use App\Http\Controllers\PayrollContributionConfigController;
 use App\Http\Controllers\PayrollReportController;
 use App\Http\Controllers\PayrollPayslipController;
 use App\Http\Controllers\PayrollFormController;
+use App\Http\Controllers\PermissionController;
 
 // Login page
 Route::get('/login', function () {
@@ -72,15 +73,18 @@ Route::middleware('auth')->group(function () {
         ->name('api.employee-master.show');
 
     // Create employee
-    Route::post('/api/employee-master', [EmployeeMasterController::class, 'store'])
+    Route::middleware('permission:employee-master.create')
+        ->post('/api/employee-master', [EmployeeMasterController::class, 'store'])
         ->name('api.employee-master.store');
 
     // Update employee
-    Route::put('/api/employee-master/{emp_id}', [EmployeeMasterController::class, 'update'])
+    Route::middleware('permission:employee-master.update')
+        ->put('/api/employee-master/{emp_id}', [EmployeeMasterController::class, 'update'])
         ->name('api.employee-master.update');
 
     // Archive / Recover employee
-    Route::delete('/api/employee-master/{emp_id}', [EmployeeMasterController::class, 'archive'])
+    Route::middleware('permission:employee-master.delete')
+        ->delete('/api/employee-master/{emp_id}', [EmployeeMasterController::class, 'archive'])
         ->name('api.employee-master.archive');
 
     Route::get('/employee/employee-batch', function () {
@@ -104,7 +108,8 @@ Route::middleware('auth')->group(function () {
         ->name('api.dtr-summary.options');
 
     // Generate DTR Summary (xlsx download)
-    Route::post('/api/dtr-summary/generate', [DtrSummaryReportController::class, 'generate'])
+    Route::middleware('permission:dtr-summary.create')
+        ->post('/api/dtr-summary/generate', [DtrSummaryReportController::class, 'generate'])
         ->name('api.dtr-summary.generate');
 
     // =========================================================
@@ -124,7 +129,8 @@ Route::middleware('auth')->group(function () {
         [EmployeeBatchController::class, 'getReviewEmployees']
     )->name('api.employee-batch.review');
 
-    Route::post('/api/employee-batch/export', [EmployeeBatchController::class, 'export'])
+    Route::middleware('permission:employee-batch.create')
+        ->post('/api/employee-batch/export', [EmployeeBatchController::class, 'export'])
         ->name('api.employee-batch.export');
 
     // =========================================================
@@ -147,20 +153,23 @@ Route::middleware('auth')->group(function () {
     )->name('api.client-master.show');
 
     // Create client
-    Route::post('/api/client-master', [ClientMasterController::class, 'store'])
+    Route::middleware('permission:client-master.create')
+        ->post('/api/client-master', [ClientMasterController::class, 'store'])
         ->name('api.client-master.store');
 
     // Update client
-    Route::put(
-        '/api/client-master/{client:client_id}',
-        [ClientMasterController::class, 'update']
-    )->name('api.client-master.update');
+    Route::middleware('permission:client-master.update')
+        ->put(
+            '/api/client-master/{client:client_id}',
+            [ClientMasterController::class, 'update']
+        )->name('api.client-master.update');
 
     // Archive / Recover client
-    Route::delete(
-        '/api/client-master/{client:client_id}',
-        [ClientMasterController::class, 'destroy']
-    )->name('api.client-master.destroy');
+    Route::middleware('permission:client-master.delete')
+        ->delete(
+            '/api/client-master/{client:client_id}',
+            [ClientMasterController::class, 'destroy']
+        )->name('api.client-master.destroy');
 
     // =========================================================
     // EMPLOYEE DEDUCTION
@@ -181,7 +190,7 @@ Route::middleware('auth')->group(function () {
         [EmployeeDeductionController::class, 'employeesByClient']
     )->name('api.employee-deduction.employees');
 
-            // Global employee search (walang client filter)
+    // Global employee search (walang client filter)
     Route::get('/api/employee-deduction/search-employees',
         [EmployeeDeductionController::class, 'searchEmployees']
     )->name('api.employee-deduction.search-employees');
@@ -202,19 +211,22 @@ Route::middleware('auth')->group(function () {
     )->name('api.employee-deduction.index');
 
     // Create deduction
-    Route::post('/api/employee-deduction/deductions',
-        [EmployeeDeductionController::class, 'store']
-    )->name('api.employee-deduction.store');
+    Route::middleware('permission:employee-deduction.create')
+        ->post('/api/employee-deduction/deductions',
+            [EmployeeDeductionController::class, 'store']
+        )->name('api.employee-deduction.store');
 
     // Update deduction (e.g., stop / unstop)
-    Route::put('/api/employee-deduction/deductions/{id}',
-        [EmployeeDeductionController::class, 'update']
-    )->name('api.employee-deduction.update');
+    Route::middleware('permission:employee-deduction.update')
+        ->put('/api/employee-deduction/deductions/{id}',
+            [EmployeeDeductionController::class, 'update']
+        )->name('api.employee-deduction.update');
 
     // Delete deduction
-    Route::delete('/api/employee-deduction/deductions/{id}',
-        [EmployeeDeductionController::class, 'destroy']
-    )->name('api.employee-deduction.destroy');
+    Route::middleware('permission:employee-deduction.delete')
+        ->delete('/api/employee-deduction/deductions/{id}',
+            [EmployeeDeductionController::class, 'destroy']
+        )->name('api.employee-deduction.destroy');
 
     // Payment history
     Route::get('/api/employee-deduction/payments',
@@ -242,19 +254,19 @@ Route::middleware('auth')->group(function () {
     )->name('api.employee-payroll.cutoffs');
 
     // Create new payroll cutoff
-    Route::post(
-        '/api/employee-payroll/cutoffs',
-        [PayrollCutoffController::class, 'store']
-    )->name('api.employee-payroll.cutoffs.store');
+    Route::middleware('permission:employee-payroll.create')
+        ->post(
+            '/api/employee-payroll/cutoffs',
+            [PayrollCutoffController::class, 'store']
+        )->name('api.employee-payroll.cutoffs.store');
 
     // Close (status=1) or reopen (status=0) a payroll cutoff
-    // Ginagamit ng "Mark as Done" / "Reopen Cutoff" button sa payrollform.js:
-    //   PATCH {cutoffStatusUrl}/{periodId}/status
-    Route::patch(
-        '/api/employee-payroll/cutoffs/{periodId}/status',
-        [PayrollCutoffController::class, 'updateStatus']
-    )->whereNumber('periodId')
-     ->name('api.employee-payroll.cutoffs.status');
+    Route::middleware('permission:employee-payroll.update')
+        ->patch(
+            '/api/employee-payroll/cutoffs/{periodId}/status',
+            [PayrollCutoffController::class, 'updateStatus']
+        )->whereNumber('periodId')
+         ->name('api.employee-payroll.cutoffs.status');
 
     // Fetch employees with basic rates
     Route::get('/api/employee-payroll/employees',
@@ -279,16 +291,18 @@ Route::middleware('auth')->group(function () {
     )->name('payroll.saved');
 
     // Save payroll and mark as done
-    Route::post(
-        '/api/employee-payroll/save',
-        [PayrollComputationController::class, 'save']
-    )->name('payroll.save');
+    Route::middleware('permission:employee-payroll.update')
+        ->post(
+            '/api/employee-payroll/save',
+            [PayrollComputationController::class, 'save']
+        )->name('payroll.save');
 
     // Reopen payroll (back to pending)
-    Route::post(
-        '/api/employee-payroll/{payrollId}/reopen',
-        [PayrollComputationController::class, 'reopen']
-    )->name('payroll.reopen');
+    Route::middleware('permission:employee-payroll.update')
+        ->post(
+            '/api/employee-payroll/{payrollId}/reopen',
+            [PayrollComputationController::class, 'reopen']
+        )->name('payroll.reopen');
 
     // Export payroll report
     Route::get('/api/payroll/report/export', [PayrollReportController::class, 'export'])
@@ -317,16 +331,20 @@ Route::middleware('auth')->group(function () {
         Route::get('{type}', [PayrollContributionConfigController::class, 'index'])
             ->name('api.payroll.configuration.index');
 
-        Route::post('{type}', [PayrollContributionConfigController::class, 'store'])
+        Route::middleware('permission:payroll-config.create')
+            ->post('{type}', [PayrollContributionConfigController::class, 'store'])
             ->name('api.payroll.configuration.store');
 
-        Route::put('{type}/{id}', [PayrollContributionConfigController::class, 'update'])
+        Route::middleware('permission:payroll-config.update')
+            ->put('{type}/{id}', [PayrollContributionConfigController::class, 'update'])
             ->name('api.payroll.configuration.update');
 
-        Route::delete('{type}/{id}', [PayrollContributionConfigController::class, 'destroy'])
+        Route::middleware('permission:payroll-config.delete')
+            ->delete('{type}/{id}', [PayrollContributionConfigController::class, 'destroy'])
             ->name('api.payroll.configuration.destroy');
 
-        Route::post('{type}/compute', [PayrollContributionConfigController::class, 'compute'])
+        Route::middleware('permission:payroll-config.update')
+            ->post('{type}/compute', [PayrollContributionConfigController::class, 'compute'])
             ->name('api.payroll.configuration.compute');
     });
 
@@ -343,19 +361,23 @@ Route::middleware('auth')->group(function () {
         ->name('api.settings.profile');
 
     // Update profile
-    Route::put('/api/settings/profile', [SettingController::class, 'updateProfile'])
+    Route::middleware('permission:settings.update')
+        ->put('/api/settings/profile', [SettingController::class, 'updateProfile'])
         ->name('api.settings.profile.update');
 
     // Upload profile picture
-    Route::post('/api/settings/profile/picture', [SettingController::class, 'changeProfile'])
+    Route::middleware('permission:settings.update')
+        ->post('/api/settings/profile/picture', [SettingController::class, 'changeProfile'])
         ->name('api.settings.profile.picture.upload');
 
     // Delete profile picture
-    Route::delete('/api/settings/profile/picture', [SettingController::class, 'deleteProfile'])
+    Route::middleware('permission:settings.update')
+        ->delete('/api/settings/profile/picture', [SettingController::class, 'deleteProfile'])
         ->name('api.settings.profile.picture.delete');
 
     // Change password
-    Route::put('/api/settings/password', [SettingController::class, 'changePassword'])
+    Route::middleware('permission:settings.update')
+        ->put('/api/settings/password', [SettingController::class, 'changePassword'])
         ->name('api.settings.password.update');
 
     // =========================================================
@@ -400,6 +422,25 @@ Route::middleware('auth')->group(function () {
             '/api/admin/users/{user}',
             [UserManagementController::class, 'deleteUser']
         )->name('api.admin.users.delete');
+    });
+
+    // =========================================================
+    // PERMISSION MANAGEMENT (admin UI backend)
+    // =========================================================
+
+    Route::middleware('can:manage-users')->group(function () {
+
+        Route::get('/api/admin/permissions/catalog',
+            [PermissionController::class, 'catalog'])
+            ->name('api.admin.permissions.catalog');
+
+        Route::get('/api/admin/users/{user}/permissions',
+            [PermissionController::class, 'forUser'])
+            ->name('api.admin.users.permissions');
+
+        Route::patch('/api/admin/users/{user}/permissions',
+            [PermissionController::class, 'updateUser'])
+            ->name('api.admin.users.permissions.update');
     });
 
     // =========================================================

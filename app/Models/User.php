@@ -40,7 +40,7 @@ class User extends Authenticatable
         ];
     }
 
-    // ✅ IDAGDAG ITO — ito ang kulang
+
     public function userType()
     {
         return $this->belongsTo(UserType::class, 'user_type', 'id');
@@ -65,5 +65,81 @@ class User extends Authenticatable
     public function hasAnyRoleId(array $roleIds): bool
     {
         return $this->roles->whereIn('role_id', $roleIds)->isNotEmpty();
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | PERMISSIONS (Shape 2 — one row per user per granted action)
+    |--------------------------------------------------------------------------
+    |
+    | Row exists in `permission` = granted. Row missing = denied.
+    | Super Admin bypasses all checks.
+    |
+    */
+
+    /**
+     * All permission grants for this user.
+     */
+    public function permissions()
+    {
+        return $this->hasMany(Permission::class, 'user_id', 'user_id');
+    }
+
+    /**
+     * Check a single write permission key, e.g. "employee-deduction.create".
+     */
+    public function hasPermission(string $name): bool
+    {
+        if ($this->hasRoleId(Role::SUPER_ADMIN)) {
+            return true;
+        }
+
+        return $this->permissions()->where('name', $name)->exists();
+    }
+
+    /**
+     * Flat map for the frontend:
+     *   { "employee-deduction.create": true, "client-master.update": true, ... }
+     *
+     * Missing key on the frontend = denied.
+     */
+    public function permissionMap(): array
+    {
+        if ($this->hasRoleId(Role::SUPER_ADMIN)) {
+            return $this->superAdminPermissionMap();
+        }
+
+        return $this->permissions()
+            ->pluck('name')
+            ->mapWithKeys(fn ($name) => [$name => true])
+            ->all();
+    }
+
+    /**
+     * Build the "all true" map for Super Admin from config/permissions.php.
+     */
+    protected function superAdminPermissionMap(): array
+    {
+        $map = [];
+
+        foreach (config('permissions', []) as $group => $meta) {
+            foreach (array_keys($meta['actions'] ?? []) as $action) {
+                $map["{$group}.{$action}"] = true;
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * Grant or revoke a single permission.
+     */
+    public function setPermission(string $name, bool $allowed): void
+    {
+        if ($allowed) {
+            $this->permissions()->firstOrCreate(['name' => $name]);
+        } else {
+            $this->permissions()->where('name', $name)->delete();
+        }
     }
 }

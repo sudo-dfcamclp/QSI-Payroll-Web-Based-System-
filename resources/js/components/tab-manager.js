@@ -12,6 +12,7 @@ document.addEventListener('DOMContentLoaded', () => {
     'client-master': () => import('../employee_script/ClientMaster/index.js'),
     'employee-info': () => import('../employee_script/EmployeeMaster/index.js'),
     'employee-batch': () => import('../employee_script/EmployeeBatch/index.js'),
+    'deduction-type': () => import('../employee_script/DeductionType/index.js'),
     'employee-deduction': () => import('../employee_script/EmployeeDeduction/index.js'),
     'employee-payroll': () => import('../employee_script/EmployeePayroll/index.js'),
     'payroll-config': () => import('../employee_script/PayrollConfig/index.js'),
