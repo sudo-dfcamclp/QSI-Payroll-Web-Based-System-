@@ -122,12 +122,25 @@ class AuthController extends Controller
     // Logout authenticated user
     public function logout(Request $request)
     {
+        $user = Auth::user();
+
         Auth::logout();
 
         $request->session()->invalidate();
 
         $request->session()->regenerateToken();
 
-        return redirect()->route('login');
+        // 🆕 Forget the remember-me cookie (prevents silent re-login on back)
+        $recallerName = Auth::guard('web')->getRecallerName();
+        $cookie = cookie()->forget($recallerName);
+
+        // 🆕 Wipe remember_token in DB (server-side invalidation)
+        if ($user) {
+            $user->forceFill([
+                'remember_token' => null,
+            ])->save();
+        }
+
+        return redirect()->route('login')->withCookie($cookie);
     }
 }
