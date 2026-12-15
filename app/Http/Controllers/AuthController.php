@@ -141,6 +141,16 @@ class AuthController extends Controller
             ])->save();
         }
 
+        // 🆕 Return JSON for AJAX requests (used by sidebar.js fetch)
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'success'  => true,
+                'message'  => 'Logged out successfully.',
+                'redirect' => route('login'),
+            ], 200)->withCookie($cookie);
+        }
+
+        // Traditional form submission fallback
         return redirect()->route('login')->withCookie($cookie);
     }
 }
