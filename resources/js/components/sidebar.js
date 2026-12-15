@@ -520,9 +520,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
     handleResponsiveLayout();
 
-    // Clear tab storage on logout (preserve theme & sidebar state)
+    /*
+    |--------------------------------------------------------------------------
+    | 🆕 LOGOUT HANDLER — Intercept form submit
+    |--------------------------------------------------------------------------
+    |
+    | We intercept the POST and use fetch() instead of native form submit,
+    | then use window.location.replace('/login') to wipe the current page
+    | from history. Forward button then has nothing to go back to.
+    |
+    */
+
     document.querySelectorAll('form[action*="logout"]').forEach(form => {
-        form.addEventListener('submit', () => {
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            // 1. Clear tab storage (preserve theme & sidebar state)
             Object.keys(localStorage).forEach(key => {
                 if (
                     key.startsWith('laravel_epayroll_open_tabs') ||
@@ -540,6 +553,27 @@ document.addEventListener('DOMContentLoaded', () => {
                     sessionStorage.removeItem(key);
                 }
             });
+
+            // 2. Send logout request via fetch
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+            const actionUrl = form.getAttribute('action');
+
+            try {
+                await fetch(actionUrl, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': csrfToken,
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    credentials: 'same-origin',
+                });
+            } catch (error) {
+                console.error('Logout request failed:', error);
+            }
+
+            // 3. Replace current page in history (wipes /dashboard)
+            window.location.replace('/login');
         });
     });
 
