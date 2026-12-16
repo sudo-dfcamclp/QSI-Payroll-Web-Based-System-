@@ -531,11 +531,17 @@ document.addEventListener('DOMContentLoaded', () => {
     |
     */
 
+    /*
+    |--------------------------------------------------------------------------
+    | 🆕 LOGOUT HANDLER — Intercept form submit
+    |--------------------------------------------------------------------------
+    */
+
     document.querySelectorAll('form[action*="logout"]').forEach(form => {
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
 
-            // 1. Clear tab storage (preserve theme & sidebar state)
+            // 1. Clear tab storage
             Object.keys(localStorage).forEach(key => {
                 if (
                     key.startsWith('laravel_epayroll_open_tabs') ||
@@ -572,8 +578,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 console.error('Logout request failed:', error);
             }
 
-            // 3. Replace current page in history (wipes /dashboard)
-            window.location.replace('/login');
+            // 🆕 3. Build dynamic login URL from meta tag
+            const appUrl = document.querySelector('meta[name="app-url"]')?.getAttribute('content') || '';
+            const loginUrl = `${appUrl.replace(/\/$/, '')}/login`;
+
+            window.location.replace(loginUrl);
         });
     });
 
