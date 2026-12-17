@@ -2,12 +2,13 @@
 //
 // Employee Contract — End of Contract (read-only report, realtime AJAX).
 
+import Swal from 'sweetalert2';
 import { API } from './config.js';
 import { createClientSelect } from './client.js';
 
 export function createEmployeeContract({ panel, get }) {
 
-    // Mga ID ay may prefix na "ec-" para hindi mag-clash sa ibang forms sa iisang page
+    // Mga ID ay may prefix na "ec-" para hindi mag clash sa ibang forms sa iisang page
     const $ = (id) => document.getElementById(id);
 
     let clientSelect = null;
@@ -15,6 +16,21 @@ export function createEmployeeContract({ panel, get }) {
     let seq = 0;             // iwas lumang response na mag-overwrite ng bago
     let timer = null;        // debounce
     let rows = [];
+
+    // ------------------------------------------------------------
+    // DARK MODE HELPER
+    // ------------------------------------------------------------
+    function isDark() {
+        return document.documentElement.classList.contains('dark');
+    }
+
+    function swalTheme() {
+        const dark = isDark();
+        return {
+            background: dark ? '#1f2937' : '#ffffff',
+            color: dark ? '#f3f4f6' : '#1f2937',
+        };
+    }
 
     // ------------------------------------------------------------
     // RENDER
@@ -331,7 +347,46 @@ export function createEmployeeContract({ panel, get }) {
     }
 
     // ------------------------------------------------------------
-    // EXPORT (spreadsheet)
+    // PROGRESS MODAL HELPERS
+    // ------------------------------------------------------------
+    function progressHtml(percent, message) {
+        const dark = isDark();
+        const trackBg = dark ? '#374151' : '#e5e7eb';
+        const barFrom = dark ? '#3b82f6' : '#2563eb';
+        const barTo = dark ? '#60a5fa' : '#3b82f6';
+        const textClr = dark ? '#9ca3af' : '#6b7280';
+        const pctClr = dark ? '#e5e7eb' : '#374151';
+
+        return `
+            <div style="text-align:left;width:100%;">
+                <p id="ecProgressLabel" style="font-size:12px;margin-bottom:8px;color:${textClr};">
+                    ${esc(message)}
+                </p>
+                <div style="width:100%;height:10px;border-radius:9999px;background:${trackBg};overflow:hidden;">
+                    <div id="ecProgressBar"
+                         style="height:100%;width:${percent}%;border-radius:9999px;
+                                background:linear-gradient(90deg,${barFrom},${barTo});
+                                transition:width 0.25s ease;"></div>
+                </div>
+                <p id="ecProgressPercent"
+                   style="margin-top:8px;font-size:12px;font-weight:600;color:${pctClr};text-align:right;">
+                    ${percent}%
+                </p>
+            </div>
+        `;
+    }
+
+    function updateProgress(percent, message) {
+        const bar = document.getElementById('ecProgressBar');
+        const pct = document.getElementById('ecProgressPercent');
+        const lbl = document.getElementById('ecProgressLabel');
+        if (bar) bar.style.width = `${percent}%`;
+        if (pct) pct.textContent = `${percent}%`;
+        if (lbl && message) lbl.textContent = message;
+    }
+
+    // ------------------------------------------------------------
+    // EXPORT (spreadsheet with progress modal)
     // ------------------------------------------------------------
     async function doExport() {
         const problem = validate();
@@ -346,6 +401,32 @@ export function createEmployeeContract({ panel, get }) {
         btn.textContent = 'Generating...';
         setMessage('');
 
+        // 🆕 Open SweetAlert2 progress modal at 10%
+        Swal.fire({
+            title: 'Generating Excel...',
+            html: progressHtml(10, 'Preparing query...'),
+            allowOutsideClick: false,
+            allowEscapeKey: false,
+            allowEnterKey: false,
+            showConfirmButton: false,
+            showCancelButton: false,
+            ...swalTheme(),
+        });
+
+        // 🆕 Step timer: 10 → 25 → 50 → 75 → 90 while request is in-flight
+        const steps = [
+            { percent: 25, delay: 400,  msg: 'Fetching employees...' },
+            { percent: 50, delay: 900,  msg: 'Formatting rows...' },
+            { percent: 75, delay: 1500, msg: 'Building workbook...' },
+            { percent: 90, delay: 2200, msg: 'Applying styles...' },
+        ];
+
+        const timers = steps.map(step => setTimeout(() => {
+            updateProgress(step.percent, step.msg);
+        }, step.delay));
+
+        const clearTimers = () => timers.forEach(clearTimeout);
+
         try {
             const res = await fetch(`${API.eocExport}?${params().toString()}`, {
                 credentials: 'same-origin',
@@ -356,6 +437,11 @@ export function createEmployeeContract({ panel, get }) {
             });
 
             if (!res.ok) throw new Error(await errorMessage(res, 'Hindi na-export ang file.'));
+
+            clearTimers();
+
+            // 🆕 Jump to 100%
+            updateProgress(100, 'Finalizing download...');
 
             let name = 'end-of-contract.xlsx';
             const cd = res.headers.get('Content-Disposition') || '';
@@ -371,8 +457,15 @@ export function createEmployeeContract({ panel, get }) {
             a.remove();
             setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 
+            // Brief pause so user sees 100%
+            await new Promise(resolve => setTimeout(resolve, 400));
+
+            Swal.close();
+
             setMessage('Na-download na ang spreadsheet.');
         } catch (e) {
+            clearTimers();
+            Swal.close();
             setMessage(e.message, true);
         } finally {
             btn.disabled = false;
