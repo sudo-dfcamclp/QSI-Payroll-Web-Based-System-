@@ -67,9 +67,8 @@ export function createEmployeeBatchExport({ panel, get }) {
         return {
             background: dark ? '#1f2937' : '#ffffff',
             color: dark ? '#f3f4f6' : '#1f2937',
-            confirmButtonColor: '#16a34a', 
-            cancelButtonColor: '#6b7280'   
-
+            confirmButtonColor: '#16a34a',
+            cancelButtonColor: '#6b7280'
         };
     }
 
@@ -79,6 +78,7 @@ export function createEmployeeBatchExport({ panel, get }) {
         const barFrom = dark ? '#3b82f6' : '#2563eb';
         const barTo = dark ? '#60a5fa' : '#3b82f6';
         const textClr = dark ? '#9ca3af' : '#6b7280';
+        const pctClr = dark ? '#e5e7eb' : '#374151';
 
         return `
             <div class="swal-export-progress-wrap" style="text-align:left;width:100%;">
@@ -90,55 +90,53 @@ export function createEmployeeBatchExport({ panel, get }) {
                         background:linear-gradient(90deg,${barFrom},${barTo});transition:width 0.25s ease;"></div>
                 </div>
                 <p id="swalExportProgressPercent" style="margin-top:8px;font-size:12px;font-weight:600;
-                    color:${dark ? '#e5e7eb' : '#374151'};text-align:right;">0%</p>
+                    color:${pctClr};text-align:right;">0%</p>
             </div>
         `;
     }
 
-    function startFakeProgress() {
-        let progress = 0;
-        const labels = [
-            { at: 0, text: 'Preparing employees...' },
-            { at: 15, text: 'Gathering employee records...' },
-            { at: 35, text: 'Formatting columns...' },
-            { at: 55, text: 'Building spreadsheet...' },
-            { at: 75, text: 'Applying styles...' },
-            { at: 90, text: 'Finalizing workbook...' }
+    /**
+     * 🆕 Step-based progress — uniform sa importform.js at contractform.js
+     * Sequence: 10 → 25 → 50 → 75 → 90 → 100
+     */
+    function startProgressSequence() {
+        const steps = [
+            { pct: 10, delay: 0,    msg: 'Preparing employees...' },
+            { pct: 25, delay: 400,  msg: 'Gathering employee records...' },
+            { pct: 50, delay: 900,  msg: 'Formatting columns...' },
+            { pct: 75, delay: 1500, msg: 'Building spreadsheet...' },
+            { pct: 90, delay: 2200, msg: 'Finalizing workbook...' },
         ];
 
-        const update = () => {
+        const update = (percent, message) => {
             const bar = document.getElementById('swalExportProgressBar');
             const percentText = document.getElementById('swalExportProgressPercent');
             const label = document.getElementById('swalExportProgressLabel');
-            if (!bar) return;
 
-            bar.style.width = `${progress}%`;
-            if (percentText) percentText.textContent = `${Math.floor(progress)}%`;
-            if (label) {
-                const active = [...labels].reverse().find(item => progress >= item.at);
-                if (active) label.textContent = active.text;
-            }
+            if (bar) bar.style.width = `${percent}%`;
+            if (percentText) percentText.textContent = `${percent}%`;
+            if (label && message) label.textContent = message;
         };
 
-        const intervalId = setInterval(() => {
-            if (progress < 90) {
-                progress = Math.min(90, progress + Math.max(0.5, (90 - progress) * 0.06));
-                update();
-            }
-        }, 200);
+        // Apply initial 10% immediately
+        update(10, 'Preparing employees...');
+
+        // Schedule remaining steps
+        const timers = steps.slice(1).map(step =>
+            setTimeout(() => update(step.pct, step.msg), step.delay)
+        );
+
+        const clearAll = () => timers.forEach(clearTimeout);
 
         return {
             async finish() {
-                clearInterval(intervalId);
-                const bar = document.getElementById('swalExportProgressBar');
-                const percentText = document.getElementById('swalExportProgressPercent');
-                const label = document.getElementById('swalExportProgressLabel');
-                if (bar) bar.style.width = '100%';
-                if (percentText) percentText.textContent = '100%';
-                if (label) label.textContent = 'Done!';
-                await new Promise(resolve => setTimeout(resolve, 300));
+                clearAll();
+                update(100, 'Done!');
+                await new Promise(resolve => setTimeout(resolve, 400));
             },
-            stop() { clearInterval(intervalId); }
+            stop() {
+                clearAll();
+            }
         };
     }
 
@@ -163,20 +161,24 @@ export function createEmployeeBatchExport({ panel, get }) {
 
         if (!selectedIds.length) {
             await Swal.fire({
-                ...swalBaseOptions(), icon: 'warning',
+                ...swalBaseOptions(),
+                icon: 'warning',
                 title: 'No employees selected',
                 text: 'Please select at least one employee.',
-                confirmButtonText: 'OK'
+                confirmButtonText: 'OK',
+                confirmButtonColor: '#f59e0b'   // 🆕 amber for warning
             });
             return;
         }
 
         if (!columns.length) {
             await Swal.fire({
-                ...swalBaseOptions(), icon: 'warning',
+                ...swalBaseOptions(),
+                icon: 'warning',
                 title: 'No columns selected',
                 text: 'Please select at least one export column.',
-                confirmButtonText: 'OK'
+                confirmButtonText: 'OK',
+                confirmButtonColor: '#f59e0b'   // 🆕 amber for warning
             });
             return;
         }
@@ -199,7 +201,7 @@ export function createEmployeeBatchExport({ panel, get }) {
             showCancelButton: false
         });
 
-        const progress = startFakeProgress();
+        const progress = startProgressSequence();
 
         try {
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
@@ -260,7 +262,8 @@ export function createEmployeeBatchExport({ panel, get }) {
                 icon: 'error',
                 title: 'Export Failed',
                 text: error.message || 'Unable to generate export.',
-                confirmButtonText: 'OK'
+                confirmButtonText: 'OK',
+                confirmButtonColor: '#dc2626'   // 🆕 red for error
             });
         } finally {
             state.isExporting = false;

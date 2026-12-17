@@ -54,6 +54,7 @@ const permissionManager = {
         // If permissions aren't loaded yet, do nothing (don't hide buttons)
         if (!this.loaded) return;
 
+        // ✅ Handle explicit [data-perm] elements
         root.querySelectorAll('[data-perm]').forEach((el) => {
             const ok = this.can(el.dataset.perm);
             if (!ok) {
@@ -67,8 +68,22 @@ const permissionManager = {
             }
         });
 
+        // ✅ Handle [data-tab] elements — but SKIP sub-tabs
         root.querySelectorAll('[data-tab]').forEach((el) => {
-            if (!this.canViewTab(el.dataset.tab)) {
+            // Skip elements explicitly marked as sub-tabs (e.g., Import/Export buttons)
+            if (el.hasAttribute('data-subtab')) return;
+
+            // Skip elements that only have data-perm (not a main nav tab)
+            if (el.hasAttribute('data-perm')) return;
+
+            const tabName = el.dataset.tab;
+
+            // Only touch elements whose data-tab looks like a top-level tab.
+            // If this element is inside a sub-tab container, leave it alone.
+            if (el.closest('[data-subtab-container]')) return;
+
+            const ok = this.canViewTab(tabName);
+            if (!ok) {
                 el.hidden = true;
                 el.classList.add('perm-hidden');
             } else {

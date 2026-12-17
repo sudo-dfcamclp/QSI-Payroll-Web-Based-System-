@@ -159,6 +159,10 @@ Route::middleware('auth')->group(function () {
         ->post('/api/employee-batch/import', [EmployeeBatchController::class, 'import'])
         ->name('api.employee-batch.import');
 
+    // Import template download
+    Route::middleware('permission:employee-batch.import')
+        ->get('/api/employee-batch/import/template', [EmployeeBatchController::class, 'template'])
+        ->name('api.employee-batch.import.template');
     // =========================================================
     // CLIENT MASTER
     // =========================================================
