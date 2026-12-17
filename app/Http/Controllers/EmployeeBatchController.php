@@ -16,13 +16,90 @@ use Throwable;
 class EmployeeBatchController extends Controller
 {
     // =========================================================
+    // ✅ Dropdown normalization maps — accepts codes, labels, short forms
+    // =========================================================
+
+    private const EMPLOYMENT_STATUS_MAP = [
+        'a' => 'A', 'b' => 'B', 'c' => 'C', 'p' => 'P', 'r' => 'R',
+        't' => 'T', 'w' => 'W', 'x' => 'X', 'y' => 'Y', 'z' => 'Z',
+        'a - absorb by client' => 'A',
+        'b - project based'    => 'B',
+        'c - contractual'      => 'C',
+        'p - probationary'     => 'P',
+        'r - regular'          => 'R',
+        't - terminated'       => 'T',
+        'w - awol'             => 'W',
+        'x - resigned'         => 'X',
+        'y - early eoc'        => 'Y',
+        'z - end of contract'  => 'Z',
+        'absorb by client'     => 'A',
+        'project based'        => 'B',
+        'contractual'          => 'C',
+        'probationary'         => 'P',
+        'regular'              => 'R',
+        'terminated'           => 'T',
+        'awol'                 => 'W',
+        'resigned'             => 'X',
+        'early eoc'            => 'Y',
+        'end of contract'      => 'Z',
+    ];
+
+    private const GENDER_MAP = [
+        'male'   => 'male',
+        'm'      => 'male',
+        'female' => 'female',
+        'f'      => 'female',
+    ];
+
+    private const CIVIL_STATUS_MAP = [
+        'single'   => 'single',
+        's'        => 'single',
+        'married'  => 'married',
+        'm'        => 'married',
+        'widowed'  => 'widowed',
+        'w'        => 'widowed',
+        'divorced' => 'divorced',
+        'd'        => 'divorced',
+    ];
+
+    private const RATE_BASIS_MAP = [
+        'daily'   => 'Daily',
+        'd'       => 'Daily',
+        'monthly' => 'Monthly',
+        'm'       => 'Monthly',
+        'hourly'  => 'Hourly',
+        'h'       => 'Hourly',
+    ];
+
+    private const BRANCH_MAP = [
+        'main branch'  => 'Main Branch',
+        'main'         => 'Main Branch',
+        'north branch' => 'North Branch',
+        'north'        => 'North Branch',
+    ];
+
+    private const DEPARTMENT_MAP = [
+        'ladies accessories' => 'Ladies Accessories',
+        'ladies'             => 'Ladies Accessories',
+        'mens wear'          => 'Mens Wear',
+        'mens'               => 'Mens Wear',
+        'electronics'        => 'Electronics',
+    ];
+
+    private const AGENCY_MAP = [
+        'qsi'  => 'SPAI',
+        'spai' => 'SPAI',
+        'none' => 'None',
+    ];
+
+    // =========================================================
     // GET /api/employee-batch/clients — ACTIVE ONLY
     // =========================================================
     public function getClients(Request $request)
     {
         try {
             $clients = ClientMaster::select('client_id', 'client_name')
-                ->where('status', 'active')                     // 🆕
+                ->where('status', 'active')
                 ->orderBy('client_name')
                 ->get();
 
@@ -48,7 +125,7 @@ class EmployeeBatchController extends Controller
                 }])
                 ->where('status', 'active')
                 ->whereNotIn('employment_status', ['T', 'W', 'X', 'Y', 'Z'])
-                ->whereHas('client', function ($q) {               // 🆕
+                ->whereHas('client', function ($q) {
                     $q->where('status', 'active');
                 });
 
@@ -119,7 +196,7 @@ class EmployeeBatchController extends Controller
                 $q->where('employee_status', 1)->latest('effective_date')->limit(1);
             }])
             ->whereIn('emp_id', $ids)
-            ->whereHas('client', function ($q) {               // 🆕
+            ->whereHas('client', function ($q) {
                 $q->where('status', 'active');
             })
             ->orderBy('last_name')->orderBy('first_name');
@@ -169,7 +246,7 @@ class EmployeeBatchController extends Controller
     }
 
     // =========================================================
-    // POST /api/employee-batch/import — REJECT ARCHIVED CLIENTS
+    // POST /api/employee-batch/import — REFUSE IF ANY INVALID
     // =========================================================
     public function import(Request $request)
     {
@@ -195,26 +272,7 @@ class EmployeeBatchController extends Controller
                 return response()->json(['success' => false, 'message' => 'The file is empty.'], 422);
             }
 
-            // Find header row
-            $headerRowIndex = null;
-            $headerMap = [];
-
-            foreach ($rows as $idx => $row) {
-                $normalized = array_map(fn($v) => strtolower(trim((string) $v)), array_values($row));
-                if (in_array('client id', $normalized) || in_array('first name', $normalized)) {
-                    $headerRowIndex = $idx;
-                    $headerMap = $normalized;
-                    break;
-                }
-            }
-
-            if ($headerRowIndex === null) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Header row not found. Please use the downloaded template.',
-                ], 422);
-            }
-
+            // Header key map
             $headerKeyMap = [
                 'client id'          => 'client_id',
                 'client name'        => 'client_name',
@@ -259,6 +317,47 @@ class EmployeeBatchController extends Controller
                 'remarks'            => 'remarks',
             ];
 
+            // Find header row
+            $headerRowIndex = null;
+            $headerMap = [];
+            $headerRowDebug = [];
+
+            foreach ($rows as $idx => $row) {
+                $normalized = array_map(fn($v) => strtolower(trim((string) $v)), array_values($row));
+
+                $matched = 0;
+                foreach ($normalized as $label) {
+                    $clean = trim(str_replace('*', '', $label));
+                    if (isset($headerKeyMap[$clean])) {
+                        $matched++;
+                    }
+                }
+
+                if ($matched >= 2) {
+                    $headerRowIndex = $idx;
+                    $headerMap = $normalized;
+                    break;
+                }
+
+                if (count($headerRowDebug) < 5) {
+                    $headerRowDebug[] = [
+                        'row'    => $idx,
+                        'values' => array_slice($normalized, 0, 5),
+                    ];
+                }
+            }
+
+            if ($headerRowIndex === null) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Header row not found. Please use the downloaded template.',
+                    'debug'   => [
+                        'first_rows' => $headerRowDebug,
+                        'hint'       => 'Header row must contain at least 2 known labels (e.g., "Client ID", "First Name"). Check if you are using the downloaded template.',
+                    ],
+                ], 422);
+            }
+
             $columnIndexToKey = [];
             foreach ($headerMap as $colIndex => $label) {
                 $clean = trim(str_replace('*', '', $label));
@@ -269,14 +368,21 @@ class EmployeeBatchController extends Controller
 
             $colLetters = [];
             foreach (array_keys($columnIndexToKey) as $idx) {
-                $colLetters[$idx] = chr(65 + $idx);
+                $colLetters[$idx] = $this->columnIndexToLetter($idx);
             }
 
-            $imported = 0;
-            $skipped  = 0;
-            $errors   = [];
+            $dateFields = [
+                'birth_date'     => 'Birth Date',
+                'start_contract' => 'Start Contract',
+                'end_contract'   => 'End Contract',
+                'date_hired'     => 'Date Hired',
+            ];
 
-            DB::beginTransaction();
+            // =========================================================
+            // ✅ PHASE 1: VALIDATE ALL ROWS — walang DB write
+            // =========================================================
+            $validatedRows = [];
+            $errors = [];
 
             foreach ($rows as $rowIndex => $row) {
                 if ($rowIndex <= $headerRowIndex) continue;
@@ -291,31 +397,118 @@ class EmployeeBatchController extends Controller
                     $record[$key] = $row[$letter] ?? null;
                 }
 
+                // Validate dates
+                $hasInvalidDate = false;
+                $invalidDates   = [];
+
+                foreach ($dateFields as $field => $label) {
+                    $rawValue   = $record[$field] ?? null;
+                    $normalized = $this->normalizeDate($rawValue);
+
+                    if ($rawValue !== null && trim((string) $rawValue) !== '' && $normalized === null) {
+                        $hasInvalidDate = true;
+                        $invalidDates[] = "{$label} ('{$rawValue}')";
+                    }
+
+                    $record[$field] = $normalized;
+                }
+
+                if ($hasInvalidDate) {
+                    $errors[] = "Row " . ($rowIndex + 1) . ": Invalid date format for " . implode(', ', $invalidDates) . ". Use MM/DD/YYYY format (e.g., 01/15/2026).";
+                    continue;
+                }
+
+                // Validate dropdowns
+                $hasEnumError = false;
+
+                $record['employment_status'] = $this->normalizeEnum(
+                    $record['employment_status'] ?? null,
+                    self::EMPLOYMENT_STATUS_MAP,
+                    'Employment Status',
+                    $rowIndex + 1,
+                    $errors,
+                    $hasEnumError
+                );
+
+                $record['gender'] = $this->normalizeEnum(
+                    $record['gender'] ?? null,
+                    self::GENDER_MAP,
+                    'Gender',
+                    $rowIndex + 1,
+                    $errors,
+                    $hasEnumError
+                );
+
+                $record['civil_status'] = $this->normalizeEnum(
+                    $record['civil_status'] ?? null,
+                    self::CIVIL_STATUS_MAP,
+                    'Civil Status',
+                    $rowIndex + 1,
+                    $errors,
+                    $hasEnumError
+                );
+
+                $record['rate_basis'] = $this->normalizeEnum(
+                    $record['rate_basis'] ?? null,
+                    self::RATE_BASIS_MAP,
+                    'Rate Basis',
+                    $rowIndex + 1,
+                    $errors,
+                    $hasEnumError
+                );
+
+                $record['branch'] = $this->normalizeEnum(
+                    $record['branch'] ?? null,
+                    self::BRANCH_MAP,
+                    'Branch',
+                    $rowIndex + 1,
+                    $errors,
+                    $hasEnumError
+                );
+
+                $record['department'] = $this->normalizeEnum(
+                    $record['department'] ?? null,
+                    self::DEPARTMENT_MAP,
+                    'Department',
+                    $rowIndex + 1,
+                    $errors,
+                    $hasEnumError
+                );
+
+                $record['agency'] = $this->normalizeEnum(
+                    $record['agency'] ?? null,
+                    self::AGENCY_MAP,
+                    'Agency',
+                    $rowIndex + 1,
+                    $errors,
+                    $hasEnumError
+                );
+
+                if ($hasEnumError) {
+                    continue;
+                }
+
                 $clientId   = isset($record['client_id']) ? trim((string) $record['client_id']) : '';
                 $firstName  = isset($record['first_name']) ? trim((string) $record['first_name']) : '';
                 $lastName   = isset($record['last_name']) ? trim((string) $record['last_name']) : '';
 
                 if ($firstName === '' || $lastName === '') {
-                    $skipped++;
                     $errors[] = "Row " . ($rowIndex + 1) . ": Missing First Name or Last Name.";
                     continue;
                 }
 
                 if ($clientId === '') {
-                    $skipped++;
                     $errors[] = "Row " . ($rowIndex + 1) . ": Missing Client ID.";
                     continue;
                 }
 
-                // 🆕 Client must exist AND be active
+                // Client must exist AND be active
                 $client = ClientMaster::find($clientId);
                 if (!$client) {
-                    $skipped++;
                     $errors[] = "Row " . ($rowIndex + 1) . ": Client ID {$clientId} not found.";
                     continue;
                 }
                 if ($client->status !== 'active') {
-                    $skipped++;
                     $errors[] = "Row " . ($rowIndex + 1) . ": Client #{$clientId} ({$client->client_name}) is archived. Cannot import.";
                     continue;
                 }
@@ -323,7 +516,6 @@ class EmployeeBatchController extends Controller
                 // Duplicate check
                 $employeeNum = isset($record['employee_num']) ? trim((string) $record['employee_num']) : '';
                 if ($employeeNum !== '' && EmployeeMaster::where('employee_num', $employeeNum)->exists()) {
-                    $skipped++;
                     $errors[] = "Row " . ($rowIndex + 1) . ": Employee #{$employeeNum} already exists.";
                     continue;
                 }
@@ -371,8 +563,44 @@ class EmployeeBatchController extends Controller
 
                 $payload = array_filter($payload, fn($v) => $v !== null && $v !== '');
 
-                try {
-                    $employee = EmployeeMaster::create($payload);
+                $validatedRows[] = [
+                    'rowIndex' => $rowIndex,
+                    'payload'  => $payload,
+                    'record'   => $record,
+                ];
+            }
+
+            // =========================================================
+            // ✅ PHASE 2: REFUSE ENTIRE IMPORT KUNG MAY ERROR
+            // =========================================================
+            if (!empty($errors)) {
+                return response()->json([
+                    'success'  => false,
+                    'message'  => count($errors) . ' error(s) found. No records were imported. Please fix the errors and try again.',
+                    'imported' => 0,
+                    'skipped'  => count($errors),
+                    'errors'   => array_slice($errors, 0, 50),
+                ], 422);
+            }
+
+            // =========================================================
+            // ✅ PHASE 3: ALL VALID — SAVE EVERYTHING IN TRANSACTION
+            // =========================================================
+            if (empty($validatedRows)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No valid rows found in the file.',
+                ], 422);
+            }
+
+            $imported = 0;
+
+            DB::beginTransaction();
+
+            try {
+                foreach ($validatedRows as $item) {
+                    $employee = EmployeeMaster::create($item['payload']);
+                    $record = $item['record'];
 
                     if (
                         !empty($record['rate_basis']) ||
@@ -391,27 +619,129 @@ class EmployeeBatchController extends Controller
                     }
 
                     $imported++;
-                } catch (Throwable $e) {
-                    $skipped++;
-                    $errors[] = "Row " . ($rowIndex + 1) . ": " . $e->getMessage();
                 }
+
+                DB::commit();
+
+                return response()->json([
+                    'success'  => true,
+                    'message'  => "Import complete. Imported: {$imported}.",
+                    'imported' => $imported,
+                    'skipped'  => 0,
+                    'errors'   => [],
+                ]);
+
+            } catch (Throwable $e) {
+                DB::rollBack();
+                report($e);
+                return response()->json([
+                    'success'  => false,
+                    'message'  => 'Import failed: ' . $e->getMessage(),
+                    'imported' => 0,
+                    'skipped'  => count($validatedRows),
+                    'errors'   => [],
+                ], 500);
             }
-
-            DB::commit();
-
-            return response()->json([
-                'success'  => true,
-                'message'  => "Import finished. Imported: {$imported}, Skipped: {$skipped}.",
-                'imported' => $imported,
-                'skipped'  => $skipped,
-                'errors'   => array_slice($errors, 0, 50),
-            ]);
 
         } catch (Throwable $e) {
             DB::rollBack();
             report($e);
             return response()->json(['success' => false, 'message' => 'Import failed: ' . $e->getMessage()], 500);
         }
+    }
+
+    // =========================================================
+    // ✅ Normalize enum value — accepts code, label, short form
+    // =========================================================
+    private function normalizeEnum(
+        $value,
+        array $map,
+        string $fieldLabel,
+        int $rowNumber,
+        array &$errors,
+        bool &$hasError
+    ): ?string {
+        if ($value === null || trim((string) $value) === '') {
+            return null;
+        }
+
+        $key = strtolower(trim((string) $value));
+
+        if (isset($map[$key])) {
+            return $map[$key];
+        }
+
+        $hasError = true;
+        $validValues = array_values(array_unique($map));
+        $errors[] = "Row {$rowNumber}: Invalid {$fieldLabel} ('{$value}'). Valid values: " . implode(', ', $validValues) . ".";
+
+        return null;
+    }
+
+    // =========================================================
+    // Convert numeric column index to letter (handles A-Z, AA, AB, ...)
+    // =========================================================
+    private function columnIndexToLetter(int $index): string
+    {
+        $letter = '';
+        $index++;
+        while ($index > 0) {
+            $mod = ($index - 1) % 26;
+            $letter = chr(65 + $mod) . $letter;
+            $index = intdiv($index - 1, 26);
+        }
+        return $letter;
+    }
+
+    // =========================================================
+    // Normalize date to YYYY-MM-DD
+    // =========================================================
+    private function normalizeDate($value): ?string
+    {
+        if ($value === null || $value === '') return null;
+
+        if ($value instanceof \DateTimeInterface) {
+            return $value->format('Y-m-d');
+        }
+
+        $str = trim((string) $value);
+        if ($str === '') return null;
+
+        if (preg_match('/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/', $str, $m)) {
+            $month = (int) $m[1];
+            $day   = (int) $m[2];
+            $year  = (int) $m[3];
+            if (checkdate($month, $day, $year)) {
+                return sprintf('%04d-%02d-%02d', $year, $month, $day);
+            }
+            return null;
+        }
+
+        if (preg_match('/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})$/', $str, $m)) {
+            $year  = (int) $m[1];
+            $month = (int) $m[2];
+            $day   = (int) $m[3];
+            if (checkdate($month, $day, $year)) {
+                return sprintf('%04d-%02d-%02d', $year, $month, $day);
+            }
+            return null;
+        }
+
+        if (is_numeric($str) && (float) $str > 25569 && (float) $str < 60000) {
+            try {
+                $dt = \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject((float) $str);
+                return $dt->format('Y-m-d');
+            } catch (Throwable $e) {
+                return null;
+            }
+        }
+
+        $ts = strtotime($str);
+        if ($ts !== false) {
+            return date('Y-m-d', $ts);
+        }
+
+        return null;
     }
 
     // =========================================================
@@ -431,7 +761,7 @@ class EmployeeBatchController extends Controller
 
             $clientIds = array_values(array_filter($clientIds, fn($id) => $id > 0));
 
-            // 🆕 Reject if any selected client is archived
+            // Reject if any selected client is archived
             if (!empty($clientIds)) {
                 $archived = ClientMaster::whereIn('client_id', $clientIds)
                     ->where('status', '!=', 'active')
