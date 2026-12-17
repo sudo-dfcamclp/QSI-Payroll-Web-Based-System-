@@ -10,6 +10,7 @@ use App\Http\Controllers\ClientMasterController;
 use App\Http\Controllers\DtrSummaryReportController;
 use App\Http\Controllers\EmployeeDeductionController;
 use App\Http\Controllers\EmployeeMasterController;
+use App\Http\Controllers\EndContractController;
 use App\Http\Controllers\EmployeeBatchController;
 use App\Http\Controllers\ClientPayrollController;
 use App\Http\Controllers\PayrollCutoffController;
@@ -91,6 +92,24 @@ Route::middleware('auth')->group(function () {
     Route::get('/employee/employee-batch', function () {
         return view('employee.employee-batch');
     })->name('employee.batch');
+
+
+      // =========================================================
+    // END OF CONTRACT (read-only report)
+    // =========================================================
+
+    // Dropdown data: clients, months, years, defaults
+    Route::get('/api/end-of-contract/options', [EndContractController::class, 'options'])
+        ->name('api.end-of-contract.options');
+
+    // List of employees whose contract ends in the selected month/year
+    Route::get('/api/end-of-contract', [EndContractController::class, 'index'])
+        ->name('api.end-of-contract.index');
+
+    // Excel export
+    Route::get('/api/end-of-contract/export', [EndContractController::class, 'export'])
+        ->name('api.end-of-contract.export');
+        
 
     // =========================================================
     // CONTRACT MONITORING
