@@ -9,6 +9,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // page javascript registry
   const PAGE_SCRIPTS = {
+    'dashboard': () => import('../employee_script/Dashboard/index.js'),
     'client-master': () => import('../employee_script/ClientMaster/index.js'),
     'employee-info': () => import('../employee_script/EmployeeMaster/index.js'),
     'employee-batch': () => import('../employee_script/EmployeeBatch/index.js'),
@@ -33,7 +34,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ---------------------------------------------------------
   // Block new-tab behaviors on tab links
-  // (right-click menu, middle-click, Ctrl/Cmd/Shift+click)
   // ---------------------------------------------------------
 
   document.addEventListener('contextmenu', event => {
@@ -420,7 +420,6 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    // filter unauthorized tabs
     const authorizedTabs = savedTabs.filter(tab => {
       if (!tab || !tab.tabId) {
         return false;
@@ -429,7 +428,6 @@ document.addEventListener('DOMContentLoaded', () => {
       return isTabAllowed(tab.tabId);
     });
 
-    // remove unauthorized tabs from storage
     if (authorizedTabs.length !== savedTabs.length) {
       localStorage.setItem(getStorageKey(), JSON.stringify(authorizedTabs));
     }
@@ -439,7 +437,6 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    // create all authorized tabs first without activating any
     const loadPromises = [];
 
     for (const tab of authorizedTabs) {
@@ -452,10 +449,8 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    // wait for all tabs to finish loading
     await Promise.all(loadPromises);
 
-    // activate last active tab
     const activeTabKey = getActiveTabKey();
     const lastActiveTabId = activeTabKey ? localStorage.getItem(activeTabKey) : null;
 
@@ -468,7 +463,6 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    // fallback
     const firstTab = document.querySelector('.tab-item');
 
     if (firstTab) {
@@ -587,7 +581,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // delegated click handler
   document.addEventListener('click', event => {
-    // sidebar tab link
     const link = event.target.closest('.tab-link');
 
     if (link) {
@@ -604,7 +597,6 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      // authorization check
       if (!isTabAllowed(tabId)) {
         console.warn(`Access denied for tab: ${tabId}`);
 
@@ -616,7 +608,6 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    // tab bar button
     const tabButton = event.target.closest('.tab-item');
 
     if (tabButton) {
@@ -835,7 +826,6 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    // clear payroll session state kapag clinose ang payroll tab
     if (tabId === 'employee-payroll') {
       try {
         const payrollPrefix = 'epayroll:module:payroll';
@@ -874,6 +864,27 @@ document.addEventListener('DOMContentLoaded', () => {
     return div.innerHTML;
   }
 
+  // ✅ NEW: Initialize dashboard module — naka-render na sa Blade, hindi dumadaan sa openTab()
+  async function initDashboardIfPresent() {
+    const dashboardPanel = document.getElementById('tab-dashboard');
+
+    if (!dashboardPanel) {
+      return;
+    }
+
+    try {
+      const module = await import('../employee_script/Dashboard/index.js');
+
+      if (typeof module.init === 'function') {
+        await module.init(dashboardPanel);
+      } else {
+        console.warn('[Dashboard] Module has no init(panel) export.');
+      }
+    } catch (error) {
+      console.error('[Dashboard] Failed to initialize:', error);
+    }
+  }
+
   // initialize tab manager
   async function initializeTabManager() {
     const authenticated = await loadCurrentUserPermissions();
@@ -885,6 +896,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     await restoreSavedTabs();
+
+    // ✅ NEW: Init dashboard module after tabs are restored
+    await initDashboardIfPresent();
   }
 
   // initialize

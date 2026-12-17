@@ -9,12 +9,16 @@
     <meta name="role-management-roles-url" content="{{ route('api.admin.role-management.roles') }}">
     <meta name="role-management-user-roles-url" content="{{ url('/api/admin/role-management/users') }}">
     <meta name="role-management-update-role-url" content="{{ url('/api/admin/role-management/users') }}">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
+    {{-- ✅ NEW: user-type meta tag — para sa dashboard dispatch --}}
+    @auth
+        <meta name="user-type" content="{{ Auth::user()->user_type }}">
+    @endauth
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ePayroll</title>
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-
     <link rel="stylesheet" href="{{ asset('fontawesome/css/all.min.css') }}">
 </head>
 

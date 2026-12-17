@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -9,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class EmployeeDeductionPayment extends Model
 {
     use HasFactory;
+    use Auditable;
 
     protected $table = 'employee_deduction_payments';
 
@@ -27,21 +29,35 @@ class EmployeeDeductionPayment extends Model
         'end_date' => 'date',
     ];
 
-    // Payment belongs to an employee.
     public function employee(): BelongsTo
     {
         return $this->belongsTo(EmployeeMaster::class, 'emp_id', 'emp_id');
     }
 
-    // Payment belongs to a deduction type.
     public function deductionType(): BelongsTo
     {
         return $this->belongsTo(DeductionTypes::class, 'deduction_type_id', 'id');
     }
 
-    // Payment belongs to the user who encoded it.
     public function entryBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'entry_by', 'user_id');
+    }
+
+    protected static function auditDescription(string $action, $model): string
+    {
+        $employeeName = $model->employee
+            ? trim(($model->employee->first_name ?? '') . ' ' . ($model->employee->last_name ?? ''))
+            : "Employee #{$model->emp_id}";
+
+        $type = $model->deductionType?->title ?? "Deduction #{$model->deduction_type_id}";
+        $amount = $model->amount ?? 'N/A';
+
+        return match ($action) {
+            'created' => "Deduction payment '{$type}' for '{$employeeName}' (₱{$amount}) was created",
+            'updated' => "Deduction payment '{$type}' for '{$employeeName}' (₱{$amount}) was updated",
+            'deleted' => "Deduction payment '{$type}' for '{$employeeName}' was deleted",
+            default   => "Deduction payment '{$type}' for '{$employeeName}' — {$action}",
+        };
     }
 }

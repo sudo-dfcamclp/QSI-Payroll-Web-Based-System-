@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Model;
-use App\Models\ClientMaster;
 
 class ClientPayrollConfig extends Model
 {
+    use Auditable;
+
     protected $table = 'client_payroll_config';
 
     protected $primaryKey = 'config_id';
@@ -53,13 +55,13 @@ class ClientPayrollConfig extends Model
         'nd_legal_rest_day_rate',
         'nd_special_holiday_ot_rate',
 
-         // ===== Statutory / Tax =====
+        // ===== Statutory / Tax =====
         'withhold_tax',
         'use_fixed_rate_for_tax',
         'withhold_sss',
         'half_sss_monthly_basis',
         'sss_add_on',
-        'sss_basis_basic_pay', // NEW: Set SSS to Basic Pay (0/1)
+        'sss_basis_basic_pay',
         'sss_deduction_schedule',
         'withhold_philhealth',
         'philhealth_add_on',
@@ -81,7 +83,7 @@ class ClientPayrollConfig extends Model
         'pickup_dtr',
         'salary_release',
 
-        // ===== Legacy ECOLA (kung may column pa sa DB, pwede mong i-keep o remove) =====
+        // ===== Legacy ECOLA =====
         'ecola_allowance_payment',
         'ecola_taxable',
         'ecola_on_rest_days',
@@ -134,7 +136,7 @@ class ClientPayrollConfig extends Model
         'withhold_sss' => 'boolean',
         'half_sss_monthly_basis' => 'boolean',
         'sss_add_on' => 'decimal:2',
-        'sss_basis_basic_pay' => 'boolean', // NEW
+        'sss_basis_basic_pay' => 'boolean',
         'withhold_philhealth' => 'boolean',
         'philhealth_add_on' => 'decimal:2',
         'withhold_pagibig' => 'boolean',
@@ -157,5 +159,19 @@ class ClientPayrollConfig extends Model
     public function client()
     {
         return $this->belongsTo(ClientMaster::class, 'client_id', 'client_id');
+    }
+
+    protected static function auditDescription(string $action, $model): string
+    {
+        $clientName = $model->client?->client_name ?? "Client #{$model->client_id}";
+        $days = $model->working_days_per_month ?? 'N/A';
+        $hours = $model->hours_per_day ?? 'N/A';
+
+        return match ($action) {
+            'created' => "Payroll config for '{$clientName}' was created ({$days} days/month, {$hours} hrs/day)",
+            'updated' => "Payroll config for '{$clientName}' was updated ({$days} days/month, {$hours} hrs/day)",
+            'deleted' => "Payroll config for '{$clientName}' was deleted",
+            default   => "Payroll config for '{$clientName}' — {$action}",
+        };
     }
 }

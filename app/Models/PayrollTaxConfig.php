@@ -2,19 +2,22 @@
 
 namespace App\Models;
 
+use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Model;
 
 class PayrollTaxConfig extends Model
 {
+    use Auditable;
+
     protected $table = 'tax_config';
 
     protected $fillable = [
-        'pay_frequency',   // semi_monthly | monthly | weekly | daily
-        'tax_code',        // legacy, nullable (hindi na ginagamit ng bagong table)
-        'range_from',      // simula ng bracket
-        'range_to',        // NULL = pinakamataas na bracket
-        'fixed_tax',       // "additional"
-        'rate',            // 0.1500 = 15%
+        'pay_frequency',
+        'tax_code',
+        'range_from',
+        'range_to',
+        'fixed_tax',
+        'rate',
         'effective_date',
         'end_date',
         'is_active',
@@ -27,9 +30,23 @@ class PayrollTaxConfig extends Model
         'range_to' => 'decimal:2',
         'fixed_tax' => 'decimal:2',
         'rate' => 'decimal:4',
-        // Y-m-d para walang timezone shift sa JSON (UI date inputs)
         'effective_date' => 'date:Y-m-d',
         'end_date' => 'date:Y-m-d',
         'is_active' => 'boolean',
     ];
+
+    protected static function auditDescription(string $action, $model): string
+    {
+        $freq = $model->pay_frequency ?? 'N/A';
+        $range = ($model->range_from ?? '?') . '–' . ($model->range_to ?? '∞');
+        $rate = $model->rate ?? 'N/A';
+        $status = $model->is_active ? 'active' : 'inactive';
+
+        return match ($action) {
+            'created' => "Tax bracket ({$freq}, {$range}, rate: {$rate}%) was created ({$status})",
+            'updated' => "Tax bracket ({$freq}, {$range}, rate: {$rate}%) was updated ({$status})",
+            'deleted' => "Tax bracket ({$freq}, {$range}) was deleted",
+            default   => "Tax bracket ({$freq}, {$range}) — {$action}",
+        };
+    }
 }

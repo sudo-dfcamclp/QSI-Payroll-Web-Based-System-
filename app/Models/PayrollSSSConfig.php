@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Model;
 
 class PayrollSSSConfig extends Model
 {
+    use Auditable;
+
     protected $table = 'sss_config';
 
     protected $fillable = [
@@ -31,4 +34,18 @@ class PayrollSSSConfig extends Model
         'is_active'      => 'boolean',
         'created_by'     => 'integer',
     ];
+
+    protected static function auditDescription(string $action, $model): string
+    {
+        $range = ($model->min_wage ?? '?') . '–' . ($model->max_wage ?? '∞');
+        $ee = $model->ee_share ?? 'N/A';
+        $status = $model->is_active ? 'active' : 'inactive';
+
+        return match ($action) {
+            'created' => "SSS contribution table ({$range}, EE: ₱{$ee}) was created ({$status})",
+            'updated' => "SSS contribution table ({$range}, EE: ₱{$ee}) was updated ({$status})",
+            'deleted' => "SSS contribution table ({$range}) was deleted",
+            default   => "SSS contribution table ({$range}) — {$action}",
+        };
+    }
 }

@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class EmployeePayroll extends Model
 {
+    use Auditable;
+
     protected $table = 'employee_payroll';
 
     protected $primaryKey = 'payroll_id';
@@ -64,21 +67,21 @@ class EmployeePayroll extends Model
         // ============================================================
         // Night differential / premium combinations (hours + pay)
         // ============================================================
-        'leg_hol_nd_hrs',           // LH ND
+        'leg_hol_nd_hrs',
         'leg_hol_nd_pay',
-        'sp_hol_nd_hrs',            // SH ND
+        'sp_hol_nd_hrs',
         'sp_hol_nd_pay',
-        'rest_day_nd_ot_hrs',       // WDO ND OT
+        'rest_day_nd_ot_hrs',
         'rest_day_nd_ot_pay',
-        'rest_day_nd_hrs',          // WDO ND
+        'rest_day_nd_hrs',
         'rest_day_nd_pay',
-        'nd_ot_hrs',                // ND OT
+        'nd_ot_hrs',
         'nd_ot_pay',
-        'sp_hol_rest_day_nd_hrs',   // SH WDO ND
+        'sp_hol_rest_day_nd_hrs',
         'sp_hol_rest_day_nd_pay',
-        'leg_hol_rest_day_nd_hrs',  // LH WDO ND
+        'leg_hol_rest_day_nd_hrs',
         'leg_hol_rest_day_nd_pay',
-        'sp_hol_nd_ot_hrs',         // SH NDOT
+        'sp_hol_nd_ot_hrs',
         'sp_hol_nd_ot_pay',
 
         'ot_no_prem_hrs',
@@ -88,10 +91,7 @@ class EmployeePayroll extends Model
         'sl_days',
         'sl_pay',
 
-        // ✅ SIL — encode only, no formula
         'sil_pay',
-
-        // ✅ Commission — encode only, no formula
         'commission_pay',
 
         'salary_adj',
@@ -197,8 +197,6 @@ class EmployeePayroll extends Model
         'ot_no_prem_pay' => 'decimal:2',
         'vl_pay' => 'decimal:2',
         'sl_pay' => 'decimal:2',
-
-        // ✅ SIL and Commission
         'sil_pay' => 'decimal:2',
         'commission_pay' => 'decimal:2',
 
@@ -228,7 +226,6 @@ class EmployeePayroll extends Model
         'total_ded' => 'decimal:2',
         'net_pay' => 'decimal:2',
 
-        // Snapshot rate casts
         'daily_rate_snapshot' => 'decimal:2',
         'hourly_rate_snapshot' => 'decimal:2',
         'monthly_rate_snapshot' => 'decimal:2',
@@ -247,10 +244,6 @@ class EmployeePayroll extends Model
         'entry_date' => 'datetime',
     ];
 
-    // =========================================================
-    // Status helpers (pending / done only)
-    // =========================================================
-
     public function isPending(): bool
     {
         return $this->payroll_status === 'pending';
@@ -261,18 +254,10 @@ class EmployeePayroll extends Model
         return $this->payroll_status === 'done';
     }
 
-    /**
-     * Legacy/migrated rows have NULL status.
-     * Treat them as "done" for list purposes.
-     */
     public function isLegacy(): bool
     {
         return $this->payroll_status === null;
     }
-
-    // =========================================================
-    // Scopes
-    // =========================================================
 
     public function scopePending($query)
     {
@@ -284,17 +269,10 @@ class EmployeePayroll extends Model
         return $query->where('payroll_status', 'done');
     }
 
-    /**
-     * Legacy rows (NULL status) — migrated from old system.
-     */
     public function scopeLegacy($query)
     {
         return $query->whereNull('payroll_status');
     }
-
-    // =========================================================
-    // Relationships
-    // =========================================================
 
     public function period(): BelongsTo
     {
@@ -323,9 +301,6 @@ class EmployeePayroll extends Model
         );
     }
 
-    /**
-     * Itemized Other Deduction snapshots for this payroll.
-     */
     public function deductionSnapshots(): HasMany
     {
         return $this->hasMany(
@@ -333,5 +308,24 @@ class EmployeePayroll extends Model
             'employee_payroll_id',
             'payroll_id'
         );
+    }
+
+    /**
+     * ✅ Custom audit description
+     */
+    protected static function auditDescription(string $action, $model): string
+    {
+        $name = $model->employee_name_snapshot ?? "Employee #{$model->emp_id}";
+        $netPay = $model->net_pay ?? 'N/A';
+        $status = $model->payroll_status ?? 'pending';
+        $period = $model->period?->start_date?->format('M d') ?? '';
+        $periodEnd = $model->period?->end_date?->format('M d, Y') ?? '';
+
+        return match ($action) {
+            'created' => "Payroll for '{$name}' created (Net: ₱{$netPay}, {$status}, {$period}–{$periodEnd})",
+            'updated' => "Payroll for '{$name}' updated (Net: ₱{$netPay}, {$status})",
+            'deleted' => "Payroll for '{$name}' deleted (Net: ₱{$netPay})",
+            default   => "Payroll for '{$name}' — {$action}",
+        };
     }
 }

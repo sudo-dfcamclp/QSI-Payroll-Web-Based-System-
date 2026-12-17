@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PayrollPeriod extends Model
 {
+    use Auditable;
+
     public const STATUS_OPEN = 0;
     public const STATUS_CLOSED = 1;
 
@@ -33,29 +36,11 @@ class PayrollPeriod extends Model
         'status' => 'integer',
     ];
 
-    /*
-    |--------------------------------------------------------------------------
-    | Helpers
-    |--------------------------------------------------------------------------
-    */
-
-    /**
-     * Closed cutoff = locked. No more saving / reopening of payroll.
-     */
     public function isClosed(): bool
     {
         return (int) $this->status === self::STATUS_CLOSED;
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Relationships
-    |--------------------------------------------------------------------------
-    */
-
-    /**
-     * Payroll period belongs to one client.
-     */
     public function client(): BelongsTo
     {
         return $this->belongsTo(
@@ -65,9 +50,6 @@ class PayrollPeriod extends Model
         );
     }
 
-    /**
-     * Payroll period contains many employee payroll records.
-     */
     public function employeePayrolls(): HasMany
     {
         return $this->hasMany(
@@ -75,5 +57,24 @@ class PayrollPeriod extends Model
             'period_id',
             'period_id'
         );
+    }
+
+    /**
+     * ✅ Custom audit description
+     */
+    protected static function auditDescription(string $action, $model): string
+    {
+        $clientName = $model->client?->client_name ?? "Client #{$model->client_id}";
+        $start = $model->start_date?->format('M d') ?? '';
+        $end = $model->end_date?->format('M d, Y') ?? '';
+        $cutoff = $model->cutoff_no ?? '?';
+        $status = (int) $model->status === self::STATUS_CLOSED ? 'closed' : 'open';
+
+        return match ($action) {
+            'created' => "Payroll period for '{$clientName}' ({$start}–{$end}, cutoff #{$cutoff}) was created",
+            'updated' => "Payroll period for '{$clientName}' ({$start}–{$end}, cutoff #{$cutoff}) was updated ({$status})",
+            'deleted' => "Payroll period for '{$clientName}' ({$start}–{$end}) was deleted",
+            default   => "Payroll period for '{$clientName}' — {$action}",
+        };
     }
 }

@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Model;
 
 class EmployeeMaster extends Model
 {
+    use Auditable;
+
     protected $table = 'employee_master';
 
     protected $primaryKey = 'emp_id';
@@ -106,5 +109,19 @@ class EmployeeMaster extends Model
             'emp_id',
             'emp_id'
         );
+    }
+
+
+    protected static function auditDescription(string $action, $model): string
+    {
+        $name = trim(($model->first_name ?? '') . ' ' . ($model->last_name ?? ''));
+        $empNum = $model->employee_num ? " (#{$model->employee_num})" : '';
+
+        return match ($action) {
+            'created' => "Employee '{$name}'{$empNum} was created",
+            'updated' => "Employee '{$name}'{$empNum} was updated",
+            'deleted' => "Employee '{$name}'{$empNum} was deleted",
+            default   => "Employee '{$name}'{$empNum} — {$action}",
+        };
     }
 }

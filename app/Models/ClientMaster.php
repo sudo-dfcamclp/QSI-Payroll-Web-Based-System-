@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Model;
 
 class ClientMaster extends Model
 {
+    use Auditable;
+
     protected $table = 'client_master';
 
     protected $primaryKey = 'client_id';
@@ -42,5 +45,20 @@ class ClientMaster extends Model
             'client_id',
             'client_id'
         );
+    }
+
+    /**
+     * ✅ Custom audit description
+     */
+    protected static function auditDescription(string $action, $model): string
+    {
+        $name = $model->client_name ?? "Client #{$model->getKey()}";
+
+        return match ($action) {
+            'created' => "Client '{$name}' was created",
+            'updated' => "Client '{$name}' was updated",
+            'deleted' => "Client '{$name}' was deleted",
+            default   => "Client '{$name}' — {$action}",
+        };
     }
 }

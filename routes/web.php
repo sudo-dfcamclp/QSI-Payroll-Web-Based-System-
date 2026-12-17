@@ -22,6 +22,7 @@ use App\Http\Controllers\PayrollPayslipController;
 use App\Http\Controllers\PayrollFormController;
 use App\Http\Controllers\PermissionController;
 use App\Http\Controllers\DeductionTypeController;
+use App\Http\Controllers\DashboardController;
 
 // Login page
 Route::get('/login', function () {
@@ -45,6 +46,18 @@ Route::middleware('auth')->group(function () {
     Route::get('/dashboard', function () {
         return view('includes.dashboard');
     })->name('dashboard');
+
+    // ✅ Dashboard API — dynamic data base sa role
+    Route::get('/api/dashboard', [DashboardController::class, 'index'])
+        ->name('api.dashboard');
+
+    // ✅ Shared — audit logs
+    Route::get('/api/dashboard/audit-logs', [DashboardController::class, 'auditLogs'])
+        ->name('api.dashboard.audit-logs');
+
+    // ✅ Shared — summary stats
+    Route::get('/api/dashboard/summary', [DashboardController::class, 'summary'])
+        ->name('api.dashboard.summary');
 
     // Auth permissions
     Route::get('/api/auth/permissions', [AuthController::class, 'permissions'])
@@ -130,7 +143,7 @@ Route::middleware('auth')->group(function () {
     // Generate DTR Summary (xlsx download)
     Route::middleware('permission:dtr-summary.create')
         ->post('/api/dtr-summary/generate', [DtrSummaryReportController::class, 'generate'])
-        ->name('api.dtr-summary.generate');
+        ->name('api.dtr-summary.generate'); 
 
     // =========================================================
     // EMPLOYEE BATCH EXPORT / IMPORT
