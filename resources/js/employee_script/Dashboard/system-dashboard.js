@@ -1,26 +1,73 @@
 // resources/js/employee_script/Dashboard/system-dashboard.js
-//
-// System Dashboard — dynamic data para sa Super Admin / System (user_type = 2)
+
+import Swal from 'sweetalert2';
 
 const APP_URL = (
     document.querySelector('meta[name="app-url"]')?.getAttribute('content') || ''
 ).replace(/\/+$/, '');
 
 const API = {
-    dashboard: `${APP_URL}/api/dashboard`,
+    dashboard: document.querySelector('meta[name="dashboard-url"]')?.getAttribute('content')
+        || `${APP_URL}/api/dashboard`,
+    auditLogs: document.querySelector('meta[name="dashboard-audit-logs-url"]')?.getAttribute('content')
+        || `${APP_URL}/api/dashboard/audit-logs`,
 };
 
-/**
- * ✅ Main init — tinatawag ng index.js
- */
+let refreshInterval = null;
+let isLoading = false;
+let headerInitialized = false; // ✅ Header (profile pic, name, role) renders once
+const REFRESH_INTERVAL_MS = 10000;
+
+// =========================================================
+// ✅ MAIN INIT
+// =========================================================
+
 export function initSystemDashboard() {
     loadSystemDashboard();
+    startAutoRefresh();
+
+    document.getElementById('systemRefreshBtn')?.addEventListener('click', () => {
+        if (!isLoading) {
+            headerInitialized = false; // ✅ Force header refresh on manual click
+            loadSystemDashboard();
+        }
+    });
+
+    document.getElementById('systemViewFullLogBtn')?.addEventListener('click', openAuditLogsModal);
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            stopAutoRefresh();
+        } else {
+            headerInitialized = false; // ✅ Refresh header when returning to tab
+            loadSystemDashboard();
+            startAutoRefresh();
+        }
+    });
 }
 
-/**
- * ✅ Fetch at render
- */
+function startAutoRefresh() {
+    stopAutoRefresh();
+    refreshInterval = setInterval(() => {
+        if (!document.hidden && !isLoading) loadSystemDashboard();
+    }, REFRESH_INTERVAL_MS);
+}
+
+function stopAutoRefresh() {
+    if (refreshInterval) {
+        clearInterval(refreshInterval);
+        refreshInterval = null;
+    }
+}
+
+// =========================================================
+// ✅ FETCH + RENDER
+// =========================================================
+
 async function loadSystemDashboard() {
+    if (isLoading) return;
+    isLoading = true;
+
     try {
         const res = await fetch(API.dashboard, {
             credentials: 'same-origin',
@@ -36,51 +83,75 @@ async function loadSystemDashboard() {
         if (!data.success) throw new Error(data.message || 'Failed to load dashboard');
 
         renderSystemDashboard(data);
+
+        // ✅ Header update — only once (initial load, manual refresh, tab return)
+        if (!headerInitialized) {
+            updateCentralizedHeader(data);
+            headerInitialized = true;
+        }
     } catch (err) {
         console.error('[System Dashboard]', err);
-        setText('systemDashboardWelcome', 'Unable to load dashboard.');
+        setText('dashboardWelcome', 'Unable to load dashboard.');
         renderAuditLogsError();
+    } finally {
+        isLoading = false;
     }
 }
 
-/**
- * ✅ Render lahat ng data
- */
+function updateCentralizedHeader(response) {
+    const welcome = response.welcome || response.data?.welcome || {};
+
+    if (welcome.message) {
+        setText('dashboardWelcome', welcome.message);
+    } else if (welcome.greeting && welcome.user_name) {
+        setText('dashboardWelcome', `${welcome.greeting}, ${welcome.user_name}!`);
+    }
+
+    if (welcome.user_name) {
+        setText('headerUserName', welcome.user_name);
+    }
+
+    if (welcome.role_label) {
+        setText('headerUserRole', welcome.role_label);
+    }
+
+    if (welcome.profile_url) {
+        const avatar = document.getElementById('headerAvatar');
+        if (avatar) {
+            avatar.innerHTML = `
+                <img src="${escapeHtml(welcome.profile_url)}"
+                     alt="Profile"
+                     class="w-full h-full object-cover"
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<i class=\\'fa-solid fa-user text-green-600 dark:text-green-400 text-2xl\\'></i>';">
+            `;
+        }
+    }
+}
+
 function renderSystemDashboard(response) {
     const data = response.data || {};
 
-    // Welcome
-    if (data.welcome) {
-        setText('systemDashboardWelcome',
-            `${data.welcome.greeting}, ${data.welcome.user_name}! — ${data.welcome.date}`);
-    }
-
-    // Active users
     if (data.active_users !== undefined) {
         setText('systemActiveUsersCount', data.active_users);
         setText('systemActiveUsersStatus',
             data.active_users > 0 ? 'All systems normal' : 'No active users');
     }
 
-    // Database size
     if (data.database_size !== undefined) {
         setText('systemDatabaseSize', data.database_size);
         setText('systemDatabaseSizeNote', 'Capacity usage');
     }
 
-    // Error count
     if (data.error_count !== undefined) {
         setText('systemErrorCount', data.error_count);
         setText('systemErrorStatus',
             data.error_count > 0 ? 'Requires attention' : 'No errors');
     }
 
-    // Audit logs
     if (data.audit_logs) {
         renderAuditLogs(data.audit_logs);
     }
 
-    // Server health
     if (data.server_health) {
         updateHealthBar('systemCpu', data.server_health.cpu);
         updateHealthBar('systemRam', data.server_health.ram);
@@ -88,9 +159,74 @@ function renderSystemDashboard(response) {
     }
 }
 
+// =========================================================
+// ✅ AUDIT LOG DIFF BUILDER
+// =========================================================
+
 /**
- * ✅ Render audit logs
+ * ✅ Build diff HTML — old_values → new_values
+ *    Only shows changed fields (where old !== new)
  */
+function buildDiffHtml(log) {
+    if (log.action !== 'updated') {
+        return '';
+    }
+
+    const oldValues = log.old_values || {};
+    const newValues = log.new_values || {};
+
+    const changedKeys = Object.keys(newValues).filter(
+        key => oldValues[key] !== newValues[key] && newValues[key] !== undefined
+    );
+
+    if (!changedKeys.length) {
+        return '';
+    }
+
+    const rows = changedKeys.map(key => {
+        const oldVal = formatDiffValue(oldValues[key]);
+        const newVal = formatDiffValue(newValues[key]);
+
+        return `
+            <div class="flex items-start gap-2 py-0.5">
+                <span class="font-semibold text-gray-600 dark:text-gray-300 min-w-[140px]">${escapeHtml(key)}:</span>
+                <span class="text-red-600 dark:text-red-400 line-through">${escapeHtml(oldVal)}</span>
+                <span class="text-gray-400 dark:text-gray-500">→</span>
+                <span class="text-green-600 dark:text-green-400">${escapeHtml(newVal)}</span>
+            </div>
+        `;
+    }).join('');
+
+    return `
+        <div class="mt-2 pl-4 border-l-2 border-blue-300 dark:border-blue-600 space-y-0.5">
+            ${rows}
+        </div>
+    `;
+}
+
+/**
+ * ✅ Format a diff value — handle null, arrays, objects, booleans
+ */
+function formatDiffValue(value) {
+    if (value === null || value === undefined || value === '') {
+        return '—';
+    }
+
+    if (typeof value === 'boolean') {
+        return value ? 'true' : 'false';
+    }
+
+    if (typeof value === 'object') {
+        return JSON.stringify(value);
+    }
+
+    return String(value);
+}
+
+// =========================================================
+// ✅ AUDIT LOGS — DASHBOARD (6 lang)
+// =========================================================
+
 function renderAuditLogs(logs) {
     const container = document.getElementById('systemAuditLogsContainer');
     if (!container) return;
@@ -107,13 +243,18 @@ function renderAuditLogs(logs) {
     container.innerHTML = logs.map(log => {
         const isError = log.action === 'error' || log.action === 'deleted';
         const actionLabel = (log.action || '').toUpperCase();
+        const diffHtml = buildDiffHtml(log);
 
         return `
             <div class="p-3 rounded-lg ${isError ? 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 border-red-200 dark:border-red-900/50' : 'bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-600'} border">
                 <div class="flex items-start justify-between gap-2">
                     <div class="flex-1">
-                        <span class="${isError ? 'text-red-600' : 'text-green-600'} font-bold">[${escapeHtml(actionLabel)}]</span>
-                        ${escapeHtml(log.description || `${log.model || 'System'} — ${log.action}`)}
+                        <div>
+                            <span class="${isError ? 'text-red-600' : 'text-green-600'} font-bold">[${escapeHtml(actionLabel)}]</span>
+                            ${escapeHtml(log.description || `${log.model || 'System'} — ${log.action}`)}
+                            ${log.user_name ? `<span class="text-gray-400 dark:text-gray-500 ml-2">by ${escapeHtml(log.user_name)}</span>` : ''}
+                        </div>
+                        ${diffHtml}
                     </div>
                     <span class="text-xs text-gray-400 whitespace-nowrap">${escapeHtml(log.created_at_human || '')}</span>
                 </div>
@@ -122,9 +263,6 @@ function renderAuditLogs(logs) {
     }).join('');
 }
 
-/**
- * ✅ Error state sa audit logs container
- */
 function renderAuditLogsError() {
     const container = document.getElementById('systemAuditLogsContainer');
     if (!container) return;
@@ -136,9 +274,167 @@ function renderAuditLogsError() {
     `;
 }
 
-/**
- * ✅ Update health bar (CPU/RAM/Disk)
- */
+// =========================================================
+// ✅ VIEW FULL LOGS MODAL
+// =========================================================
+
+async function openAuditLogsModal() {
+    const isDark = document.documentElement.classList.contains('dark');
+    const theme = {
+        background: isDark ? '#1f2937' : '#ffffff',
+        color: isDark ? '#f3f4f6' : '#1f2937',
+    };
+
+Swal.fire({
+    title: 'System Audit Logs',
+    html: `
+        <div id="auditModalContainer" class="text-left">
+            <div class="flex justify-center py-8">
+                <i class="fa-solid fa-spinner fa-spin text-2xl text-blue-600"></i>
+            </div>
+        </div>
+    `,
+    width: 800,
+    showCancelButton: true,
+    confirmButtonText: 'Refresh',
+    cancelButtonText: 'Close',
+    confirmButtonColor: '#3b82f6',
+    cancelButtonColor: '#6b7280',
+    ...theme,
+    didOpen: () => {
+        loadAuditLogsModal(1);
+    },
+    preConfirm: () => {
+        loadAuditLogsModal(1);
+        return false;
+    },
+});
+}
+
+let auditModalListenerAttached = false;
+function attachAuditModalPagination() {
+    if (auditModalListenerAttached) return;
+    auditModalListenerAttached = true;
+
+    document.addEventListener('click', (event) => {
+        const btn = event.target.closest('[data-audit-page]');
+        if (!btn) return;
+
+        const page = parseInt(btn.getAttribute('data-audit-page'), 10);
+        if (page && page > 0) {
+            loadAuditLogsModal(page);
+        }
+    });
+}
+
+async function loadAuditLogsModal(page = 1, perPage = 20) {
+    const container = document.getElementById('auditModalContainer');
+    if (!container) return;
+
+    container.innerHTML = `
+        <div class="flex justify-center py-8">
+            <i class="fa-solid fa-spinner fa-spin text-2xl text-blue-600"></i>
+        </div>
+    `;
+
+    try {
+        const res = await fetch(`${API.auditLogs}?page=${page}&per_page=${perPage}`, {
+            credentials: 'same-origin',
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+        });
+
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        const data = await res.json();
+        if (!data.success) throw new Error(data.message || 'Failed to load logs');
+
+        renderAuditLogsModal(data);
+    } catch (err) {
+        console.error('[Audit Logs Modal]', err);
+        container.innerHTML = `
+            <div class="p-4 rounded-lg bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 text-sm text-center">
+                Unable to load audit logs: ${escapeHtml(err.message)}
+            </div>
+        `;
+    }
+}
+
+function renderAuditLogsModal(data) {
+    const container = document.getElementById('auditModalContainer');
+    if (!container) return;
+
+    const logs = data.logs || [];
+    const pagination = data.pagination || {};
+
+    if (!logs.length) {
+        container.innerHTML = `
+            <div class="p-4 rounded-lg bg-gray-50 dark:bg-gray-800 text-gray-500 dark:text-gray-400 border border-gray-200 dark:border-gray-600 text-center">
+                No audit logs found.
+            </div>
+        `;
+        return;
+    }
+
+    const logsHtml = logs.map(log => {
+        const isError = log.action === 'error' || log.action === 'deleted';
+        const actionLabel = (log.action || '').toUpperCase();
+        const diffHtml = buildDiffHtml(log);
+
+        return `
+            <div class="p-3 rounded-lg ${isError ? 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 border-red-200 dark:border-red-900/50' : 'bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-600'} border text-xs font-mono">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="flex-1">
+                        <div>
+                            <span class="${isError ? 'text-red-600' : 'text-green-600'} font-bold">[${escapeHtml(actionLabel)}]</span>
+                            ${escapeHtml(log.description || `${log.model || 'System'} — ${log.action}`)}
+                            ${log.user_name ? `<span class="text-gray-400 ml-2">by ${escapeHtml(log.user_name)}</span>` : ''}
+                        </div>
+                        ${diffHtml}
+                    </div>
+                    <span class="text-gray-400 whitespace-nowrap">${escapeHtml(log.created_at_human || '')}</span>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    const paginationHtml = `
+        <div class="flex items-center justify-between mt-4 pt-4 border-t border-gray-200 dark:border-gray-600">
+            <div class="text-xs text-gray-500 dark:text-gray-400">
+                Showing ${pagination.from || 0}–${pagination.to || 0} of ${pagination.total || 0}
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" data-audit-page="${(pagination.current_page || 1) - 1}"
+                        ${(pagination.current_page || 1) <= 1 ? 'disabled' : ''}
+                        class="px-3 py-1 rounded-lg bg-gray-100 dark:bg-gray-600 text-xs font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-500 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer">
+                    <i class="fa-solid fa-chevron-left"></i> Prev
+                </button>
+                <span class="text-xs text-gray-600 dark:text-gray-300">
+                    Page ${pagination.current_page || 1} of ${pagination.last_page || 1}
+                </span>
+                <button type="button" data-audit-page="${(pagination.current_page || 1) + 1}"
+                        ${(pagination.current_page || 1) >= (pagination.last_page || 1) ? 'disabled' : ''}
+                        class="px-3 py-1 rounded-lg bg-gray-100 dark:bg-gray-600 text-xs font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-500 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer">
+                    Next <i class="fa-solid fa-chevron-right"></i>
+                </button>
+            </div>
+        </div>
+    `;
+
+    container.innerHTML = `
+        <div class="space-y-2 max-h-[60vh] overflow-y-auto">
+            ${logsHtml}
+        </div>
+        ${paginationHtml}
+    `;
+}
+
+// =========================================================
+// ✅ HELPERS
+// =========================================================
+
 function updateHealthBar(prefix, value) {
     const bar = document.getElementById(`${prefix}UsageBar`);
     const text = document.getElementById(`${prefix}UsageText`);
@@ -147,7 +443,6 @@ function updateHealthBar(prefix, value) {
     if (bar) bar.style.width = `${pct}%`;
     if (text) text.textContent = `${pct}%`;
 
-    // Color based sa value
     if (bar) {
         bar.classList.remove('bg-green-600', 'bg-orange-500', 'bg-red-600');
         if (pct >= 80) {
@@ -160,19 +455,16 @@ function updateHealthBar(prefix, value) {
     }
 }
 
-/**
- * ✅ Helper — set text content
- */
 function setText(id, value) {
     const el = document.getElementById(id);
     if (el) el.textContent = value ?? '';
 }
 
-/**
- * ✅ Escape HTML
- */
 function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>"']/g, c => (
         { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
     ));
 }
+
+// Attach pagination listener once on module load
+attachAuditModalPagination();

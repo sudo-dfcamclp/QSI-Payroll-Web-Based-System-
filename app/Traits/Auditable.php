@@ -12,20 +12,32 @@ trait Auditable
     public static function bootAuditable(): void
     {
         static::created(function ($model) {
+            $attributes = $model->getAttributes();
+
+            // Exclude timestamp fields
+            $ignored = ['updated_at', 'created_at', 'deleted_at'];
+            $attributes = array_diff_key($attributes, array_flip($ignored));
+
             AuditLog::record(
                 action: 'created',
                 model: class_basename($model),
                 modelId: $model->getKey(),
                 description: static::auditDescription('created', $model),
-                newValues: $model->getAttributes(),
+                newValues: $attributes,
             );
         });
 
         static::updated(function ($model) {
             $changes = $model->getChanges();
 
-            // Skip kung walang changes (e.g., save() na walang binago)
-            if (empty($changes)) return;
+            // Exclude timestamp fields
+            $ignored = ['updated_at', 'created_at', 'deleted_at'];
+            $changes = array_diff_key($changes, array_flip($ignored));
+
+            // Skip kung walang changes
+            if (empty($changes)) {
+                return;
+            }
 
             $oldValues = [];
             foreach (array_keys($changes) as $key) {
@@ -43,12 +55,18 @@ trait Auditable
         });
 
         static::deleted(function ($model) {
+            $attributes = $model->getAttributes();
+
+            // Exclude timestamp fields
+            $ignored = ['updated_at', 'created_at', 'deleted_at'];
+            $attributes = array_diff_key($attributes, array_flip($ignored));
+
             AuditLog::record(
                 action: 'deleted',
                 model: class_basename($model),
                 modelId: $model->getKey(),
                 description: static::auditDescription('deleted', $model),
-                oldValues: $model->getAttributes(),
+                oldValues: $attributes,
             );
         });
     }

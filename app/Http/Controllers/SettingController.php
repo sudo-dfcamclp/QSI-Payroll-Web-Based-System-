@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Throwable;
 
 class SettingController extends Controller
 {
@@ -18,12 +19,13 @@ class SettingController extends Controller
 
         return response()->json([
             'success' => true,
-            'user' => [
-                'user_id' => $user->user_id,
-                'username' => $user->username,
-                'email' => $user->email,
-                'profile' => $user->profile,
-                'updated_at' => $user->updated_at,
+            'user'    => [
+                'user_id'     => $user->user_id,
+                'username'    => $user->username,
+                'email'       => $user->email,
+                'profile'     => $user->profile,
+                'profile_url' => $this->profileUrl($user->profile),
+                'updated_at'  => $user->updated_at,
             ],
         ]);
     }
@@ -53,22 +55,28 @@ class SettingController extends Controller
 
         $user->update([
             'username' => $validated['username'],
-            'email' => $validated['email'],
+            'email'    => $validated['email'],
         ]);
 
         return response()->json([
             'success' => true,
             'message' => 'Profile information updated successfully.',
-            'user' => [
-                'user_id' => $user->user_id,
-                'username' => $user->username,
-                'email' => $user->email,
-                'profile' => $user->profile,
-                'updated_at' => $user->updated_at,
+            'user'    => [
+                'user_id'     => $user->user_id,
+                'username'    => $user->username,
+                'email'       => $user->email,
+                'profile'     => $user->profile,
+                'profile_url' => $this->profileUrl($user->profile),
+                'updated_at'  => $user->updated_at,
             ],
         ]);
     }
 
+    /**
+     * ✅ Upload profile picture
+     *    Folder: storage/app/public/profile_picture/
+     *    Accessible via public/storage symlink
+     */
     public function changeProfile(Request $request)
     {
         /** @var User $user */
@@ -83,25 +91,36 @@ class SettingController extends Controller
             ],
         ]);
 
-        if ($user->profile && Storage::disk('public')->exists($user->profile)) {
-            Storage::disk('public')->delete($user->profile);
+        try {
+            // ✅ Delete old profile kung existing
+            if ($user->profile && Storage::disk('public')->exists($user->profile)) {
+                Storage::disk('public')->delete($user->profile);
+            }
+
+            // ✅ Save sa `profile_picture` folder
+            $profilePath = $validated['profile']->store(
+                'profile_picture',
+                'public'
+            );
+
+            $user->update([
+                'profile' => $profilePath,
+            ]);
+
+            return response()->json([
+                'success'     => true,
+                'message'     => 'Profile picture updated successfully.',
+                'profile'     => $user->profile,
+                'profile_url' => $this->profileUrl($user->profile),
+                'updated_at'  => $user->updated_at,
+            ]);
+        } catch (Throwable $e) {
+            report($e);
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to update profile picture: ' . $e->getMessage(),
+            ], 500);
         }
-
-        $profilePath = $validated['profile']->store(
-            'profile_picture',
-            'public'
-        );
-
-        $user->update([
-            'profile' => $profilePath,
-        ]);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Profile picture updated successfully.',
-            'profile' => $user->profile,
-            'updated_at' => $user->updated_at,
-        ]);
     }
 
     public function deleteProfile()
@@ -109,20 +128,29 @@ class SettingController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
-        if ($user->profile && Storage::disk('public')->exists($user->profile)) {
-            Storage::disk('public')->delete($user->profile);
+        try {
+            if ($user->profile && Storage::disk('public')->exists($user->profile)) {
+                Storage::disk('public')->delete($user->profile);
+            }
+
+            $user->update([
+                'profile' => null,
+            ]);
+
+            return response()->json([
+                'success'     => true,
+                'message'     => 'Profile picture deleted successfully.',
+                'profile'     => null,
+                'profile_url' => null,
+                'updated_at'  => $user->updated_at,
+            ]);
+        } catch (Throwable $e) {
+            report($e);
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to delete profile picture.',
+            ], 500);
         }
-
-        $user->update([
-            'profile' => null,
-        ]);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Profile picture deleted successfully.',
-            'profile' => null,
-            'updated_at' => $user->updated_at,
-        ]);
     }
 
     public function changePassword(Request $request)
@@ -168,10 +196,21 @@ class SettingController extends Controller
         ]);
 
         return response()->json([
-            'success' => true,
-            'message' => 'Password changed successfully.',
+            'success'    => true,
+            'message'    => 'Password changed successfully.',
             'updated_at' => $user->updated_at,
         ]);
     }
-}
 
+    /**
+     * ✅ Helper — generate profile URL via Storage disk
+     */
+    private function profileUrl(?string $path): ?string
+    {
+        if (empty($path)) {
+            return null;
+        }
+
+        return Storage::disk('public')->url($path);
+    }
+}

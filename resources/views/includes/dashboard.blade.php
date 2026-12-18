@@ -10,7 +10,10 @@
     <meta name="role-management-user-roles-url" content="{{ url('/api/admin/role-management/users') }}">
     <meta name="role-management-update-role-url" content="{{ url('/api/admin/role-management/users') }}">
 
-    {{-- ✅ NEW: user-type meta tag — para sa dashboard dispatch --}}
+    <meta name="dashboard-url" content="{{ route('api.dashboard') }}">
+    <meta name="dashboard-audit-logs-url" content="{{ route('api.dashboard.audit-logs') }}">
+    <meta name="dashboard-summary-url" content="{{ route('api.dashboard.summary') }}">
+
     @auth
         <meta name="user-type" content="{{ Auth::user()->user_type }}">
     @endauth
@@ -51,23 +54,14 @@
                             $typeId = (int) Auth::user()->user_type;
                         @endphp
 
-                        {{-- ID 2: Super Admin (System/IT) --}}
                         @if($typeId == 2)
                             @include('includes.layout.system-content')
-
-                        {{-- ID 3: Admin (Administrative Office) --}}
                         @elseif($typeId == 3)
                             @include('includes.layout.admin-content')
-
-                        {{-- ID 4: HR --}}
                         @elseif($typeId == 4)
                             @include('includes.layout.hr-content')
-
-                        {{-- ID 5: Payroll --}}
                         @elseif($typeId == 5)
                             @include('includes.layout.payroll-content')
-
-                        {{-- ID 1: Not Assigned / Fallback --}}
                         @else
                             <div class="flex flex-col items-center justify-center h-[60vh] text-center px-4">
                                 <div class="w-16 h-16 rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center mb-4">

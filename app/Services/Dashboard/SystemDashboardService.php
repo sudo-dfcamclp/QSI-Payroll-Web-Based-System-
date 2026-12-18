@@ -10,39 +10,30 @@ use Throwable;
 
 class SystemDashboardService
 {
-    /**
-     * ✅ Main data — System Dashboard
-     */
-    public function getData($user): array
+    public function getData($user, array $welcome = []): array
     {
         return [
-            'welcome'       => $this->welcomeMessage($user),
+            'welcome'       => $welcome ?: $this->welcomeMessage($user),
             'active_users'  => $this->countActiveUsers(),
             'database_size' => $this->getDatabaseSize(),
             'error_count'   => $this->countErrors(),
-            'audit_logs'    => $this->recentAuditLogs(10),
+            'audit_logs'    => $this->recentAuditLogs(6), 
             'server_health' => $this->getServerHealth(),
             'summary'       => $this->summary(),
         ];
     }
 
-    /**
-     * ✅ Welcome message
-     */
     private function welcomeMessage($user): array
     {
         return [
-            'user_name' => $user?->name ?? 'Guest',
+            'user_name' => $user?->username ?? $user?->email ?? 'Guest',
             'user_role' => $user?->role ?? 'guest',
-            'greeting'  => $this->greeting(),
-            'message'   => "Welcome back, " . ($user?->name ?? 'User') . "!",
+            'greeting'  => 'Welcome',
+            'message'   => "Welcome back, " . ($user?->username ?? $user?->email ?? 'User') . "!",
             'date'      => now()->format('l, F j, Y'),
         ];
     }
 
-    /**
-     * ✅ Count active users
-     */
     private function countActiveUsers(): int
     {
         try {
@@ -52,9 +43,6 @@ class SystemDashboardService
         }
     }
 
-    /**
-     * ✅ Database size in GB
-     */
     private function getDatabaseSize(): string
     {
         try {
@@ -67,16 +55,12 @@ class SystemDashboardService
             );
 
             $size = (float) ($result->size_gb ?? 0);
-
             return $size > 0 ? "{$size} GB" : "0 GB";
         } catch (Throwable $e) {
             return 'N/A';
         }
     }
 
-    /**
-     * ✅ Count system errors
-     */
     private function countErrors(): int
     {
         try {
@@ -86,10 +70,7 @@ class SystemDashboardService
         }
     }
 
-    /**
-     * ✅ Recent audit logs
-     */
-    private function recentAuditLogs(int $limit = 10): array
+    private function recentAuditLogs(int $limit = 6): array
     {
         return AuditLog::recent($limit)->get()->map(function ($log) {
             return [
@@ -100,6 +81,8 @@ class SystemDashboardService
                 'model'            => $log->model,
                 'model_id'         => $log->model_id,
                 'description'      => $log->description,
+                'old_values'       => $log->old_values,      // ✅ Idagdag
+                'new_values'       => $log->new_values,      // ✅ Idagdag
                 'ip_address'       => $log->ip_address,
                 'created_at'       => $log->created_at?->toIso8601String(),
                 'created_at_human' => $log->created_at?->diffForHumans(),
@@ -107,10 +90,6 @@ class SystemDashboardService
         })->toArray();
     }
 
-    /**
-     * ✅ Server health — static values
-     *    (i-integrate sa real server monitoring kung may monitoring tool)
-     */
     private function getServerHealth(): array
     {
         return [
@@ -120,9 +99,6 @@ class SystemDashboardService
         ];
     }
 
-    /**
-     * ✅ Summary stats
-     */
     private function summary(): array
     {
         return [
@@ -131,19 +107,5 @@ class SystemDashboardService
             'total_audit_logs' => AuditLog::count(),
             'error_count'      => $this->countErrors(),
         ];
-    }
-
-    /**
-     * ✅ Greeting base sa oras
-     */
-    private function greeting(): string
-    {
-        $hour = (int) now()->format('G');
-
-        return match (true) {
-            $hour < 12 => 'Good morning',
-            $hour < 18 => 'Good afternoon',
-            default    => 'Good evening',
-        };
     }
 }

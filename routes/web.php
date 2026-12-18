@@ -42,8 +42,7 @@ Route::middleware('auth')->group(function () {
     // =========================================================
     // DASHBOARD
     // =========================================================
-
-    Route::get('/dashboard', function () {
+   Route::get('/dashboard', function () {
         return view('includes.dashboard');
     })->name('dashboard');
 
@@ -51,7 +50,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/api/dashboard', [DashboardController::class, 'index'])
         ->name('api.dashboard');
 
-    // ✅ Shared — audit logs
+    // ✅ Shared — audit logs (paginated — para sa modal)
     Route::get('/api/dashboard/audit-logs', [DashboardController::class, 'auditLogs'])
         ->name('api.dashboard.audit-logs');
 

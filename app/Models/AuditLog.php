@@ -40,8 +40,10 @@ class AuditLog extends Model
         $user = auth()->user();
 
         return static::create([
-            'user_id'     => $user?->id,
-            'user_name'   => $user?->name ?? 'system',
+            'user_id'     => $user?->user_id,
+            'user_name'   => $user?->username
+                ?? $user?->email
+                ?? 'system',
             'action'      => $action,
             'model'       => $model,
             'model_id'    => $modelId,
@@ -70,9 +72,11 @@ class AuditLog extends Model
     public function scopeForModel($query, string $model, ?int $modelId = null)
     {
         $query->where('model', $model);
+
         if ($modelId !== null) {
             $query->where('model_id', $modelId);
         }
+
         return $query;
     }
 }
