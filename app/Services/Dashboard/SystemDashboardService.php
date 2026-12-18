@@ -17,7 +17,7 @@ class SystemDashboardService
             'active_users'  => $this->countActiveUsers(),
             'database_size' => $this->getDatabaseSize(),
             'error_count'   => $this->countErrors(),
-            'audit_logs'    => $this->recentAuditLogs(6), 
+            'audit_logs'    => $this->recentAuditLogs(6),
             'server_health' => $this->getServerHealth(),
             'summary'       => $this->summary(),
         ];
@@ -61,10 +61,16 @@ class SystemDashboardService
         }
     }
 
+    // =========================================================
+    // ✅ ERRORS — 24h window (actionable, hindi misleading)
+    // =========================================================
+
     private function countErrors(): int
     {
         try {
-            return AuditLog::errors()->count();
+            return AuditLog::errors()
+                ->where('created_at', '>=', now()->subDay())
+                ->count();
         } catch (Throwable $e) {
             return 0;
         }
@@ -81,8 +87,8 @@ class SystemDashboardService
                 'model'            => $log->model,
                 'model_id'         => $log->model_id,
                 'description'      => $log->description,
-                'old_values'       => $log->old_values,      // ✅ Idagdag
-                'new_values'       => $log->new_values,      // ✅ Idagdag
+                'old_values'       => $log->old_values,
+                'new_values'       => $log->new_values,
                 'ip_address'       => $log->ip_address,
                 'created_at'       => $log->created_at?->toIso8601String(),
                 'created_at_human' => $log->created_at?->diffForHumans(),
@@ -90,13 +96,87 @@ class SystemDashboardService
         })->toArray();
     }
 
+    // =========================================================
+    // ✅ SERVER HEALTH — platform-aware (Ubuntu live / Windows fallback)
+    // =========================================================
+
     private function getServerHealth(): array
     {
-        return [
-            'cpu'  => 24,
-            'ram'  => 68,
-            'disk' => 45,
-        ];
+        return \Cache::remember('dashboard.server_health', 60, function () {
+            return [
+                'cpu'  => $this->getCpuUsage(),
+                'ram'  => $this->getRamUsage(),
+                'disk' => $this->getDiskUsage(),
+            ];
+        });
+    }
+
+    private function getCpuUsage(): int
+    {
+        try {
+            if (!function_exists('sys_getloadavg')) {
+                return 0; // Windows fallback
+            }
+
+            $load = sys_getloadavg();
+            if ($load === false || !is_array($load)) {
+                return 0;
+            }
+
+            $cores = $this->getCpuCores();
+            return (int) min(100, round(($load[0] / $cores) * 100));
+        } catch (Throwable $e) {
+            return 0;
+        }
+    }
+
+    private function getCpuCores(): int
+    {
+        try {
+            $cpuinfo = @file_get_contents('/proc/cpuinfo');
+            if ($cpuinfo !== false) {
+                $count = preg_match_all('/^processor\s*:/m', $cpuinfo);
+                if ($count > 0) return $count;
+            }
+
+            return (int) (getenv('NUMBER_OF_PROCESSORS') ?: 1);
+        } catch (Throwable $e) {
+            return 1;
+        }
+    }
+
+    private function getRamUsage(): int
+    {
+        try {
+            $meminfo = @file_get_contents('/proc/meminfo');
+            if ($meminfo === false) {
+                return 0; // Windows fallback
+            }
+
+            preg_match('/MemTotal:\s+(\d+)/', $meminfo, $total);
+            preg_match('/MemAvailable:\s+(\d+)/', $meminfo, $available);
+
+            $totalKb = (int) ($total[1] ?? 0);
+            $availKb = (int) ($available[1] ?? 0);
+
+            if ($totalKb <= 0) return 0;
+            return (int) round((($totalKb - $availKb) / $totalKb) * 100);
+        } catch (Throwable $e) {
+            return 0;
+        }
+    }
+
+    private function getDiskUsage(): int
+    {
+        try {
+            $total = disk_total_space(base_path());
+            $free  = disk_free_space(base_path());
+
+            if (!$total || $total <= 0) return 0;
+            return (int) round((($total - $free) / $total) * 100);
+        } catch (Throwable $e) {
+            return 0;
+        }
     }
 
     private function summary(): array
