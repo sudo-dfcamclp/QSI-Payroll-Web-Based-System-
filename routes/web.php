@@ -335,6 +335,14 @@ Route::middleware('auth')->group(function () {
         )->whereNumber('periodId')
          ->name('api.employee-payroll.cutoffs.status');
 
+    // ✅ Archive a payroll cutoff (set archived_at = now)
+    Route::middleware('permission:employee-payroll.update')
+        ->patch(
+            '/api/employee-payroll/cutoffs/{periodId}/archive',
+            [PayrollCutoffController::class, 'archive']
+        )->whereNumber('periodId')
+         ->name('api.employee-payroll.cutoffs.archive');
+
     // Fetch employees with basic rates
     Route::get('/api/employee-payroll/employees',
         [PayrollEmployeeController::class, 'getEmployeesWithBasicRates']

@@ -26,6 +26,7 @@ class PayrollPeriod extends Model
         'end_date',
         'cutoff_no',
         'status',
+        'archived_at',
     ];
 
     protected $casts = [
@@ -34,11 +35,27 @@ class PayrollPeriod extends Model
         'end_date' => 'date',
         'cutoff_no' => 'integer',
         'status' => 'integer',
+        'archived_at' => 'datetime',
     ];
 
     public function isClosed(): bool
     {
         return (int) $this->status === self::STATUS_CLOSED;
+    }
+
+    public function isArchived(): bool
+    {
+        return $this->archived_at !== null;
+    }
+
+    public function scopeActive($query)
+    {
+        return $query->whereNull('archived_at');
+    }
+
+    public function scopeArchived($query)
+    {
+        return $query->whereNotNull('archived_at');
     }
 
     public function client(): BelongsTo
@@ -69,10 +86,11 @@ class PayrollPeriod extends Model
         $end = $model->end_date?->format('M d, Y') ?? '';
         $cutoff = $model->cutoff_no ?? '?';
         $status = (int) $model->status === self::STATUS_CLOSED ? 'closed' : 'open';
+        $archived = $model->archived_at ? ', archived' : '';
 
         return match ($action) {
             'created' => "Payroll period for '{$clientName}' ({$start}–{$end}, cutoff #{$cutoff}) was created",
-            'updated' => "Payroll period for '{$clientName}' ({$start}–{$end}, cutoff #{$cutoff}) was updated ({$status})",
+            'updated' => "Payroll period for '{$clientName}' ({$start}–{$end}, cutoff #{$cutoff}) was updated ({$status}{$archived})",
             'deleted' => "Payroll period for '{$clientName}' ({$start}–{$end}) was deleted",
             default   => "Payroll period for '{$clientName}' — {$action}",
         };

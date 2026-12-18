@@ -39,6 +39,14 @@ function formatCutoffStatus(value) {
     return 'Unknown';
 }
 
+function swalTheme() {
+    const isDark = document.documentElement.classList.contains('dark');
+    return {
+        background: isDark ? '#1f2937' : '#ffffff',
+        color: isDark ? '#e5e7eb' : '#111827'
+    };
+}
+
 function getCutoffPagination(ctx) {
     if (ctx.dom.cutoffPagination) return ctx.dom.cutoffPagination;
     let pagination = document.getElementById('payroll-cutoff-pagination');
@@ -219,9 +227,10 @@ export async function loadCutoffList(ctx, clientId, search = '', page = 1) {
             const status = cutoff.status ?? null;
             const statusLabel = formatCutoffStatus(status);
             const payDate = cutoff.pay_date ? formatPayrollDate(cutoff.pay_date) : calculatePayDate(endDate);
+            const isArchived = cutoff.archived_at !== null && cutoff.archived_at !== undefined;
 
             return `
-                <button type="button" class="payroll-cutoff-card w-full text-left bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl px-5 py-4 hover:border-green-400 dark:hover:border-green-500 hover:bg-green-50 dark:hover:bg-green-900/20 transition-all duration-200 cursor-pointer group" data-period-id="${escapeHtml(periodId)}" data-cutoff-no="${escapeHtml(cutoffNo)}" data-start-date="${escapeHtml(startDate)}" data-end-date="${escapeHtml(endDate)}" data-status="${escapeHtml(status ?? '')}" data-pay-date="${escapeHtml(cutoff.pay_date ?? '')}">
+                <div class="payroll-cutoff-card w-full bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl px-5 py-4 hover:border-green-400 dark:hover:border-green-500 hover:bg-green-50 dark:hover:bg-green-900/20 transition-all duration-200 cursor-pointer group relative" data-period-id="${escapeHtml(periodId)}" data-cutoff-no="${escapeHtml(cutoffNo)}" data-start-date="${escapeHtml(startDate)}" data-end-date="${escapeHtml(endDate)}" data-status="${escapeHtml(status ?? '')}" data-pay-date="${escapeHtml(cutoff.pay_date ?? '')}">
                     <div class="grid grid-cols-[100px_minmax(0,1fr)_180px_auto_24px] items-center gap-4">
                         <div class="text-sm font-medium text-gray-700 dark:text-gray-200">Cutoff ${escapeHtml(cutoffNo)}</div>
                         <div class="min-w-0">
@@ -232,15 +241,21 @@ export async function loadCutoffList(ctx, clientId, search = '', page = 1) {
                             <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${statusLabel === 'Open' ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' : statusLabel === 'Closed' ? 'bg-gray-100 text-gray-600 dark:bg-gray-600 dark:text-gray-200' : 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300'}">${statusLabel}</span>
                         </div>
                         <div class="flex justify-end">
-                            <i class="fa-solid fa-chevron-right text-gray-400 dark:text-gray-500 group-hover:text-green-600 dark:group-hover:text-green-400 transition-colors text-xs"></i>
+                            <button type="button" class="payroll-archive-btn inline-flex items-center justify-center w-8 h-8 rounded-lg text-gray-400 dark:text-gray-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors cursor-pointer" data-period-id="${escapeHtml(periodId)}" title="Archive cutoff">
+                                <i class="fa-solid fa-box-archive text-sm"></i>
+                            </button>
                         </div>
                     </div>
-                </button>
+                </div>
             `;
         }).join('');
 
+        // ✅ Card click → open payroll transaction
         cutoffList.querySelectorAll('.payroll-cutoff-card').forEach(cutoffCard => {
-            cutoffCard.addEventListener('click', () => {
+            cutoffCard.addEventListener('click', (event) => {
+                // Huwag i-trigger kung ang click ay sa archive button
+                if (event.target.closest('.payroll-archive-btn')) return;
+
                 const periodId = cutoffCard.dataset.periodId;
                 const cutoff = (ctx.currentCutoffs || []).find(item => String(item.period_id) === String(periodId));
                 if (!cutoff) {
@@ -256,6 +271,78 @@ export async function loadCutoffList(ctx, clientId, search = '', page = 1) {
                 state.payrollSelectedPayDate = cutoff.pay_date;
 
                 ctx.showPayrollTransaction(cutoff);
+            });
+        });
+
+        // ✅ Archive button click → SweetAlert confirm → PATCH archive
+        cutoffList.querySelectorAll('.payroll-archive-btn').forEach(btn => {
+            btn.addEventListener('click', async (event) => {
+                event.stopPropagation();
+                const periodId = btn.dataset.periodId;
+                if (!periodId) return;
+
+                const { default: Swal } = await import('sweetalert2');
+
+                const confirmation = await Swal.fire({
+                    icon: 'warning',
+                    title: 'Archive this cutoff?',
+                    text: 'Archived cutoffs will be hidden from the list. This action can be reverted in the database if needed.',
+                    showCancelButton: true,
+                    confirmButtonText: 'Yes, archive',
+                    cancelButtonText: 'No',
+                    confirmButtonColor: '#dc2626',
+                    cancelButtonColor: '#6b7280',
+                    ...swalTheme()
+                });
+
+                if (!confirmation.isConfirmed) return;
+
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-sm"></i>';
+
+                try {
+                    const archiveUrl = (ctx.archiveUrl || `${API.cutoffs}/${encodeURIComponent(periodId)}/archive`);
+                    const response = await fetch(archiveUrl, {
+                        method: 'PATCH',
+                        headers: {
+                            'Accept': 'application/json',
+                            'Content-Type': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
+                        },
+                        credentials: 'same-origin',
+                        body: JSON.stringify({ client_id: clientId })
+                    });
+
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok || data.success === false) {
+                        throw new Error(data?.errors?.status?.[0] || data?.message || 'Unable to archive cutoff.');
+                    }
+
+                    Swal.fire({
+                        toast: true,
+                        position: 'top-end',
+                        icon: 'success',
+                        title: data?.message || 'Cutoff archived.',
+                        showConfirmButton: false,
+                        timer: 2500,
+                        timerProgressBar: true,
+                        ...swalTheme()
+                    });
+
+                    // ✅ I-reload ang cutoff list para mawala ang na-archive
+                    await loadCutoffList(ctx, clientId, search, page);
+                } catch (error) {
+                    console.error('Archive cutoff error:', error);
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Cannot archive cutoff',
+                        text: error.message || 'Unable to archive cutoff.',
+                        ...swalTheme()
+                    });
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fa-solid fa-box-archive text-sm"></i>';
+                }
             });
         });
 

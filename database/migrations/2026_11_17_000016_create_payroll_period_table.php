@@ -24,9 +24,11 @@ CREATE TABLE `payroll_period` (
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   `status` tinyint(4) NOT NULL DEFAULT 0,
+  `archived_at` timestamp NULL DEFAULT NULL,
   KEY `fk_payroll_period_processed_by` (`processed_by`),
   KEY `idx_payroll_period_client` (`client_id`),
   KEY `idx_payroll_period_legacy_client` (`legacy_client_id`),
+  KEY `idx_payroll_period_archived_at` (`archived_at`),
   PRIMARY KEY (`period_id`),
   CONSTRAINT `fk_payroll_period_client` FOREIGN KEY (`client_id`) REFERENCES `client_master` (`client_id`) ON UPDATE CASCADE ON DELETE RESTRICT,
   CONSTRAINT `fk_payroll_period_processed_by` FOREIGN KEY (`processed_by`) REFERENCES `users` (`user_id`) ON UPDATE CASCADE ON DELETE SET NULL

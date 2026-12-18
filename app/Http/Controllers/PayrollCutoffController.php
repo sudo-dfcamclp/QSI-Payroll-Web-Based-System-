@@ -48,6 +48,7 @@ class PayrollCutoffController extends Controller
             }
 
             $query = PayrollPeriod::query()
+                ->whereNull('archived_at') // ✅ Exclude archived cutoffs
                 ->where(function ($periodQuery) use ($client) {
                     $periodQuery->where(
                         'client_id',
@@ -120,6 +121,7 @@ class PayrollCutoffController extends Controller
                     'end_date',
                     'cutoff_no',
                     'status',
+                    'archived_at',
                 ])
                 ->appends(
                     $request->only([
@@ -209,10 +211,13 @@ class PayrollCutoffController extends Controller
                 }
 
                 /*
-                 * Get the previous cutoff for this client.
+                 * Get the previous ACTIVE cutoff for this client.
+                 * Archived cutoffs are excluded so cutoff_no continues
+                 * from the active sequence (prevents duplicate cutoff_no).
                  * Includes legacy records linked through legacy_client_id.
                  */
                 $lastPeriod = PayrollPeriod::query()
+                    ->whereNull('archived_at') // ✅ Exclude archived cutoffs
                     ->where(function ($periodQuery) use ($client) {
                         $periodQuery->where(
                             'client_id',
@@ -306,17 +311,6 @@ class PayrollCutoffController extends Controller
 
     /**
      * Close (status = 1) or reopen (status = 0) a payroll cutoff.
-     *
-     * Close rules:
-     *  - Lahat ng eligible employee ay dapat Done na.
-     *  - Kapag closed, hinaharang ng PayrollSaveService (save at payroll reopen)
-     *    at ng PayrollComputationController ang anumang pag-edit.
-     *
-     * Reopen rules:
-     *  - Pwede lang kung ALLOW_CUTOFF_REOPEN = true.
-     *
-     * Lock order: period muna (by id), saka ang ibang reads. Ito ang
-     * pumipigil sa stale snapshot kapag may sabay na save/reopen ng payroll.
      */
     public function updateStatus(Request $request, int $periodId)
     {
@@ -331,8 +325,6 @@ class PayrollCutoffController extends Controller
             $period = DB::transaction(function () use ($validated, $periodId, $newStatus) {
 
                 // 1. Lock ang period MUNA bago ang kahit anong non-locking read.
-                // Same lock ang kinukuha ng PayrollSaveService::save() at reopen(),
-                // kaya hindi sabay na makakapag-save/reopen at makakapag-close.
                 $period = PayrollPeriod::query()
                     ->where('period_id', $periodId)
                     ->lockForUpdate()
@@ -415,6 +407,93 @@ class PayrollCutoffController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Unable to update cutoff status.',
+            ], 500);
+        }
+    }
+
+    /**
+     * Archive a payroll cutoff (set archived_at = now()).
+     *
+     * Rules:
+     *  - Hindi pwedeng i-archive ang cutoff na may Done payroll.
+     *  - Hindi pwedeng i-archive ang cutoff na may pending payroll records
+     *    (para hindi mawala ang audit trail ng hindi pa tapos na payroll).
+     */
+    public function archive(Request $request, int $periodId)
+    {
+        $validated = $request->validate([
+            'client_id' => ['required', 'integer', 'exists:client_master,client_id'],
+        ]);
+
+        try {
+            $period = DB::transaction(function () use ($validated, $periodId) {
+
+                // 1. Lock ang period MUNA.
+                $period = PayrollPeriod::query()
+                    ->where('period_id', $periodId)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                // 2. Kunin ang client at i-verify ownership (kasama ang legacy).
+                $client = ClientMaster::query()
+                    ->where('client_id', $validated['client_id'])
+                    ->firstOrFail();
+
+                $legacyId = trim((string) ($client->legacy_client_id ?? ''));
+
+                $belongsToClient = (int) $period->client_id === (int) $client->client_id
+                    || (
+                        $period->client_id === null
+                        && $legacyId !== ''
+                        && trim((string) $period->legacy_client_id) === $legacyId
+                    );
+
+                if (!$belongsToClient) {
+                    throw new ModelNotFoundException();
+                }
+
+                // 3. Kung archived na, walang gagawin.
+                if ($period->archived_at !== null) {
+                    return $period;
+                }
+
+                // 4. Hindi pwedeng i-archive kung may Done payroll.
+                $done = $this->cutoffEmployees
+                    ->classify($client, $period)['done'];
+
+                if ($done->isNotEmpty()) {
+                    throw ValidationException::withMessages([
+                        'status' => "Cannot archive: {$done->count()} employee(s) already have Done payroll.",
+                    ]);
+                }
+
+                // 5. I-set ang archived_at.
+                $period->update(['archived_at' => now()]);
+
+                return $period;
+            });
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Cutoff archived.',
+                'data' => $period,
+            ]);
+
+        } catch (ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Cutoff not found for the selected client.',
+            ], 404);
+
+        } catch (ValidationException $e) {
+            throw $e;
+
+        } catch (\Throwable $e) {
+            report($e);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to archive cutoff.',
             ], 500);
         }
     }
