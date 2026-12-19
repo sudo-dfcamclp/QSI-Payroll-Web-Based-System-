@@ -19,6 +19,9 @@ class PayrollEmployeeController extends Controller
         $validated = $request->validate([
             'client_id' => ['required', 'integer', 'min:1'],
             'period_id' => ['required', 'integer', 'min:1'],
+            'search' => ['nullable', 'string', 'max:100'],
+            'page' => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
         // 1. Find client.
@@ -60,7 +63,11 @@ class PayrollEmployeeController extends Controller
         }
 
         // 3. Eligibility + Pending / Done rules live in one place.
-        $result = $this->cutoffEmployees->classify($client, $period);
+        $result = $this->cutoffEmployees->classify($client, $period, [
+            'search' => trim((string) ($validated['search'] ?? '')),
+            'page' => (int) ($validated['page'] ?? 1),
+            'per_page' => (int) ($validated['per_page'] ?? 50),
+        ]);
 
         $pending = $result['pending']->values();
         $done = $result['done']->values();
@@ -73,6 +80,7 @@ class PayrollEmployeeController extends Controller
             'pending_count' => $pending->count(),
             'done_count' => $done->count(),
             'total_count' => $pending->count() + $done->count(),
+            'pagination' => $result['pagination'] ?? null,
             'period_status' => (int) $period->status,
             'is_closed' => $period->isClosed(),
         ]);

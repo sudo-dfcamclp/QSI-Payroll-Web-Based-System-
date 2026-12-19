@@ -5,14 +5,8 @@ export function createEmployeeList({
     formHelpers, previewRenderer, cutoffControls, getDeductions,
     refreshActionButtons,
 }) {
-    function filterEmployees(input, list) {
-        if (!input || !list) return;
-        const query = input.value.trim().toLowerCase();
-        list.querySelectorAll('[data-employee-name]').forEach(item => {
-            const employeeName = (item.dataset.employeeName || '').toLowerCase();
-            item.classList.toggle('hidden', !employeeName.includes(query));
-        });
-    }
+    let currentSearch = '';
+    let currentPage = 1;
 
     function renderEmployee(employee, list, status) {
         const button = document.createElement('button');
@@ -59,8 +53,6 @@ export function createEmployeeList({
             view.dataset.selectedPayrollStatus = status;
 
             formHelpers.setPayrollStatusBadge(status);
-
-            // ✅ May napili nang employee → i-enable ang Save Payroll
             refreshActionButtons();
 
             if (get('payrollSidebarEmployee')) get('payrollSidebarEmployee').textContent = name || 'Unnamed employee';
@@ -110,7 +102,57 @@ export function createEmployeeList({
         employees.forEach(employee => renderEmployee(employee, list, status));
     }
 
-    async function loadEmployees() {
+    function renderPagination(pagination, search, currentPage) {
+        const containers = [
+            get('payrollEmployeePagination'),
+            get('payrollEmployeePaginationDone'),
+        ].filter(Boolean);
+
+        if (!containers.length) return;
+
+        const total = Number(pagination.total || 0);
+        const lastPage = Number(pagination.last_page || 1);
+        const from = Number(pagination.from || 0);
+        const to = Number(pagination.to || 0);
+
+        if (!total) {
+            containers.forEach(container => { container.innerHTML = ''; });
+            return;
+        }
+
+        const html = `
+            <div class="flex items-center justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
+                <div>Showing ${from}-${to} of ${total}</div>
+                <div class="flex items-center gap-1">
+                    <button type="button" data-emp-page="${currentPage - 1}" ${currentPage <= 1 ? 'disabled' : ''} class="payroll-emp-page w-8 h-8 flex items-center justify-center rounded-lg border border-gray-200 dark:border-gray-600 ${currentPage <= 1 ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-600'}">
+                        <i class="fa-solid fa-chevron-left text-xs"></i>
+                    </button>
+                    <span>Page ${currentPage} of ${lastPage}</span>
+                    <button type="button" data-emp-page="${currentPage + 1}" ${currentPage >= lastPage ? 'disabled' : ''} class="payroll-emp-page w-8 h-8 flex items-center justify-center rounded-lg border border-gray-200 dark:border-gray-600 ${currentPage >= lastPage ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-600'}">
+                        <i class="fa-solid fa-chevron-right text-xs"></i>
+                    </button>
+                </div>
+            </div>
+        `;
+
+        containers.forEach(container => {
+            container.innerHTML = html;
+
+            container.querySelectorAll('.payroll-emp-page').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (btn.disabled) return;
+                    const page = Number(btn.dataset.empPage);
+                    if (!page || page < 1 || page > lastPage || page === currentPage) return;
+                    loadEmployees({ search, page });
+                });
+            });
+        });
+    }
+
+    async function loadEmployees({ search = '', page = 1 } = {}) {
+        currentSearch = search;
+        currentPage = page;
+
         const pendingList = get('payrollPendingEmployees');
         const doneList = get('payrollDoneEmployees');
         const pendingCount = get('payrollPendingCount');
@@ -129,11 +171,7 @@ export function createEmployeeList({
             return;
         }
 
-        const requestKey = `${clientId}:${periodId}`;
-        if (view.dataset.employeesLoaded === 'true' && view.dataset.employeeRequestKey === requestKey) {
-            refreshActionButtons();
-            return;
-        }
+        const requestKey = `${clientId}:${periodId}:${search}:${page}`;
 
         view.dataset.employeesLoaded = 'false';
         view.dataset.employeeRequestKey = requestKey;
@@ -154,7 +192,6 @@ export function createEmployeeList({
         if (pendingCount) pendingCount.textContent = '0';
         if (doneCount) doneCount.textContent = '0';
 
-        // Habang naglo-load, i-disable muna ang Mark as Done
         const loadingButton = get('payrollCloseCutoffButton');
         if (loadingButton && view.dataset.cutoffClosed !== 'true') {
             loadingButton.disabled = true;
@@ -168,6 +205,9 @@ export function createEmployeeList({
             const url = new URL(employeesUrl, window.location.origin);
             url.searchParams.set('client_id', clientId);
             url.searchParams.set('period_id', periodId);
+            if (search) url.searchParams.set('search', search);
+            url.searchParams.set('page', String(page));
+            url.searchParams.set('per_page', '50');
 
             const response = await fetch(url.toString(), {
                 headers: { Accept: 'application/json' },
@@ -186,10 +226,8 @@ export function createEmployeeList({
             if (pendingCount) pendingCount.textContent = String(result.pending_count ?? result.pending.length);
             if (doneCount) doneCount.textContent = String(result.done_count ?? result.done.length);
 
-            // ✅ Bilang ng Done payroll — basehan ng Generate Report / Payslip buttons
             view.dataset.doneCount = String(result.done_count ?? result.done.length);
 
-            // ✅ I-update ang Mark as Done button, status badge, lock ng form, at action buttons
             cutoffControls.updateCutoffControls({
                 isClosed: Boolean(result.is_closed),
                 pendingCount: Number(result.pending_count ?? result.pending.length),
@@ -199,8 +237,7 @@ export function createEmployeeList({
             renderList(result.pending, pendingList, 'pending', 'No pending employees for this cutoff.');
             renderList(result.done, doneList, 'done', 'No completed payroll records for this cutoff.');
 
-            filterEmployees(get('payrollEmployeeSearch'), pendingList);
-            filterEmployees(get('payrollDoneSearch'), doneList);
+            renderPagination(result.pagination || {}, search, page);
 
             view.dataset.employeesLoaded = 'true';
             refreshActionButtons();
@@ -223,7 +260,6 @@ export function createEmployeeList({
                 formHelpers.setPayrollStatusBadge('pending');
             }
 
-            // ✅ Final na state ng buttons pagkatapos ng restore/reset ng napiling employee
             refreshActionButtons();
         } catch (error) {
             if (view.dataset.employeeRequestKey !== requestKey) return;
@@ -245,6 +281,7 @@ export function createEmployeeList({
         loadEmployees,
         renderEmployee,
         renderList,
-        filterEmployees,
+        getCurrentSearch: () => currentSearch,
+        getCurrentPage: () => currentPage,
     };
 }

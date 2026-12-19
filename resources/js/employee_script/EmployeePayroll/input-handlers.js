@@ -1,5 +1,5 @@
 // input-handlers.js
-export function createInputHandlers({ panel, view, get, formHelpers, reportHandlers, ctx }) {
+export function createInputHandlers({ panel, view, get, formHelpers, reportHandlers, ctx, employeeList }) {
     function attachInputHandlers() {
         panel.addEventListener('input', event => {
             const target = event.target;
@@ -79,24 +79,23 @@ export function createInputHandlers({ panel, view, get, formHelpers, reportHandl
     }
 
     function attachSearchHandlers() {
+        let searchTimer = null;
+
+        const dispatchSearch = (query) => {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(() => {
+                if (employeeList && typeof employeeList.loadEmployees === 'function') {
+                    employeeList.loadEmployees({ search: query.trim(), page: 1 });
+                }
+            }, 300);
+        };
+
         get('payrollEmployeeSearch')?.addEventListener('input', event => {
-            const list = get('payrollPendingEmployees');
-            if (!list) return;
-            const query = event.target.value.trim().toLowerCase();
-            list.querySelectorAll('[data-employee-name]').forEach(item => {
-                const employeeName = (item.dataset.employeeName || '').toLowerCase();
-                item.classList.toggle('hidden', !employeeName.includes(query));
-            });
+            dispatchSearch(event.target.value);
         });
 
         get('payrollDoneSearch')?.addEventListener('input', event => {
-            const list = get('payrollDoneEmployees');
-            if (!list) return;
-            const query = event.target.value.trim().toLowerCase();
-            list.querySelectorAll('[data-employee-name]').forEach(item => {
-                const employeeName = (item.dataset.employeeName || '').toLowerCase();
-                item.classList.toggle('hidden', !employeeName.includes(query));
-            });
+            dispatchSearch(event.target.value);
         });
     }
 

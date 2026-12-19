@@ -59,7 +59,6 @@ export function initializePayrollForm(ctx, options = {}) {
 
     const getDeductions = () => otherDeductionManager?.getDeductions() || [];
 
-    // 1. Form helpers
     const formHelpers = createFormHelpers({
         panel, view, get,
         clientId, periodId, formStateKey,
@@ -68,22 +67,17 @@ export function initializePayrollForm(ctx, options = {}) {
         getOtherDeductionManager: () => otherDeductionManager,
     });
 
-    // 2. Preview renderer
     const previewRenderer = createPreviewRenderer({ panel, view, get });
 
-    // 3. Action buttons (Save / Generate Report / Generate Payslip)
     const { refreshActionButtons } = createActionButtons({ view, get });
 
-    // 4. Permission UI (lazy getComputation)
     const permissionUI = createPermissionUI({
         panel, view, get,
         getComputation: () => computation,
     });
 
-    // 5. Report handlers
     const reportHandlers = createReportHandlers({ panel, view, get, ctx });
 
-    // 6. Cutoff controls (lazy getComputation)
     const cutoffControls = createCutoffControls({
         panel, view, get, ctx,
         getComputation: () => computation,
@@ -91,27 +85,23 @@ export function initializePayrollForm(ctx, options = {}) {
         refreshActionButtons,
     });
 
-    // 7. Computation
     computation = createPayrollComputation({
         panel, view, get, getDeductions,
         persistState: formHelpers.persistState,
     });
 
-    // 8. Other deduction manager
     otherDeductionManager = createOtherDeductionManager({
         panel, get,
         persistState: formHelpers.persistState,
         scheduleComputation: delay => computation?.scheduleComputation(delay),
     });
 
-    // 9. Payroll retrieval
     payrollRetrieval = createPayrollRetrieval({
         panel, view, get,
         persistState: formHelpers.persistState,
         onSwitchStateChange: state => computation?.setSwitchState(state),
     });
 
-    // 10. Employee list
     const employeeList = createEmployeeList({
         panel, view, get, clientId, periodId,
         getComputation: () => computation,
@@ -124,10 +114,8 @@ export function initializePayrollForm(ctx, options = {}) {
         refreshActionButtons,
     });
 
-    // Restore state
     const savedState = formHelpers.restoreState();
 
-    // Apply permission UI
     permissionUI.applyPermissionUI();
 
     if (savedState?.switches) {
@@ -141,7 +129,6 @@ export function initializePayrollForm(ctx, options = {}) {
         computation.skipBackendSwitchesOnce();
     }
 
-    // Bind view listeners
     view.dataset.payrollComputedListener = 'true';
     formHelpers.bindViewListener('payroll:computed', event => {
         previewRenderer.renderPreviews(event.detail);
@@ -186,8 +173,10 @@ export function initializePayrollForm(ctx, options = {}) {
     if (!view.dataset.payrollFormInitialized) {
         view.dataset.payrollFormInitialized = 'true';
 
+        // ✅ Ipasa ang employeeList sa inputHandlers
         const inputHandlers = createInputHandlers({
             panel, view, get, formHelpers, reportHandlers, ctx,
+            employeeList,
         });
         inputHandlers.attachInputHandlers();
         inputHandlers.attachExpandCollapseHandlers();
@@ -195,7 +184,6 @@ export function initializePayrollForm(ctx, options = {}) {
         inputHandlers.attachSearchHandlers();
     }
 
-    // Save button
     const saveButton = get('payrollSaveButton');
     if (saveButton) {
         saveButton.onclick = async () => {
@@ -204,13 +192,11 @@ export function initializePayrollForm(ctx, options = {}) {
         };
     }
 
-    // Cutoff button
     const cutoffButton = get('payrollCloseCutoffButton');
     if (cutoffButton) {
         cutoffButton.onclick = cutoffControls.handleCutoffButtonClick;
     }
 
-    // Activate tab, refresh buttons, load employees, clamp, sync
     formHelpers.activatePayrollTab(savedState?.activeTab === 'done' ? doneTab : pendingTab);
     refreshActionButtons();
     employeeList.loadEmployees();

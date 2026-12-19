@@ -443,6 +443,7 @@
                     <div id="payrollPendingEmployees" class="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100 dark:scrollbar-thumb-gray-600 dark:scrollbar-track-gray-800">
                         <div class="py-8 text-center text-xs text-gray-400">No employees loaded</div>
                     </div>
+                    <div id="payrollEmployeePagination" class="mt-3 shrink-0"></div>
                 </div>
                 <div id="payrollDonePanel" role="tabpanel" aria-labelledby="payrollDoneTab" class="hidden min-h-0 flex-1 flex-col">
                     <div class="relative mb-3 shrink-0">
@@ -452,6 +453,8 @@
                     <div id="payrollDoneEmployees" class="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100 dark:scrollbar-thumb-gray-600 dark:scrollbar-track-gray-800">
                         <div class="py-8 text-center text-xs text-gray-400">No completed payroll</div>
                     </div>
+                    <div id="payrollEmployeePaginationDone" class="mt-3 shrink-0"></div>
+                </div>
                 </div>
             </section>
         </aside>

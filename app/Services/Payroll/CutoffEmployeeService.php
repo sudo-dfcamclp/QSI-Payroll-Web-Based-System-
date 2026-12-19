@@ -15,14 +15,40 @@ use Illuminate\Support\Collection;
  * Ginagamit ng:
  *  - PayrollEmployeeController (employee list sa UI)
  *  - PayrollCutoffController::updateStatus (close check)
+ *  - PayrollCutoffController::archive (archive check)
  */
 class CutoffEmployeeService
 {
     /**
-     * @return array{pending: Collection, done: Collection}
+     * @param ClientMaster $client
+     * @param PayrollPeriod $period
+     * @param array $options {
+     *     search?: string,
+     *     page?: int,
+     *     per_page?: int
+     * }
+     * @return array{
+     *     pending: Collection,
+     *     done: Collection,
+     *     pagination: array{
+     *         current_page: int,
+     *         last_page: int,
+     *         per_page: int,
+     *         total: int,
+     *         from: int,
+     *         to: int
+     *     }
+     * }
      */
-    public function classify(ClientMaster $client, PayrollPeriod $period): array
-    {
+    public function classify(
+        ClientMaster $client,
+        PayrollPeriod $period,
+        array $options = []
+    ): array {
+        $search = trim((string) ($options['search'] ?? ''));
+        $page = max(1, (int) ($options['page'] ?? 1));
+        $perPage = max(1, min(100, (int) ($options['per_page'] ?? 50)));
+
         $hasLegacy = trim((string) ($client->legacy_client_id ?? '')) !== '';
 
         /*
@@ -66,12 +92,9 @@ class CutoffEmployeeService
         }
 
         /*
-         * Eligible employees:
-         * - belongs to client (including legacy)
-         * - employment_status not NULL, not T/W/X/Y/Z
-         * - has active basic rate (employee_status = 1)
+         * Eligible employees query.
          */
-        $employees = EmployeeMaster::query()
+        $employeesQuery = EmployeeMaster::query()
             ->where(function ($q) use ($client, $hasLegacy) {
                 $q->where('employee_master.client_id', $client->client_id);
 
@@ -89,7 +112,36 @@ class CutoffEmployeeService
             )
             ->whereHas('basicRates', function ($q) {
                 $q->where('employee_basic_rate.employee_status', 1);
-            })
+            });
+
+        /*
+         * ✅ Tokenized search sa database.
+         * Bawat token ay dapat tumugma sa last_name, first_name,
+         * middle_name, o employee_num.
+         */
+        if ($search !== '') {
+            $tokens = preg_split('/\s+/', $search, -1, PREG_SPLIT_NO_EMPTY);
+
+            foreach ($tokens as $token) {
+                $employeesQuery->where(function ($q) use ($token) {
+                    $like = '%' . $token . '%';
+                    $q->where('employee_master.last_name', 'like', $like)
+                      ->orWhere('employee_master.first_name', 'like', $like)
+                      ->orWhere('employee_master.middle_name', 'like', $like)
+                      ->orWhere('employee_master.employee_num', 'like', $like);
+                });
+            }
+        }
+
+        /*
+         * ✅ Total count bago i-paginate.
+         */
+        $totalCount = (clone $employeesQuery)->count();
+
+        /*
+         * ✅ Paginated employees.
+         */
+        $employees = $employeesQuery
             ->select([
                 'employee_master.emp_id',
                 'employee_master.client_id',
@@ -110,6 +162,8 @@ class CutoffEmployeeService
             ])
             ->orderBy('employee_master.last_name')
             ->orderBy('employee_master.first_name')
+            ->skip(($page - 1) * $perPage)
+            ->take($perPage)
             ->get();
 
         $pending = collect();
@@ -143,6 +197,17 @@ class CutoffEmployeeService
             }
         }
 
-        return ['pending' => $pending, 'done' => $done];
+        return [
+            'pending' => $pending,
+            'done' => $done,
+            'pagination' => [
+                'current_page' => $page,
+                'last_page' => (int) ceil($totalCount / $perPage),
+                'per_page' => $perPage,
+                'total' => $totalCount,
+                'from' => $totalCount ? (($page - 1) * $perPage) + 1 : 0,
+                'to' => $totalCount ? min($page * $perPage, $totalCount) : 0,
+            ],
+        ];
     }
 }
