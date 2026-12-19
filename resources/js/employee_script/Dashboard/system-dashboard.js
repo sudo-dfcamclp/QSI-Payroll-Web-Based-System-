@@ -15,7 +15,7 @@ const API = {
 
 let refreshInterval = null;
 let isLoading = false;
-let headerInitialized = false; // ✅ Header (profile pic, name, role) renders once
+let headerInitialized = false;
 const REFRESH_INTERVAL_MS = 10000;
 
 // =========================================================
@@ -28,7 +28,7 @@ export function initSystemDashboard() {
 
     document.getElementById('systemRefreshBtn')?.addEventListener('click', () => {
         if (!isLoading) {
-            headerInitialized = false; // ✅ Force header refresh on manual click
+            headerInitialized = false;
             loadSystemDashboard();
         }
     });
@@ -39,7 +39,7 @@ export function initSystemDashboard() {
         if (document.hidden) {
             stopAutoRefresh();
         } else {
-            headerInitialized = false; // ✅ Refresh header when returning to tab
+            headerInitialized = false;
             loadSystemDashboard();
             startAutoRefresh();
         }
@@ -84,7 +84,6 @@ async function loadSystemDashboard() {
 
         renderSystemDashboard(data);
 
-        // ✅ Header update — only once (initial load, manual refresh, tab return)
         if (!headerInitialized) {
             updateCentralizedHeader(data);
             headerInitialized = true;
@@ -205,6 +204,52 @@ function buildDiffHtml(log) {
 }
 
 /**
+ * ✅ Build collapsible diff — naka-collapse by default — may "Show changes (N)" summary
+ */
+function buildCollapsibleDiff(log) {
+    if (log.action !== 'updated') {
+        return '';
+    }
+
+    const oldValues = log.old_values || {};
+    const newValues = log.new_values || {};
+
+    const changedKeys = Object.keys(newValues).filter(
+        key => oldValues[key] !== newValues[key] && newValues[key] !== undefined
+    );
+
+    if (!changedKeys.length) {
+        return '';
+    }
+
+    const rows = changedKeys.map(key => {
+        const oldVal = formatDiffValue(oldValues[key]);
+        const newVal = formatDiffValue(newValues[key]);
+
+        return `
+            <div class="flex items-start gap-2 py-0.5">
+                <span class="font-semibold text-gray-600 dark:text-gray-300 min-w-[140px]">${escapeHtml(key)}:</span>
+                <span class="text-red-600 dark:text-red-400 line-through">${escapeHtml(oldVal)}</span>
+                <span class="text-gray-400 dark:text-gray-500">→</span>
+                <span class="text-green-600 dark:text-green-400">${escapeHtml(newVal)}</span>
+            </div>
+        `;
+    }).join('');
+
+    return `
+        <details class="mt-2 group">
+            <summary class="text-xs text-blue-600 dark:text-blue-400 cursor-pointer hover:underline select-none list-none flex items-center gap-1">
+                <i class="fa-solid fa-chevron-right text-[10px] transition-transform group-open:rotate-90"></i>
+                <span>Show changes (${changedKeys.length})</span>
+            </summary>
+            <div class="mt-1 pl-4 border-l-2 border-blue-300 dark:border-blue-600 space-y-0.5">
+                ${rows}
+            </div>
+        </details>
+    `;
+}
+
+/**
  * ✅ Format a diff value — handle null, arrays, objects, booleans
  */
 function formatDiffValue(value) {
@@ -224,7 +269,7 @@ function formatDiffValue(value) {
 }
 
 // =========================================================
-// ✅ AUDIT LOGS — DASHBOARD (6 lang)
+// ✅ AUDIT LOGS — DASHBOARD (6 lang) — collapsible diff
 // =========================================================
 
 function renderAuditLogs(logs) {
@@ -240,27 +285,31 @@ function renderAuditLogs(logs) {
         return;
     }
 
-    container.innerHTML = logs.map(log => {
-        const isError = log.action === 'error' || log.action === 'deleted';
-        const actionLabel = (log.action || '').toUpperCase();
-        const diffHtml = buildDiffHtml(log);
+    container.innerHTML = `
+        <div class="space-y-2 max-h-[400px] overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100 dark:scrollbar-thumb-gray-600 dark:scrollbar-track-gray-800">
+            ${logs.map(log => {
+                const isError = log.action === 'error' || log.action === 'deleted';
+                const actionLabel = (log.action || '').toUpperCase();
+                const diffHtml = buildCollapsibleDiff(log);
 
-        return `
-            <div class="p-3 rounded-lg ${isError ? 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 border-red-200 dark:border-red-900/50' : 'bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-600'} border">
-                <div class="flex items-start justify-between gap-2">
-                    <div class="flex-1">
-                        <div>
-                            <span class="${isError ? 'text-red-600' : 'text-green-600'} font-bold">[${escapeHtml(actionLabel)}]</span>
-                            ${escapeHtml(log.description || `${log.model || 'System'} — ${log.action}`)}
-                            ${log.user_name ? `<span class="text-gray-400 dark:text-gray-500 ml-2">by ${escapeHtml(log.user_name)}</span>` : ''}
+                return `
+                    <div class="p-3 rounded-lg ${isError ? 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 border-red-200 dark:border-red-900/50' : 'bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-600'} border">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="flex-1 min-w-0">
+                                <div>
+                                    <span class="${isError ? 'text-red-600' : 'text-green-600'} font-bold">[${escapeHtml(actionLabel)}]</span>
+                                    ${escapeHtml(log.description || `${log.model || 'System'} — ${log.action}`)}
+                                    ${log.user_name ? `<span class="text-gray-400 dark:text-gray-500 ml-2">by ${escapeHtml(log.user_name)}</span>` : ''}
+                                </div>
+                                ${diffHtml}
+                            </div>
+                            <span class="text-xs text-gray-400 whitespace-nowrap">${escapeHtml(log.created_at_human || '')}</span>
                         </div>
-                        ${diffHtml}
                     </div>
-                    <span class="text-xs text-gray-400 whitespace-nowrap">${escapeHtml(log.created_at_human || '')}</span>
-                </div>
-            </div>
-        `;
-    }).join('');
+                `;
+            }).join('')}
+        </div>
+    `;
 }
 
 function renderAuditLogsError() {
@@ -285,30 +334,30 @@ async function openAuditLogsModal() {
         color: isDark ? '#f3f4f6' : '#1f2937',
     };
 
-Swal.fire({
-    title: 'System Audit Logs',
-    html: `
-        <div id="auditModalContainer" class="text-left">
-            <div class="flex justify-center py-8">
-                <i class="fa-solid fa-spinner fa-spin text-2xl text-blue-600"></i>
+    Swal.fire({
+        title: 'System Audit Logs',
+        html: `
+            <div id="auditModalContainer" class="text-left">
+                <div class="flex justify-center py-8">
+                    <i class="fa-solid fa-spinner fa-spin text-2xl text-blue-600"></i>
+                </div>
             </div>
-        </div>
-    `,
-    width: 800,
-    showCancelButton: true,
-    confirmButtonText: 'Refresh',
-    cancelButtonText: 'Close',
-    confirmButtonColor: '#3b82f6',
-    cancelButtonColor: '#6b7280',
-    ...theme,
-    didOpen: () => {
-        loadAuditLogsModal(1);
-    },
-    preConfirm: () => {
-        loadAuditLogsModal(1);
-        return false;
-    },
-});
+        `,
+        width: 800,
+        showCancelButton: true,
+        confirmButtonText: 'Refresh',
+        cancelButtonText: 'Close',
+        confirmButtonColor: '#3b82f6',
+        cancelButtonColor: '#6b7280',
+        ...theme,
+        didOpen: () => {
+            loadAuditLogsModal(1);
+        },
+        preConfirm: () => {
+            loadAuditLogsModal(1);
+            return false;
+        },
+    });
 }
 
 let auditModalListenerAttached = false;
@@ -381,12 +430,12 @@ function renderAuditLogsModal(data) {
     const logsHtml = logs.map(log => {
         const isError = log.action === 'error' || log.action === 'deleted';
         const actionLabel = (log.action || '').toUpperCase();
-        const diffHtml = buildDiffHtml(log);
+        const diffHtml = buildCollapsibleDiff(log);
 
         return `
             <div class="p-3 rounded-lg ${isError ? 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 border-red-200 dark:border-red-900/50' : 'bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-600'} border text-xs font-mono">
                 <div class="flex items-start justify-between gap-2">
-                    <div class="flex-1">
+                    <div class="flex-1 min-w-0">
                         <div>
                             <span class="${isError ? 'text-red-600' : 'text-green-600'} font-bold">[${escapeHtml(actionLabel)}]</span>
                             ${escapeHtml(log.description || `${log.model || 'System'} — ${log.action}`)}
