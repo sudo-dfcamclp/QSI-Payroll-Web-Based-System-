@@ -43,9 +43,10 @@ class PayrollComputationService {
             'deduct_pagibig' => array_key_exists('deduct_pagibig', $data['inputs'] ?? []) ? $this->toBool($data['inputs']['deduct_pagibig']) : null,
             'deduct_philhealth' => array_key_exists('deduct_philhealth', $data['inputs'] ?? []) ? $this->toBool($data['inputs']['deduct_philhealth']) : null,
             'deduct_tax' => array_key_exists('deduct_tax', $data['inputs'] ?? []) ? $this->toBool($data['inputs']['deduct_tax']) : null,
+            'deduct_cover_up' => array_key_exists('deduct_cover_up', $data['inputs'] ?? []) ? $this->toBool($data['inputs']['deduct_cover_up']) : null,
         ];
 
-        if ($switches['deduct_sss'] === null || $switches['deduct_pagibig'] === null || $switches['deduct_philhealth'] === null || $switches['deduct_tax'] === null) {
+        if ($switches['deduct_sss'] === null || $switches['deduct_pagibig'] === null || $switches['deduct_philhealth'] === null || $switches['deduct_tax'] === null || $switches['deduct_cover_up'] === null) {
             $dbSettings = DB::table('employee_payroll_settings')
                 ->where('emp_id', $employee->emp_id)
                 ->where('period_id', $period->period_id)
@@ -57,11 +58,13 @@ class PayrollComputationService {
                 $switches['deduct_pagibig'] = $switches['deduct_pagibig'] ?? (bool) $dbSettings->deduct_pagibig;
                 $switches['deduct_philhealth'] = $switches['deduct_philhealth'] ?? (bool) $dbSettings->deduct_philhealth;
                 $switches['deduct_tax'] = $switches['deduct_tax'] ?? (bool) ($dbSettings->deduct_tax ?? true);
+                $switches['deduct_cover_up'] = $switches['deduct_cover_up'] ?? (bool) ($dbSettings->deduct_cover_up ?? false);
             } else {
                 $switches['deduct_sss'] = $switches['deduct_sss'] ?? true;
                 $switches['deduct_pagibig'] = $switches['deduct_pagibig'] ?? true;
                 $switches['deduct_philhealth'] = $switches['deduct_philhealth'] ?? true;
                 $switches['deduct_tax'] = $switches['deduct_tax'] ?? true;
+                $switches['deduct_cover_up'] = $switches['deduct_cover_up'] ?? false;
             }
         }
 
@@ -69,6 +72,7 @@ class PayrollComputationService {
         $inputs['deduct_pagibig'] = $switches['deduct_pagibig'];
         $inputs['deduct_philhealth'] = $switches['deduct_philhealth'];
         $inputs['deduct_tax'] = $switches['deduct_tax'];
+        $inputs['deduct_cover_up'] = $switches['deduct_cover_up'];
 
         $e = $this->earnings->compute($inputs, $rate, $config, $ctx);
 
@@ -79,7 +83,6 @@ class PayrollComputationService {
             }
         }
 
-        // ⬇️ CHANGED: pass absent_deduction and tardy_deduction
         $deductions = $this->deductions->compute(
             $rate,
             $config,
@@ -92,16 +95,12 @@ class PayrollComputationService {
             $e['absent_deduction'],
             $e['tardy_deduction']
         );
-        // ⬆️ END CHANGE
 
         $taxableIncome = $e['gross_pay'];
         if (!empty($config->exclude_sss_pagibig_from_tax)) {
             $taxableIncome -= ($deductions['sss_ee'] + $deductions['pagibig_ee'] + $deductions['philhealth_ee']);
         }
 
-        // Withholding tax:
-        //  - CHECKED   -> auto-compute mula sa tax_config (TaxService)
-        //  - UNCHECKED -> manual encode (inputs.wtax, default 0)
         if ($inputs['deduct_tax'] === false) {
             $tax = [
                 'amount' => $this->money($inputs['wtax']),
@@ -116,8 +115,6 @@ class PayrollComputationService {
             );
         }
 
-        // ⬇️ CHANGED: kunin ang existing payroll_id para maibalik (virtual) sa balance
-        // ang nabawas na ng payroll na ito. Tama ang preview sa Done / Reopened na payroll.
         $existingPayrollId = EmployeePayroll::query()
             ->where('client_id', $employee->client_id)
             ->where('period_id', $period->period_id)
@@ -131,7 +128,6 @@ class PayrollComputationService {
             $period->end_date->toDateString(),
             $existingPayrollId ? (int) $existingPayrollId : null
         );
-        // ⬆️ END CHANGE
 
         $otherDeductionResult = $this->mergeOtherDeductions($databaseDeductions, $inputs['other_deductions']);
 
@@ -163,7 +159,6 @@ class PayrollComputationService {
                 'excess_sun_legal_ot_pay' => $e['premium']['excess_sun_legal'], 'excess_legal_hol_ot_pay' => $e['premium']['excess_legal_hol'],
                 'excess_sun_special_ot_pay' => $e['premium']['excess_sun_special'], 'ot_without_premium_pay' => $e['premium']['ot_no_premium'],
 
-                // Night differential / premium combinations (8)
                 'leg_hol_nd_pay' => $e['nd_combos']['lh_nd'],
                 'sp_hol_nd_pay' => $e['nd_combos']['sh_nd'],
                 'rest_day_nd_ot_pay' => $e['nd_combos']['wdo_nd_ot'],
@@ -178,9 +173,11 @@ class PayrollComputationService {
                 'transpo_allow' => $this->money($inputs['transpo_allow']), 'salary_adjustment' => $this->money($inputs['salary_adj']),
                 'incentive_pay' => $this->money($inputs['incentive_pay']),
 
-                // ✅ SIL and Commission (encode only, no formula)
+                // ✅ SIL, Commission, Cover Up
                 'sil_pay' => $e['sil_pay'],
                 'commission_pay' => $e['commission_pay'],
+                'cover_up_pay' => $e['cover_up_pay'],
+                'cover_up_enabled' => $e['cover_up_enabled'],
 
                 'thirteenth_month_pay' => $e['thirteenth_month_pay']
             ],
@@ -205,10 +202,9 @@ class PayrollComputationService {
         ];
     }
 
-    // Array ang tinatanggap para tugma sa OtherDeductionService
     private function mergeOtherDeductions(array $databaseDeductions, array $manualDeductions): array
     {
-        $databaseDeductions = collect($databaseDeductions); // convert to collection
+        $databaseDeductions = collect($databaseDeductions);
 
         $databaseById = $databaseDeductions->keyBy('id');
         $editedIds = [];
@@ -234,8 +230,6 @@ class PayrollComputationService {
                 $editedIds[$deductionId] = true;
                 $databaseDeduction = $databaseById->get($deductionId);
 
-                // ⬇️ CHANGED: i-cap sa min(balance, payment) para tugma sa
-                // validation ng OtherDeductionService::applyBalancesAfterPayrollSaved
                 $balance = round((float) $databaseDeduction->balance, 2);
                 $payment = round((float) $databaseDeduction->payment, 2);
                 $limit = min($balance, $payment);
@@ -243,7 +237,6 @@ class PayrollComputationService {
                 if ($amount > $limit) {
                     throw ValidationException::withMessages(["inputs.other_deductions.{$index}.amount" => "Deduction amount exceeds the allowed payment or remaining balance for deduction ID {$deductionId}."]);
                 }
-                // ⬆️ END CHANGE
 
                 $databaseDeduction->amount = $this->money($amount);
                 $databaseDetails[] = $databaseDeduction;
@@ -283,26 +276,24 @@ class PayrollComputationService {
             'excess_sp_hol_ot_hrs', 'leg_hol_hrs', 'leg_hol_ot_hrs', 'excess_leg_hol_ot_hrs',
             'excess_sun_leg_ot_hrs', 'excess_sun_sp_ot_hrs', 'ot_no_prem_hrs',
 
-            // Night differential / premium combinations (8)
-            'leg_hol_nd_hrs',          // LH ND
-            'sp_hol_nd_hrs',           // SH ND
-            'rest_day_nd_ot_hrs',      // WDO ND OT
-            'rest_day_nd_hrs',         // WDO ND
-            'nd_ot_hrs',               // ND OT
-            'sp_hol_rest_day_nd_hrs',  // SH WDO ND
-            'leg_hol_rest_day_nd_hrs', // LH WDO ND
-            'sp_hol_nd_ot_hrs',        // SH NDOT
+            'leg_hol_nd_hrs',
+            'sp_hol_nd_hrs',
+            'rest_day_nd_ot_hrs',
+            'rest_day_nd_hrs',
+            'nd_ot_hrs',
+            'sp_hol_rest_day_nd_hrs',
+            'leg_hol_rest_day_nd_hrs',
+            'sp_hol_nd_ot_hrs',
 
             'tardy_hrs', 'salary_adj', 'incentive_pay',
             'thirteenth_month_pay', 'allowance', 'load_allow', 'meal_allow',
             'transpo_allow', 'over_under_pay', 'sss_ee', 'sss_er', 'pagibig_ee', 'pagibig_er',
             'philhealth_ee', 'philhealth_er',
 
-            // Manual withholding tax (gamit lang kapag naka-uncheck ang Tax switch)
             'wtax',
 
-            // ✅ SIL and Commission (encode only)
-            'sil_pay', 'commission_pay',
+            // ✅ SIL, Commission, Cover Up
+            'sil_pay', 'commission_pay', 'cover_up_pay',
         ];
 
         $normalized = [];
@@ -314,7 +305,7 @@ class PayrollComputationService {
         $normalized['leg_hol_hrs'] = $this->num($inputs['leg_hol_hrs'] ?? $inputs['leg_hol_days'] ?? 0);
         $normalized['excess_sun_sp_ot_hrs'] = $this->num($inputs['excess_sun_sp_ot_hrs'] ?? $inputs['excess_sp_hol_ot_hrs'] ?? $normalized['excess_sun_sp_ot_hrs']);
 
-        foreach (['deduct_sss', 'deduct_pagibig', 'deduct_philhealth', 'deduct_tax'] as $switch) {
+        foreach (['deduct_sss', 'deduct_pagibig', 'deduct_philhealth', 'deduct_tax', 'deduct_cover_up'] as $switch) {
             $normalized[$switch] = array_key_exists($switch, $inputs) ? $this->toBool($inputs[$switch]) : null;
         }
 

@@ -5,17 +5,6 @@ use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
-    /**
-     * Create the employee_payroll table with snapshot columns.
-     * Generated from the supplied INFORMATION_SCHEMA exports.
-     *
-     * Snapshot columns (daily_rate_snapshot, hourly_rate_snapshot,
-     * monthly_rate_snapshot, employee_name_snapshot, tax_status_snapshot,
-     * sss_no_snapshot, philhealth_no_snapshot, pagibig_no_snapshot,
-     * tin_no_snapshot, account_no_snapshot) capture the employee's
-     * state at payroll time so historical payslips remain accurate
-     * even after rate or employee data changes.
-     */
     public function up(): void
     {
         DB::unprepared(<<<'SQL'
@@ -66,9 +55,7 @@ CREATE TABLE `employee_payroll` (
   `ot_no_prem_hrs` decimal(10,2) NULL DEFAULT 0.00,
   `ot_no_prem_pay` decimal(12,2) NULL DEFAULT 0.00,
 
-  -- ============================================================
   -- 8 Night Differential / Premium combos — COMPUTED PAY
-  -- ============================================================
   `leg_hol_nd_pay` decimal(12,2) NULL DEFAULT 0.00,
   `sp_hol_nd_pay` decimal(12,2) NULL DEFAULT 0.00,
   `rest_day_nd_pay` decimal(12,2) NULL DEFAULT 0.00,
@@ -88,6 +75,9 @@ CREATE TABLE `employee_payroll` (
 
   -- ✅ Commission — encode only, no formula
   `commission_pay` decimal(12,2) NULL DEFAULT 0.00,
+
+  -- ✅ Cover Up (CU) — auto daily_rate / hours_per_day
+  `cover_up_pay` decimal(12,2) NULL DEFAULT 0.00,
 
   `salary_adj` decimal(12,2) NULL DEFAULT 0.00,
   `incentive_pay` decimal(12,2) NULL DEFAULT 0.00,
@@ -125,6 +115,7 @@ CREATE TABLE `employee_payroll` (
   `deduct_meal` tinyint(1) NOT NULL DEFAULT 0,
   `deduct_vale` tinyint(1) NOT NULL DEFAULT 0,
   `deduct_tax` tinyint(1) NOT NULL DEFAULT 0,
+  `deduct_cover_up` tinyint(1) NOT NULL DEFAULT 0,
   `pay_flag_1` tinyint(1) NOT NULL DEFAULT 0,
   `pay_flag_2` tinyint(1) NOT NULL DEFAULT 0,
   `pay_text_1` varchar(255) NULL DEFAULT 'NULL',
@@ -147,9 +138,6 @@ CREATE TABLE `employee_payroll` (
 SQL);
     }
 
-    /**
-     * Drop the employee_payroll table when rolling back this migration.
-     */
     public function down(): void
     {
         DB::statement('DROP TABLE IF EXISTS `employee_payroll`');

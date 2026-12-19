@@ -95,11 +95,12 @@ class PayslipService
             ['seq' => 31, 'label' => 'LH/RD/ND',    'qty' => $payroll->leg_hol_rest_day_nd_hrs,  'amt' => $payroll->leg_hol_rest_day_nd_pay],
             ['seq' => 32, 'label' => 'SH/ND/OT',    'qty' => $payroll->sp_hol_nd_ot_hrs,         'amt' => $payroll->sp_hol_nd_ot_pay],
 
-            // SIL and Commission (encode only, walang qty)
+            // SIL, Commission, Cover Up (encode/auto, walang qty)
             ['seq' => 33, 'label' => 'SIL',          'qty' => null,                              'amt' => $payroll->sil_pay],
             ['seq' => 34, 'label' => 'Commission',   'qty' => null,                              'amt' => $payroll->commission_pay],
+            ['seq' => 35, 'label' => 'Cover Up (CU)', 'qty' => null,                             'amt' => $payroll->cover_up_pay],
 
-            ['seq' => 35, 'label' => 'Abs/Late',      'qty' => null,                         'amt' => -((float)$payroll->absent_ded + (float)$payroll->tardy_ded)],
+            ['seq' => 36, 'label' => 'Abs/Late',      'qty' => null,                         'amt' => -((float)$payroll->absent_ded + (float)$payroll->tardy_ded)],
         ];
 
         foreach ($map as $row) {

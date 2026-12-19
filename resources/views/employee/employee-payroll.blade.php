@@ -183,19 +183,41 @@
                                     [$inputId, $label, $type, $previewId, $previewKey] = $row;
                                     $tooltip = $row[5] ?? $label;
                                     $f = $fieldTypes[$type];
+                                    $isCoverUp = $inputId === 'payrollCoverUp';
                                 @endphp
-                                <div class="grid grid-cols-[minmax(0,1fr)_96px_112px] items-center gap-2">
-                                    <label for="{{ $inputId }}" title="{{ $tooltip }}" class="min-w-0 truncate text-sm text-gray-600 dark:text-gray-300">{{ $label }}</label>
 
-                                    <div class="relative min-w-0">
-                                        <input id="{{ $inputId }}" type="number" min="{{ $f['min'] }}" max="{{ $f['max'] }}" step="0.01" value="0"
-                                            class="{{ $f['class'] }} w-full min-w-0 rounded-lg border border-gray-200 bg-white py-2 text-right text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 {{ $f['prefix'] ? 'pl-6 pr-2' : 'pl-2 pr-9' }} [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none">
-                                        <span class="pointer-events-none absolute inset-y-0 flex items-center text-[10px] text-gray-400 dark:text-gray-500 {{ $f['prefix'] ? 'left-2' : 'right-2' }}">{{ $f['suffix'] }}</span>
+                                @if ($isCoverUp)
+                                    {{-- ✅ Cover Up (CU) — checkbox + read-only display --}}
+                                    <div class="grid grid-cols-[minmax(0,1fr)_96px_112px] items-center gap-2">
+                                        <label for="switchCoverUp" class="flex min-w-0 cursor-pointer items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+                                            <input type="checkbox" id="switchCoverUp" class="h-4 w-4 shrink-0 cursor-pointer rounded text-green-600" title="Check to include Cover Up (CU)">
+                                            <span class="truncate">Cover Up (CU)</span>
+                                        </label>
+
+                                        <div class="relative min-w-0">
+                                            <input id="payrollCoverUp" type="number" min="0" max="1000000" step="0.01" value="0" readonly disabled
+                                                class="payroll-money w-full min-w-0 rounded-lg border border-gray-200 bg-gray-100 py-2 pl-6 pr-2 text-right text-sm text-gray-400 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-500 cursor-not-allowed [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                                                title="Auto-computed: daily_rate / hours_per_day">
+                                            <span class="pointer-events-none absolute inset-y-0 left-2 flex items-center text-[10px] text-gray-400 dark:text-gray-500">₱</span>
+                                        </div>
+
+                                        <div id="{{ $previewId }}" data-preview-key="{{ $previewKey }}"
+                                            class="payroll-preview min-w-0 whitespace-nowrap rounded-lg border border-gray-200 bg-gray-50 px-2 py-2 text-right text-xs font-semibold text-gray-400 dark:border-gray-700 dark:bg-gray-900/40 dark:text-gray-500">₱0.00</div>
                                     </div>
+                                @else
+                                    <div class="grid grid-cols-[minmax(0,1fr)_96px_112px] items-center gap-2">
+                                        <label for="{{ $inputId }}" title="{{ $tooltip }}" class="min-w-0 truncate text-sm text-gray-600 dark:text-gray-300">{{ $label }}</label>
 
-                                    <div id="{{ $previewId }}" data-preview-key="{{ $previewKey }}"
-                                        class="payroll-preview min-w-0 whitespace-nowrap rounded-lg border border-gray-200 bg-gray-50 px-2 py-2 text-right text-xs font-semibold text-gray-400 dark:border-gray-700 dark:bg-gray-900/40 dark:text-gray-500">₱0.00</div>
-                                </div>
+                                        <div class="relative min-w-0">
+                                            <input id="{{ $inputId }}" type="number" min="{{ $f['min'] }}" max="{{ $f['max'] }}" step="0.01" value="0"
+                                                class="{{ $f['class'] }} w-full min-w-0 rounded-lg border border-gray-200 bg-white py-2 text-right text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 {{ $f['prefix'] ? 'pl-6 pr-2' : 'pl-2 pr-9' }} [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none">
+                                            <span class="pointer-events-none absolute inset-y-0 flex items-center text-[10px] text-gray-400 dark:text-gray-500 {{ $f['prefix'] ? 'left-2' : 'right-2' }}">{{ $f['suffix'] }}</span>
+                                        </div>
+
+                                        <div id="{{ $previewId }}" data-preview-key="{{ $previewKey }}"
+                                            class="payroll-preview min-w-0 whitespace-nowrap rounded-lg border border-gray-200 bg-gray-50 px-2 py-2 text-right text-xs font-semibold text-gray-400 dark:border-gray-700 dark:bg-gray-900/40 dark:text-gray-500">₱0.00</div>
+                                    </div>
+                                @endif
                             @endforeach
                         </div>
                     </div>

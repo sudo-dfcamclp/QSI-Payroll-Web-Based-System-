@@ -23,9 +23,7 @@ class EmployeePayroll extends Model
         'employee_num',
         'control_no',
 
-        // ============================================================
-        // SNAPSHOT — captured at payroll save time
-        // ============================================================
+        // SNAPSHOT
         'daily_rate_snapshot',
         'hourly_rate_snapshot',
         'monthly_rate_snapshot',
@@ -64,9 +62,7 @@ class EmployeePayroll extends Model
         'excess_sun_leg_ot_hrs',
         'excess_sun_leg_ot_pay',
 
-        // ============================================================
         // Night differential / premium combinations (hours + pay)
-        // ============================================================
         'leg_hol_nd_hrs',
         'leg_hol_nd_pay',
         'sp_hol_nd_hrs',
@@ -93,6 +89,7 @@ class EmployeePayroll extends Model
 
         'sil_pay',
         'commission_pay',
+        'cover_up_pay', // ✅ Cover Up (CU)
 
         'salary_adj',
         'incentive_pay',
@@ -127,6 +124,7 @@ class EmployeePayroll extends Model
         'deduct_meal',
         'deduct_vale',
         'deduct_tax',
+        'deduct_cover_up', // ✅ Cover Up switch
         'excess_sun_sp_hrs',
         'excess_sun_sp_pay',
         'pay_flag_1',
@@ -199,6 +197,7 @@ class EmployeePayroll extends Model
         'sl_pay' => 'decimal:2',
         'sil_pay' => 'decimal:2',
         'commission_pay' => 'decimal:2',
+        'cover_up_pay' => 'decimal:2', // ✅ Cover Up (CU)
 
         'salary_adj' => 'decimal:2',
         'incentive_pay' => 'decimal:2',
@@ -236,6 +235,7 @@ class EmployeePayroll extends Model
         'deduct_meal' => 'boolean',
         'deduct_vale' => 'boolean',
         'deduct_tax' => 'boolean',
+        'deduct_cover_up' => 'boolean', // ✅ Cover Up switch
 
         'pay_flag_1' => 'boolean',
         'pay_flag_2' => 'boolean',
@@ -244,75 +244,34 @@ class EmployeePayroll extends Model
         'entry_date' => 'datetime',
     ];
 
-    public function isPending(): bool
-    {
-        return $this->payroll_status === 'pending';
-    }
+    public function isPending(): bool { return $this->payroll_status === 'pending'; }
+    public function isDone(): bool { return $this->payroll_status === 'done'; }
+    public function isLegacy(): bool { return $this->payroll_status === null; }
 
-    public function isDone(): bool
-    {
-        return $this->payroll_status === 'done';
-    }
-
-    public function isLegacy(): bool
-    {
-        return $this->payroll_status === null;
-    }
-
-    public function scopePending($query)
-    {
-        return $query->where('payroll_status', 'pending');
-    }
-
-    public function scopeDone($query)
-    {
-        return $query->where('payroll_status', 'done');
-    }
-
-    public function scopeLegacy($query)
-    {
-        return $query->whereNull('payroll_status');
-    }
+    public function scopePending($query) { return $query->where('payroll_status', 'pending'); }
+    public function scopeDone($query) { return $query->where('payroll_status', 'done'); }
+    public function scopeLegacy($query) { return $query->whereNull('payroll_status'); }
 
     public function period(): BelongsTo
     {
-        return $this->belongsTo(
-            PayrollPeriod::class,
-            'period_id',
-            'period_id'
-        );
+        return $this->belongsTo(PayrollPeriod::class, 'period_id', 'period_id');
     }
 
     public function client(): BelongsTo
     {
-        return $this->belongsTo(
-            ClientMaster::class,
-            'client_id',
-            'client_id'
-        );
+        return $this->belongsTo(ClientMaster::class, 'client_id', 'client_id');
     }
 
     public function employee(): BelongsTo
     {
-        return $this->belongsTo(
-            EmployeeMaster::class,
-            'emp_id',
-            'emp_id'
-        );
+        return $this->belongsTo(EmployeeMaster::class, 'emp_id', 'emp_id');
     }
 
     public function deductionSnapshots(): HasMany
     {
-        return $this->hasMany(
-            EmployeePayrollDeduction::class,
-            'employee_payroll_id',
-            'payroll_id'
-        );
+        return $this->hasMany(EmployeePayrollDeduction::class, 'employee_payroll_id', 'payroll_id');
     }
 
-    /**
-     * ✅ Custom audit description
-     */
     protected static function auditDescription(string $action, $model): string
     {
         $name = $model->employee_name_snapshot ?? "Employee #{$model->emp_id}";

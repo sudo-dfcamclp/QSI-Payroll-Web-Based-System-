@@ -4,10 +4,6 @@ namespace App\Http\Controllers;
 
 class PayrollFormController extends Controller
 {
-    /**
-     * Payroll page — `employee.payroll` route.
-     * URL: /employee/employee-payroll
-     */
     public function index()
     {
         return view('employee.employee-payroll', [
@@ -16,10 +12,6 @@ class PayrollFormController extends Controller
         ]);
     }
 
-    /**
-     * Payroll transaction page — `payroll.transaction` route.
-     * URL: /employee/payroll-transaction
-     */
     public function transaction()
     {
         return view('employee.payroll-transaction', [
@@ -28,9 +20,6 @@ class PayrollFormController extends Controller
         ]);
     }
 
-    /**
-     * Field type configuration para sa earnings inputs.
-     */
     private function fieldTypes(): array
     {
         return [
@@ -41,11 +30,6 @@ class PayrollFormController extends Controller
         ];
     }
 
-    /**
-     * Earnings columns configuration (left + right column groups).
-     *
-     * Row format: [inputId, label, type, previewId, previewKey, tooltip?]
-     */
     private function earningsColumns(): array
     {
         return [
@@ -89,7 +73,7 @@ class PayrollFormController extends Controller
                 ],
             ],
 
-            // ───────────── RIGHT COLUMN (15 inputs) ─────────────
+            // ───────────── RIGHT COLUMN (16 inputs) ─────────────
             [
                 [
                     'title'    => 'Legal Holiday',
@@ -125,6 +109,7 @@ class PayrollFormController extends Controller
                         ['payrollThirteenthMonth', '13th Month Pay',         'money',  'preview13thMonth',  'thirteenth_month_pay'],
                         ['payrollCommission',      'Commission',             'money',  'previewCommission', 'commission_pay'],
                         ['payrollSil',             'SIL',                    'money',  'previewSil',        'sil_pay', 'SIL (Service Incentive Leave)'],
+                        ['payrollCoverUp',         'Cover Up (CU)',          'money',  'previewCoverUp',    'cover_up_pay', 'Cover Up (CU) — auto daily_rate / hours_per_day'],
                     ],
                 ],
             ],

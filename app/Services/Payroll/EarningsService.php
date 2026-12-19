@@ -4,22 +4,9 @@ namespace App\Services\Payroll;
 
 class EarningsService
 {
-    /** @var array<string, array{configured: float, used: float, defaulted: bool}> */
     private array $rateLog = [];
-
-    /** @var string[] */
     private array $warnings = [];
 
-    /**
-     * Night Differential / Premium combinations.
-     *
-     * key => [input key, client config column, multiply by night_differential_rate?, fallback config column]
-     *
-     * multiplyByNd = true  -> pay = hourly × config_rate × night_differential_rate × hrs
-     *                         (config rate ay pure multiplier, hal. 2.00 = 200%, 1.30 = 130%)
-     * multiplyByNd = false -> pay = hourly × config_rate × hrs
-     *                         (config rate ay kasama na ang ND, hal. 1.859, 0.13, 1.375)
-     */
     private const ND_COMBOS = [
         'lh_nd'     => ['leg_hol_nd_hrs',          'nd_legal_holiday_rate',      true,  'legal_holiday_rate'],
         'sh_nd'     => ['sp_hol_nd_hrs',           'nd_special_holiday_rate',    true,  'special_holiday_rate'],
@@ -39,7 +26,6 @@ class EarningsService
         $basicPay = $this->computeBasicPay($inputs, $rate, $ctx);
         $premium = $this->computePremiumEarnings($inputs, $ctx, $config);
 
-        // Night Differential / Premium combinations (8)
         $nd = $this->computeNdCombos($inputs, $rate, $config, $ctx);
         $ndTotal = $this->money(array_sum($nd));
         $lhNdPay = $nd['lh_nd'];
@@ -54,19 +40,24 @@ class EarningsService
 
         $adjustments = $this->money($inputs['salary_adj'] + $inputs['incentive_pay']);
 
-        // ✅ SIL — encode only, no formula (direct to gross pay)
         $silPay = $this->money($inputs['sil_pay'] ?? 0);
-
-        // ✅ Commission — encode only, no formula (direct to gross pay)
         $commissionPay = $this->money($inputs['commission_pay'] ?? 0);
+
+        // ✅ Cover Up (CU) — checkbox toggle
+        $coverUpEnabled = !empty($inputs['deduct_cover_up'] ?? false);
+
+        $hoursPerDay = (float) ($config->hours_per_day ?? 8);
+        if ($hoursPerDay <= 0) $hoursPerDay = 8;
+
+        $coverUpPay = $coverUpEnabled
+            ? $this->money((float) $rate->daily_rate / $hoursPerDay)
+            : 0.00;
 
         $absentDeduction = $this->money($inputs['days_absent'] * $ctx['daily_base']);
         $tardyDeduction = $this->money($inputs['tardy_hrs'] * $ctx['hourly_base']);
 
-        // ✅ 13th Month — encode only, no formula
         $thirteenthMonthPay = $this->money($inputs['thirteenth_month_pay'] ?? 0);
 
-        // Client setting pa rin kung isasama sa gross pay (hindi ito formula)
         $thirteenthInGross = $this->cfgFlag(
             $config,
             ['add_13th_month_to_gross_pay', 'display_13th_month_pay', 'display_13th_month', 'display13monthpay'],
@@ -79,8 +70,9 @@ class EarningsService
             + $ndTotal
             + $allowances
             + $adjustments
-            + $silPay           // ✅ SIL added directly
-            + $commissionPay    // ✅ Commission added directly
+            + $silPay
+            + $commissionPay
+            + $coverUpPay
             + ($thirteenthInGross ? $thirteenthMonthPay : 0)
         );
 
@@ -91,17 +83,19 @@ class EarningsService
         return [
             'basic_pay' => $basicPay,
             'premium' => $premium,
-            'lh_nd_pay' => $lhNdPay,        // kept for backward compatibility
-            'nd_combos' => $nd,             // lahat ng 8 ND pays
+            'lh_nd_pay' => $lhNdPay,
+            'nd_combos' => $nd,
             'nd_combos_total' => $ndTotal,
             'fixed_allowance' => $fixedAllowance,
             'allowances' => $allowances,
             'adjustments' => $adjustments,
-            'sil_pay' => $silPay,               // ✅ SIL (encode only)
-            'commission_pay' => $commissionPay, // ✅ Commission (encode only)
+            'sil_pay' => $silPay,
+            'commission_pay' => $commissionPay,
+            'cover_up_pay' => $coverUpPay,
+            'cover_up_enabled' => $coverUpEnabled,
             'absent_deduction' => $absentDeduction,
             'tardy_deduction' => $tardyDeduction,
-            'thirteenth_month_pay' => $thirteenthMonthPay, // ✅ 13th month (encode only)
+            'thirteenth_month_pay' => $thirteenthMonthPay,
             'thirteenth_in_gross' => $thirteenthInGross,
             'earnings_before_absent_tardy' => $earningsBeforeAbsentTardy,
             'gross_pay' => $grossPay,
@@ -129,11 +123,6 @@ class EarningsService
         }
     }
 
-    /**
-     * Hourly base para sa ND combos (RATE / 8).
-     * Gumagamit ng $ctx['hourly_base'] (tama para sa daily, monthly at hourly basis).
-     * Fallback: daily_rate / hours_per_day.
-     */
     private function ndHourlyBase(array $ctx, $rate, $config): float
     {
         $hourlyBase = (float) ($ctx['hourly_base'] ?? 0);
@@ -145,20 +134,6 @@ class EarningsService
         return (float) $rate->daily_rate / $hoursPerDay;
     }
 
-    /**
-     * Compute lahat ng Night Differential / Premium combinations.
-     *
-     * LH ND      = RATE/8 × nd_legal_holiday_rate (2.00)   × ND (0.10) × hrs
-     * SH ND      = RATE/8 × nd_special_holiday_rate (1.30) × ND (0.10) × hrs
-     * WDO ND OT  = RATE/8 × nd_rest_day_ot_rate (1.859)               × hrs
-     * WDO ND     = RATE/8 × nd_rest_day_rate (0.13)                   × hrs
-     * ND OT      = RATE/8 × nd_overtime_rate (1.375)                  × hrs
-     * SH WDO ND  = RATE/8 × nd_special_rest_day_rate (0.15)           × hrs
-     * LH WDO ND  = RATE/8 × nd_legal_rest_day_rate (0.26)             × hrs
-     * SH NDOT    = RATE/8 × nd_special_holiday_ot_rate (1.859)        × hrs
-     *
-     * @return array<string, float>
-     */
     private function computeNdCombos(array $inputs, $rate, $config, array $ctx): array
     {
         $hourlyBase = $this->ndHourlyBase($ctx, $rate, $config);

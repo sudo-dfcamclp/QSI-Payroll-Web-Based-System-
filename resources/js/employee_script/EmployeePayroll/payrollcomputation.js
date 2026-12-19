@@ -16,20 +16,19 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
     let activeController = null;
     let requestSequence = 0;
     let activeEmployeeKey = null;
-    const switchState = { switchSss: true, switchPagibig: true, switchPhilhealth: true, switchTax: true };
+    const switchState = { switchSss: true, switchPagibig: true, switchPhilhealth: true, switchTax: true, switchCoverUp: false };
     let skipBackendSwitchesOnNextCompute = false;
     let hasReceivedInitialSwitches = false;
     let userSetSwitchIntent = false;
 
-    // ✅ LOCK: true kapag Done/closed na ang cutoff. Bawal na mag-edit at mag-save.
     let locked = false;
 
-    // Mga input na ang disabled state ay hawak ng switch (SSS/Pag-IBIG/PhilHealth/Tax).
     const switchControlledInputIds = [
         'payrollSss', 'payrollSssEmployer',
         'payrollPagibig', 'payrollPagibigEmployer',
         'payrollPhilhealth', 'payrollPhilhealthEmployer',
-        'payrollWithholdingTax'
+        'payrollWithholdingTax',
+        'payrollCoverUp'
     ];
 
     const money = value => new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', minimumFractionDigits: 2 }).format(Number(value) || 0);
@@ -45,19 +44,22 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         payrollFixedAllowance: 'allowance', payrollLoadAllowance: 'load_allow', payrollMealAllowance: 'meal_allow', payrollTranspoAllowance: 'transpo_allow',
         payrollAdjustment: 'salary_adj', payrollIncentive: 'incentive_pay', payrollThirteenthMonth: 'thirteenth_month_pay', payrollLateHours: 'tardy_hrs',
 
-        // ✅ SIL and Commission (encode only, no formula)
+        // ✅ SIL and Commission
         payrollSil: 'sil_pay',
         payrollCommission: 'commission_pay',
 
+        // ✅ Cover Up (CU) — read-only, automatic sa backend
+        // payrollCoverUp: 'cover_up_pay',
+
         // Night differential / premium combinations (8)
-        payrollLegalHolidayNightDiffHours: 'leg_hol_nd_hrs',                 // LH ND
-        payrollSpecialHolidayNightDiffHours: 'sp_hol_nd_hrs',                // SH ND
-        payrollRestDayNightDiffOvertimeHours: 'rest_day_nd_ot_hrs',          // WDO ND OT
-        payrollRestDayNightDiffHours: 'rest_day_nd_hrs',                     // WDO ND
-        payrollNightDiffOvertimeHours: 'nd_ot_hrs',                          // ND OT
-        payrollSpecialHolidayRestDayNightDiffHours: 'sp_hol_rest_day_nd_hrs',// SH WDO ND
-        payrollLegalHolidayRestDayNightDiffHours: 'leg_hol_rest_day_nd_hrs', // LH WDO ND
-        payrollSpecialHolidayNightDiffOvertimeHours: 'sp_hol_nd_ot_hrs'      // SH NDOT
+        payrollLegalHolidayNightDiffHours: 'leg_hol_nd_hrs',
+        payrollSpecialHolidayNightDiffHours: 'sp_hol_nd_hrs',
+        payrollRestDayNightDiffOvertimeHours: 'rest_day_nd_ot_hrs',
+        payrollRestDayNightDiffHours: 'rest_day_nd_hrs',
+        payrollNightDiffOvertimeHours: 'nd_ot_hrs',
+        payrollSpecialHolidayRestDayNightDiffHours: 'sp_hol_rest_day_nd_hrs',
+        payrollLegalHolidayRestDayNightDiffHours: 'leg_hol_rest_day_nd_hrs',
+        payrollSpecialHolidayNightDiffOvertimeHours: 'sp_hol_nd_ot_hrs'
     };
 
     const previewMap = {
@@ -70,9 +72,10 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         previewFixedAllowance: ['allowance'], previewLoadAllowance: ['load_allow'], previewMealAllowance: ['meal_allow'], previewTranspoAllowance: ['transpo_allow'],
         previewAdjustment: ['salary_adjustment'], previewIncentive: ['incentive_pay'], preview13thMonth: ['thirteenth_month_pay'],
 
-        // ✅ SIL and Commission previews
+        // ✅ SIL, Commission, Cover Up previews
         previewSil: ['sil_pay'],
         previewCommission: ['commission_pay'],
+        previewCoverUp: ['cover_up_pay'],
 
         // Night differential / premium combinations (8)
         previewLegalHolidayNightDiff: ['leg_hol_nd_pay'],
@@ -116,12 +119,19 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         if (typeof newState.switchPagibig === 'boolean') switchState.switchPagibig = newState.switchPagibig;
         if (typeof newState.switchPhilhealth === 'boolean') switchState.switchPhilhealth = newState.switchPhilhealth;
         if (typeof newState.switchTax === 'boolean') switchState.switchTax = newState.switchTax;
+        if (typeof newState.switchCoverUp === 'boolean') switchState.switchCoverUp = newState.switchCoverUp;
         userSetSwitchIntent = true;
         applySwitchStateToDOM();
     }
 
     function getSwitchState() {
-        return { switchSss: switchState.switchSss, switchPagibig: switchState.switchPagibig, switchPhilhealth: switchState.switchPhilhealth, switchTax: switchState.switchTax };
+        return {
+            switchSss: switchState.switchSss,
+            switchPagibig: switchState.switchPagibig,
+            switchPhilhealth: switchState.switchPhilhealth,
+            switchTax: switchState.switchTax,
+            switchCoverUp: switchState.switchCoverUp
+        };
     }
 
     function skipBackendSwitchesOnce() { skipBackendSwitchesOnNextCompute = true; }
@@ -137,16 +147,17 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         const inputs = {};
         panel.querySelectorAll('.payroll-number, .payroll-money').forEach(input => {
             if (!input.id) return;
+            if (input.id === 'payrollCoverUp') return;
             const fieldName = fieldMap[input.id];
             if (fieldName) inputs[fieldName] = input.value === '' ? '0' : input.value;
         });
         inputs.deduct_sss = switchState.switchSss;
         inputs.deduct_pagibig = switchState.switchPagibig;
         inputs.deduct_philhealth = switchState.switchPhilhealth;
+        inputs.deduct_cover_up = switchState.switchCoverUp;
         if (!switchState.switchSss) { inputs.sss_ee = get('payrollSss')?.value || '0'; inputs.sss_er = get('payrollSssEmployer')?.value || '0'; }
         if (!switchState.switchPagibig) { inputs.pagibig_ee = get('payrollPagibig')?.value || '0'; inputs.pagibig_er = get('payrollPagibigEmployer')?.value || '0'; }
         if (!switchState.switchPhilhealth) { inputs.philhealth_ee = get('payrollPhilhealth')?.value || '0'; inputs.philhealth_er = get('payrollPhilhealthEmployer')?.value || '0'; }
-        // Withholding tax: auto kapag checked; manual encode kapag unchecked
         inputs.deduct_tax = switchState.switchTax;
         if (!switchState.switchTax) inputs.wtax = get('payrollWithholdingTax')?.value || '0';
         const overUnder = get('payrollOverUnderPay');
@@ -215,12 +226,10 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
             const isChecked = switchState[stateKey];
             if (switchEl) {
                 switchEl.checked = isChecked;
-                // ✅ Naka-lock ang switch kapag Done na ang cutoff
                 switchEl.disabled = locked;
                 switchEl.classList.toggle('cursor-not-allowed', locked);
                 switchEl.classList.toggle('cursor-pointer', !locked);
             }
-            // Read-only kapag naka-check ang switch (auto) O naka-lock ang cutoff
             const readOnlyState = isChecked || locked;
             [empEl, emprEl].forEach(element => {
                 if (!element) return;
@@ -231,23 +240,27 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
                 else element.classList.add('bg-white','dark:bg-gray-900','text-gray-900','dark:text-gray-200','cursor-default');
             });
         });
+
+        // ✅ Cover Up checkbox + read-only input
+        const coverUpSwitch = get('switchCoverUp');
+        if (coverUpSwitch) {
+            coverUpSwitch.checked = switchState.switchCoverUp;
+            coverUpSwitch.disabled = locked;
+            coverUpSwitch.classList.toggle('cursor-not-allowed', locked);
+            coverUpSwitch.classList.toggle('cursor-pointer', !locked);
+        }
+        const coverUpInput = get('payrollCoverUp');
+        if (coverUpInput) {
+            coverUpInput.disabled = true;
+            coverUpInput.readOnly = true;
+        }
     }
 
-    /**
-     * ✅ I-lock / i-unlock ang buong payroll form.
-     * Tinatawag ng payrollform.js base sa is_closed ng cutoff.
-     * Ang backend pa rin ang totoong proteksyon (PayrollSaveService).
-     *
-     * 🆕 Kung walang `employee-payroll.update` permission ang user,
-     *     palaging naka-lock ang form (read-only).
-     */
     function setLocked(value) {
-        // 🆕 If user lacks update permission, always locked
         const canUpdate = permissionManager.can('employee-payroll.update');
         locked = Boolean(value) || !canUpdate;
 
         panel.querySelectorAll('.payroll-number, .payroll-money').forEach(input => {
-            // Ang contribution/tax inputs ay hawak ng applySwitchStateToDOM()
             if (switchControlledInputIds.includes(input.id)) return;
             input.disabled = locked;
             input.readOnly = locked;
@@ -260,10 +273,6 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
 
     function isLocked() { return locked; }
 
-
-    // sentInputs = ang mga value na ipinadala sa server. Kapag iba na ang laman ng field
-    // ngayon (nag-type ang user habang naghihintay ng response) o ito ang may focus,
-    // HUWAG nang i-overwrite — ito ang dahilan kung bakit bumabalik ang 0.3 sa 0.2.
     function syncInputValues(inputs = {}, sentInputs = null) {
         Object.entries(inputValueMap).forEach(([inputId, key]) => {
             const input = get(inputId);
@@ -283,6 +292,11 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         applySwitchStateToDOM();
         renderDeductions(result.deductions || {}, result.contributions || {});
         syncInputValues(result.inputs || {}, sentInputs);
+
+        const coverUpInput = get('payrollCoverUp');
+        if (coverUpInput && result.earnings && result.earnings.cover_up_pay !== undefined) {
+            coverUpInput.value = Number(result.earnings.cover_up_pay || 0).toFixed(2);
+        }
     }
 
     function resetPreviews() {
@@ -291,6 +305,8 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
             const el = get(id);
             if (el) el.textContent = money(0);
         });
+        const coverUpInput = get('payrollCoverUp');
+        if (coverUpInput) coverUpInput.value = '0';
     }
 
     function showError(message) {
@@ -329,7 +345,13 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         activeController = new AbortController();
         const controller = activeController;
         const sequence = ++requestSequence;
-        const sentSwitchState = { sss: switchState.switchSss, pagibig: switchState.switchPagibig, philhealth: switchState.switchPhilhealth, tax: switchState.switchTax };
+        const sentSwitchState = {
+            sss: switchState.switchSss,
+            pagibig: switchState.switchPagibig,
+            philhealth: switchState.switchPhilhealth,
+            tax: switchState.switchTax,
+            coverUp: switchState.switchCoverUp
+        };
         const shouldSkipBackendSwitches = skipBackendSwitchesOnNextCompute;
         skipBackendSwitchesOnNextCompute = false;
 
@@ -360,12 +382,18 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
                 if (typeof result.switches.deduct_pagibig === 'boolean') switchState.switchPagibig = result.switches.deduct_pagibig;
                 if (typeof result.switches.deduct_philhealth === 'boolean') switchState.switchPhilhealth = result.switches.deduct_philhealth;
                 if (typeof result.switches.deduct_tax === 'boolean') switchState.switchTax = result.switches.deduct_tax;
+                if (typeof result.switches.deduct_cover_up === 'boolean') switchState.switchCoverUp = result.switches.deduct_cover_up;
                 hasReceivedInitialSwitches = true;
             } else if (shouldSkipBackendSwitches || userSetSwitchIntent) {
                 hasReceivedInitialSwitches = true;
             }
 
-            const switchChangedSinceSend = sentSwitchState.sss !== switchState.switchSss || sentSwitchState.pagibig !== switchState.switchPagibig || sentSwitchState.philhealth !== switchState.switchPhilhealth || sentSwitchState.tax !== switchState.switchTax;
+            const switchChangedSinceSend =
+                sentSwitchState.sss !== switchState.switchSss ||
+                sentSwitchState.pagibig !== switchState.switchPagibig ||
+                sentSwitchState.philhealth !== switchState.switchPhilhealth ||
+                sentSwitchState.tax !== switchState.switchTax ||
+                sentSwitchState.coverUp !== switchState.switchCoverUp;
 
             if (shouldSkipBackendSwitches || switchChangedSinceSend) {
                 renderEarnings(result.earnings || {});
@@ -375,6 +403,11 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
                 syncInputValues(result.inputs || {}, payload.inputs);
             } else {
                 renderResult(result, payload.inputs);
+            }
+
+            const coverUpInput = get('payrollCoverUp');
+            if (coverUpInput && result.earnings && result.earnings.cover_up_pay !== undefined) {
+                coverUpInput.value = Number(result.earnings.cover_up_pay || 0).toFixed(2);
             }
 
             if (typeof persistState === 'function') persistState();
@@ -392,7 +425,6 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
     }
 
     async function savePayroll() {
-        // 🆕 Permission guard
         if (!permissionManager.can('employee-payroll.update')) {
             Swal.fire({
                 icon: 'error',
@@ -407,7 +439,6 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
             return;
         }
 
-        // ✅ Naka-lock ang cutoff: huwag nang mag-request. (Hinaharang din ito ng backend.)
         if (locked) {
             Swal.fire({ icon: 'info', title: 'Cutoff is Done', text: 'This cutoff is already marked as done. Editing is disabled.', toast: true, position: 'top-end', showConfirmButton: false, timer: 2500, ...swalTheme() });
             return;
@@ -467,7 +498,6 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
     }
 
     function scheduleComputation(delay = 400) {
-        // 🆕 No recompute for users without update permission
         if (!permissionManager.can('employee-payroll.update')) {
             return;
         }
@@ -489,13 +519,12 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
         get('payrollComputationLoading')?.classList.add('hidden');
     }
 
-    ['switchSss', 'switchPagibig', 'switchPhilhealth', 'switchTax'].forEach(id => {
+    ['switchSss', 'switchPagibig', 'switchPhilhealth', 'switchTax', 'switchCoverUp'].forEach(id => {
         const element = get(id);
         if (!element) return;
         element.addEventListener('change', event => {
             if (locked) { applySwitchStateToDOM(); return; }
             switchState[id] = event.target.checked;
-            // Tax unchecked -> i-set sa 0 para sa manual encode
             if (id === 'switchTax' && !event.target.checked) {
                 const wtax = get('payrollWithholdingTax');
                 if (wtax) wtax.value = '0';
@@ -530,7 +559,7 @@ export function createPayrollComputation({ panel, view, get, getDeductions, pers
     });
 
     panel.querySelectorAll('.payroll-number, .payroll-money').forEach(input => {
-        const contributionInputs = ['payrollSss','payrollSssEmployer','payrollPagibig','payrollPagibigEmployer','payrollPhilhealth','payrollPhilhealthEmployer'];
+        const contributionInputs = ['payrollSss','payrollSssEmployer','payrollPagibig','payrollPagibigEmployer','payrollPhilhealth','payrollPhilhealthEmployer','payrollCoverUp'];
         if (contributionInputs.includes(input.id)) return;
         input.addEventListener('input', () => {
             if (locked) return;

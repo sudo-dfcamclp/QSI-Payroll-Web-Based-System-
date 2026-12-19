@@ -18,28 +18,10 @@ class PayrollSaveService
         private OtherDeductionService $otherDeductionService
     ) {}
 
-    /**
-     * Save payroll computation as "done".
-     *
-     * Process:
-     * 1. Validate + lock payroll period, reject if cutoff is closed.
-     * 2. Find and lock existing payroll.
-     * 3. Restore previous Other Deduction snapshots if re-saving.
-     * 4. Recompute payroll using restored balances.
-     * 5. Load employee + active rate for snapshot.
-     * 6. Build payload (including snapshot columns).
-     * 7. Create or update employee_payroll.
-     * 8. Apply newly computed Other Deductions.
-     * 9. Save new deduction snapshots.
-     *
-     * All operations run inside one database transaction.
-     */
     public function save(array $data): EmployeePayroll
     {
         return DB::transaction(function () use ($data) {
 
-            // 1. Validate + lock payroll period (kasama ang legacy periods).
-            // Lock = hindi makakapag-save habang may nagc-close ng cutoff.
             $period = $this->lockPeriodForClient(
                 (int) $data['period_id'],
                 (int) $data['client_id']
@@ -47,7 +29,6 @@ class PayrollSaveService
 
             $this->assertPeriodOpen($period);
 
-            // 2. Find and lock existing payroll.
             $payroll = EmployeePayroll::query()
                 ->where('client_id', $data['client_id'])
                 ->where('period_id', $data['period_id'])
@@ -55,8 +36,6 @@ class PayrollSaveService
                 ->lockForUpdate()
                 ->first();
 
-            // 3. Restore previous Other Deduction snapshots
-            // BEFORE recomputing payroll.
             if ($payroll) {
                 $this->otherDeductionService
                     ->restorePreviousPayrollDeductions(
@@ -66,20 +45,16 @@ class PayrollSaveService
                     );
             }
 
-            // 4. Recompute payroll on the server.
             $computed = $this->payrollComputationService->compute($data);
 
-            // 5. Load employee + active rate for snapshot.
             $employee = EmployeeMaster::with('basicRates')
                 ->where('emp_id', $data['emp_id'])
                 ->firstOrFail();
 
             $rate = $this->getActiveRate($employee, $period);
 
-            // 6. Build the updated payroll payload (with snapshots).
             $payload = $this->buildPayload($computed, $data, $employee, $rate);
 
-            // 7. Update existing payroll or create a new one.
             if ($payroll) {
                 $payroll->fill($payload);
                 $payroll->save();
@@ -87,8 +62,6 @@ class PayrollSaveService
                 $payroll = EmployeePayroll::create($payload);
             }
 
-            // 8 + 9. Apply newly computed Other Deductions
-            // and save new snapshots.
             $this->applyOtherDeductionSnapshots(
                 $payroll,
                 $computed,
@@ -99,13 +72,6 @@ class PayrollSaveService
         });
     }
 
-    /**
-     * Lock the payroll period by primary key, then verify it belongs
-     * to the client. Supports legacy periods (client_id = NULL, matched
-     * through legacy_client_id).
-     *
-     * @throws ModelNotFoundException
-     */
     private function lockPeriodForClient(int $periodId, int $clientId): PayrollPeriod
     {
         $period = PayrollPeriod::query()
@@ -135,9 +101,6 @@ class PayrollSaveService
         throw new ModelNotFoundException();
     }
 
-    /**
-     * Reject any change when the cutoff is already closed.
-     */
     private function assertPeriodOpen(PayrollPeriod $period): void
     {
         if ($period->isClosed()) {
@@ -147,10 +110,6 @@ class PayrollSaveService
         }
     }
 
-    /**
-     * Get the rate that was active during the payroll period.
-     * Falls back to the latest rate if no period match found.
-     */
     private function getActiveRate($employee, $period)
     {
         $periodStart = $period->start_date;
@@ -173,13 +132,6 @@ class PayrollSaveService
         return $rate;
     }
 
-    /**
-     * Apply newly computed Other Deduction amounts
-     * and save their snapshots.
-     *
-     * Previous snapshots must already have been restored
-     * before this method is called.
-     */
     private function applyOtherDeductionSnapshots(
         EmployeePayroll $payroll,
         array $computed,
@@ -187,9 +139,6 @@ class PayrollSaveService
     ): void {
         $databaseDetails = $computed['other_deduction_details'] ?? [];
 
-        // Call even when empty.
-        // The service will simply return an empty result
-        // if there are no new deductions to apply.
         $this->otherDeductionService->applyBalancesAfterPayrollSaved(
             (int) $data['emp_id'],
             (int) $data['client_id'],
@@ -198,13 +147,6 @@ class PayrollSaveService
         );
     }
 
-    /**
-     * Reopen payroll (back to pending).
-     * Hindi pwede kapag closed na ang cutoff.
-     *
-     * Period lookup is by period_id (primary key), kaya gumagana rin
-     * sa legacy periods.
-     */
     public function reopen(EmployeePayroll $payroll): EmployeePayroll
     {
         return DB::transaction(function () use ($payroll) {
@@ -224,21 +166,6 @@ class PayrollSaveService
         });
     }
 
-    /**
-     * Build employee_payroll payload from computation result.
-     *
-     * Includes snapshot columns:
-     * - daily_rate_snapshot
-     * - hourly_rate_snapshot
-     * - monthly_rate_snapshot
-     * - employee_name_snapshot
-     * - tax_status_snapshot
-     * - sss_no_snapshot
-     * - philhealth_no_snapshot
-     * - pagibig_no_snapshot
-     * - tin_no_snapshot
-     * - account_no_snapshot
-     */
     private function buildPayload(array $computed, array $data, $employee, $rate): array
     {
         $earnings      = $computed['earnings'] ?? [];
@@ -254,9 +181,7 @@ class PayrollSaveService
             'client_id' => $data['client_id'],
             'emp_id'    => $data['emp_id'],
 
-            // ============================================================
-            // SNAPSHOT — capture employee state at payroll time
-            // ============================================================
+            // SNAPSHOT
             'daily_rate_snapshot'    => $rate?->daily_rate,
             'hourly_rate_snapshot'   => $rate?->hourly_rate,
             'monthly_rate_snapshot'  => $rate?->monthly_rate,
@@ -306,31 +231,21 @@ class PayrollSaveService
             'excess_sun_sp_hrs'     => $inputs['excess_sun_sp_ot_hrs'] ?? 0,
             'excess_sun_sp_pay'     => $earnings['excess_sun_special_ot_pay'] ?? 0,
 
-            // ============================================================
             // Night differential / premium combinations (hours + pay)
-            // ============================================================
-            // LH ND (H_ND)
             'leg_hol_nd_hrs'          => $inputs['leg_hol_nd_hrs'] ?? 0,
             'leg_hol_nd_pay'          => $earnings['leg_hol_nd_pay'] ?? 0,
-            // SH ND (SH_ND)
             'sp_hol_nd_hrs'           => $inputs['sp_hol_nd_hrs'] ?? 0,
             'sp_hol_nd_pay'           => $earnings['sp_hol_nd_pay'] ?? 0,
-            // WDO ND OT (WDO_ND_OT)
             'rest_day_nd_ot_hrs'      => $inputs['rest_day_nd_ot_hrs'] ?? 0,
             'rest_day_nd_ot_pay'      => $earnings['rest_day_nd_ot_pay'] ?? 0,
-            // WDO ND (WDO_ND)
             'rest_day_nd_hrs'         => $inputs['rest_day_nd_hrs'] ?? 0,
             'rest_day_nd_pay'         => $earnings['rest_day_nd_pay'] ?? 0,
-            // ND OT (ND_OT)
             'nd_ot_hrs'               => $inputs['nd_ot_hrs'] ?? 0,
             'nd_ot_pay'               => $earnings['nd_ot_pay'] ?? 0,
-            // SH WDO ND (SH_WDO_ND)
             'sp_hol_rest_day_nd_hrs'  => $inputs['sp_hol_rest_day_nd_hrs'] ?? 0,
             'sp_hol_rest_day_nd_pay'  => $earnings['sp_hol_rest_day_nd_pay'] ?? 0,
-            // LH WDO ND (LH_WDO_ND)
             'leg_hol_rest_day_nd_hrs' => $inputs['leg_hol_rest_day_nd_hrs'] ?? 0,
             'leg_hol_rest_day_nd_pay' => $earnings['leg_hol_rest_day_nd_pay'] ?? 0,
-            // SH NDOT (SH_NDOT)
             'sp_hol_nd_ot_hrs'        => $inputs['sp_hol_nd_ot_hrs'] ?? 0,
             'sp_hol_nd_ot_pay'        => $earnings['sp_hol_nd_ot_pay'] ?? 0,
 
@@ -339,9 +254,10 @@ class PayrollSaveService
             'salary_adj'       => $earnings['salary_adjustment'] ?? 0,
             'incentive_pay'    => $earnings['incentive_pay'] ?? 0,
 
-            // SIL and Commission (encode only)
+            // ✅ SIL, Commission, Cover Up
             'sil_pay'          => $earnings['sil_pay'] ?? 0,
             'commission_pay'   => $earnings['commission_pay'] ?? 0,
+            'cover_up_pay'     => $earnings['cover_up_pay'] ?? 0,
 
             'm13_pay'          => $earnings['thirteenth_month_pay'] ?? 0,
             'ecola_pay'        => $earnings['ecola_pay'] ?? 0,
@@ -377,6 +293,7 @@ class PayrollSaveService
             'deduct_pagibig'    => (bool) ($switches['deduct_pagibig'] ?? true),
             'deduct_philhealth' => (bool) ($switches['deduct_philhealth'] ?? true),
             'deduct_tax'        => (bool) ($switches['deduct_tax'] ?? true),
+            'deduct_cover_up'   => (bool) ($switches['deduct_cover_up'] ?? false), // ✅ Cover Up switch
 
             // Status
             'payroll_status' => 'done',

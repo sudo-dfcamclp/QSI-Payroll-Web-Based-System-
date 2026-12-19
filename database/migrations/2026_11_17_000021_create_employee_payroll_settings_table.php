@@ -21,6 +21,7 @@ CREATE TABLE `employee_payroll_settings` (
   `deduct_pagibig` tinyint(1) NULL DEFAULT 1,
   `deduct_philhealth` tinyint(1) NULL DEFAULT 1,
   `deduct_tax` tinyint(1) NULL DEFAULT 1,
+  `deduct_cover_up` tinyint(1) NOT NULL DEFAULT 0,
   `created_at` timestamp NULL DEFAULT 'NULL',
   `updated_at` timestamp NULL DEFAULT 'NULL',
   KEY `period_id` (`period_id`),

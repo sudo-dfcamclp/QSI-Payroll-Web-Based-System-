@@ -57,6 +57,36 @@ const PAYROLL_STATUS_PENDING = `${PAYROLL_STATUS_BASE} bg-amber-100 text-amber-7
 const PAYROLL_STATUS_DONE = `${PAYROLL_STATUS_BASE} bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300`;
 
 /**
+ * ✅ Message kapag wala pang Done na payroll sa cutoff.
+ * Ginagamit sa Generate Payroll Report at Generate Payslip.
+ */
+const NO_DONE_PAYROLL_MESSAGE = 'No Done Payroll. Save at least one employee payroll (status: Done) in this cutoff first.';
+
+/**
+ * ✅ Gawing human-readable ang error ng Generate Report / Generate Payslip.
+ *  - Kapag 500 at walang Done payroll sa cutoff → "No Done Payroll"
+ *  - Kapag may sariling message ang server → iyon ang ipapakita
+ *  - Kapag 500 na walang message → "Server error (500)" na may paliwanag
+ */
+function buildGenerateError(status, errorData, fallbackMessage, doneCount) {
+  const serverMessage = String(errorData?.message || '').trim();
+
+  if (/no\s+(done\s+)?payroll/i.test(serverMessage) || (status === 500 && doneCount === 0)) {
+    const error = new Error(NO_DONE_PAYROLL_MESSAGE);
+    error.noDonePayroll = true;
+    return error;
+  }
+
+  if (serverMessage) return new Error(serverMessage);
+
+  if (status === 500) {
+    return new Error('Server error (500). Please try again or contact your administrator.');
+  }
+
+  return new Error(fallbackMessage);
+}
+
+/**
  * ✅ Clamp ang isang number input sa min/max attribute nito.
  * Tumatanggap ng negative values kung min ay negative.
  * I-return ang clamped na number, o null kung invalid.
@@ -273,7 +303,8 @@ export function initializePayrollForm(ctx, options = {}) {
       deduct_sss: get('switchSss')?.checked ?? true,
       deduct_pagibig: get('switchPagibig')?.checked ?? true,
       deduct_philhealth: get('switchPhilhealth')?.checked ?? true,
-      deduct_tax: get('switchTax')?.checked ?? true
+      deduct_tax: get('switchTax')?.checked ?? true,
+      deduct_cover_up: get('switchCoverUp')?.checked ?? false
     };
 
     const data = {
@@ -361,13 +392,16 @@ export function initializePayrollForm(ctx, options = {}) {
     // Lock / unlock ang form
     computation?.setLocked(isClosed);
 
-    ['payrollSaveButton', 'payrollAddDeductionButton'].forEach(id => {
-      const button = get(id);
-      if (!button) return;
-      button.disabled = isClosed;
-      button.classList.toggle('cursor-not-allowed', isClosed);
-      button.classList.toggle('cursor-pointer', !isClosed);
-    });
+    // Add Deduction button (Save / Generate buttons: tingnan ang refreshActionButtons)
+    const addDeductionButton = get('payrollAddDeductionButton');
+    if (addDeductionButton) {
+      addDeductionButton.disabled = isClosed;
+      addDeductionButton.classList.toggle('cursor-not-allowed', isClosed);
+      addDeductionButton.classList.toggle('cursor-pointer', !isClosed);
+    }
+
+    // Save / Generate Report / Generate Payslip
+    refreshActionButtons();
 
     // Status badge (optional; null-safe kung tinanggal na sa Blade)
     const badge = get('payrollCutoffStatusBadge');
@@ -410,6 +444,63 @@ export function initializePayrollForm(ctx, options = {}) {
       pendingCount: Number(view.dataset.pendingCount || 0),
       totalCount: Number(view.dataset.totalCount || 0)
     });
+  }
+
+  // ============================================================
+  // ✅ ACTION BUTTONS (Save / Generate Report / Generate Payslip)
+  // ============================================================
+
+  /**
+   * I-enable o i-gray out ang isang button, may tooltip kapag disabled.
+   */
+  function setButtonEnabled(button, enabled, disabledTitle = '') {
+    if (!button) return;
+
+    button.disabled = !enabled;
+    button.classList.toggle('opacity-50', !enabled);
+    button.classList.toggle('cursor-not-allowed', !enabled);
+    button.classList.toggle('cursor-pointer', enabled);
+
+    if (enabled) {
+      button.removeAttribute('title');
+    } else if (disabledTitle) {
+      button.title = disabledTitle;
+    }
+  }
+
+  /**
+   * Rules:
+   *  - Save Payroll          → may napiling employee, tapos na ang pag-load ng listahan,
+   *                            at hindi Done (closed) ang cutoff.
+   *  - Generate Report/Slip  → kailangan ng kahit isang employee sa Done.
+   * Tinatawag tuwing may nagbago: load ng employees, pagpili ng employee, status ng cutoff.
+   */
+  function refreshActionButtons() {
+    const employeesReady = view.dataset.employeesLoaded === 'true';
+    const hasEmployee = Boolean(view.dataset.selectedEmployeeId);
+    const isClosed = view.dataset.cutoffClosed === 'true';
+    const doneTotal = Number(view.dataset.doneCount || 0);
+
+    // Save Payroll
+    let saveTitle = '';
+    if (!employeesReady) saveTitle = 'Loading employees...';
+    else if (!hasEmployee) saveTitle = 'Select an employee first.';
+    else if (isClosed) saveTitle = 'This cutoff is already done. Editing is disabled.';
+
+    setButtonEnabled(
+      get('payrollSaveButton'),
+      employeesReady && hasEmployee && !isClosed,
+      saveTitle
+    );
+
+    // Generate Payroll Report / Generate Payslip
+    const hasDonePayroll = employeesReady && doneTotal > 0;
+    const generateTitle = employeesReady
+      ? 'No Done Payroll yet. Save at least one employee payroll first.'
+      : 'Loading employees...';
+
+    setButtonEnabled(get('payrollGenerateReportButton'), hasDonePayroll, generateTitle);
+    setButtonEnabled(get('payrollGeneratePayslipButton'), hasDonePayroll, generateTitle);
   }
 
     // 🆕 Apply permission-driven UI (hide buttons, lock form for read-only users)
@@ -604,6 +695,7 @@ export function initializePayrollForm(ctx, options = {}) {
       if (get('switchPagibig')) get('switchPagibig').checked = saved.switches.deduct_pagibig;
       if (get('switchPhilhealth')) get('switchPhilhealth').checked = saved.switches.deduct_philhealth;
       if (get('switchTax')) get('switchTax').checked = saved.switches.deduct_tax ?? true;
+      if (get('switchCoverUp')) get('switchCoverUp').checked = saved.switches.deduct_cover_up ?? false;
     }
 
     restoreOtherDeductions(saved.deductions || []);
@@ -626,11 +718,11 @@ export function initializePayrollForm(ctx, options = {}) {
       switchSss: savedState.switches.deduct_sss,
       switchPagibig: savedState.switches.deduct_pagibig,
       switchPhilhealth: savedState.switches.deduct_philhealth,
-      switchTax: savedState.switches.deduct_tax ?? true
+      switchTax: savedState.switches.deduct_tax ?? true,
+      switchCoverUp: savedState.switches.deduct_cover_up ?? false
     });
     computation.skipBackendSwitchesOnce();
   }
-
   const previewMap = {
     earnings: {
       basic_pay: 'previewDaysWorked',
@@ -909,6 +1001,17 @@ function renderPreviews(result) {
         return;
       }
 
+      // ✅ Iwas error 500: kailangan ng kahit isang Done payroll
+      if (Number(view.dataset.doneCount || 0) === 0) {
+        Swal.fire({
+          icon: 'info',
+          title: 'No Done Payroll',
+          text: NO_DONE_PAYROLL_MESSAGE,
+          ...swalTheme()
+        });
+        return;
+      }
+
       const checkpoints = [
         { percent: 1, delay: 0, msg: 'Initializing...' },
         { percent: 25, delay: 400, msg: 'Loading payroll records...' },
@@ -976,7 +1079,12 @@ function renderPreviews(result) {
 
         if (!response.ok) {
           const errorData = await response.json().catch(() => ({}));
-          throw new Error(errorData.message || 'Failed to generate report.');
+          throw buildGenerateError(
+            response.status,
+            errorData,
+            'Failed to generate report.',
+            Number(view.dataset.doneCount || 0)
+          );
         }
 
         clearAllTimeouts();
@@ -1012,8 +1120,8 @@ function renderPreviews(result) {
         clearAllTimeouts();
         Swal.close();
         Swal.fire({
-          icon: 'error',
-          title: 'Error',
+          icon: error.noDonePayroll ? 'info' : 'error',
+          title: error.noDonePayroll ? 'No Done Payroll' : 'Error',
           text: error.message || 'An error occurred while generating the report.',
           ...swalTheme()
         });
@@ -1032,6 +1140,17 @@ function renderPreviews(result) {
           icon: 'warning',
           title: 'Missing Data',
           text: 'Please select a client and cutoff first.',
+          ...swalTheme()
+        });
+        return;
+      }
+
+      // ✅ Iwas error 500: kailangan ng kahit isang Done payroll
+      if (Number(view.dataset.doneCount || 0) === 0) {
+        Swal.fire({
+          icon: 'info',
+          title: 'No Done Payroll',
+          text: NO_DONE_PAYROLL_MESSAGE,
           ...swalTheme()
         });
         return;
@@ -1102,7 +1221,12 @@ function renderPreviews(result) {
 
         if (!response.ok) {
           const errorData = await response.json().catch(() => ({}));
-          throw new Error(errorData.message || 'Failed to generate payslip.');
+          throw buildGenerateError(
+            response.status,
+            errorData,
+            'Failed to generate payslip.',
+            Number(view.dataset.doneCount || 0)
+          );
         }
 
         clearAllTimeouts();
@@ -1138,8 +1262,8 @@ function renderPreviews(result) {
         clearAllTimeouts();
         Swal.close();
         Swal.fire({
-          icon: 'error',
-          title: 'Error',
+          icon: error.noDonePayroll ? 'info' : 'error',
+          title: error.noDonePayroll ? 'No Done Payroll' : 'Error',
           text: error.message || 'An error occurred while generating payslip.',
           ...swalTheme()
         });
@@ -1175,6 +1299,7 @@ function renderPreviews(result) {
   }
 
   activatePayrollTab(savedState?.activeTab === 'done' ? doneTab : pendingTab);
+  refreshActionButtons();
   loadEmployees();
 
   // ✅ I-clamp lahat pagkatapos ng initial render
@@ -1192,10 +1317,12 @@ function renderPreviews(result) {
 
     if (!clientId || !periodId) {
       view.dataset.employeesLoaded = 'false';
+      view.dataset.doneCount = '0';
       pendingList.textContent = 'Please select a client and cutoff first.';
       doneList.replaceChildren();
       if (pendingCount) pendingCount.textContent = '0';
       if (doneCount) doneCount.textContent = '0';
+      refreshActionButtons();
       return;
     }
 
@@ -1204,6 +1331,8 @@ function renderPreviews(result) {
 
     view.dataset.employeesLoaded = 'false';
     view.dataset.employeeRequestKey = requestKey;
+    view.dataset.doneCount = '0';
+    refreshActionButtons();
 
     const savedSelectedEmployeeId = view.dataset.selectedEmployeeId || '';
 
@@ -1250,6 +1379,9 @@ function renderPreviews(result) {
 
       if (pendingCount) pendingCount.textContent = String(result.pending_count ?? result.pending.length);
       if (doneCount) doneCount.textContent = String(result.done_count ?? result.done.length);
+
+      // ✅ Bilang ng Done payroll — ginagamit ng Generate Report / Payslip buttons
+      view.dataset.doneCount = String(result.done_count ?? result.done.length);
 
       // ✅ I-update ang Mark as Done button, status badge, at lock ng form
       updateCutoffControls({
@@ -1301,6 +1433,9 @@ function renderPreviews(result) {
 
           // ✅ Payroll Status badge: Pending o Done
           setPayrollStatusBadge(status);
+
+          // ✅ May napili nang employee → i-enable ang Save Payroll
+          refreshActionButtons();
 
           if (get('payrollSidebarEmployee')) get('payrollSidebarEmployee').textContent = name || 'Unnamed employee';
 
@@ -1365,6 +1500,7 @@ function renderPreviews(result) {
       filterEmployees(get('payrollDoneSearch'), doneList);
 
       view.dataset.employeesLoaded = 'true';
+      refreshActionButtons();
 
       if (savedSelectedEmployeeId) {
         activatePayrollTab(view.dataset.selectedPayrollStatus === 'done' ? doneTab : pendingTab);
@@ -1383,9 +1519,14 @@ function renderPreviews(result) {
         view.dataset.selectedPayrollStatus = '';
         setPayrollStatusBadge('pending');
       }
+
+      // ✅ Final na state ng buttons pagkatapos ng restore/reset ng napiling employee
+      refreshActionButtons();
     } catch (error) {
       if (view.dataset.employeeRequestKey !== requestKey) return;
       view.dataset.employeesLoaded = 'false';
+      view.dataset.doneCount = '0';
+      refreshActionButtons();
       pendingList.replaceChildren();
       doneList.replaceChildren();
       const message = document.createElement('div');
@@ -1397,4 +1538,3 @@ function renderPreviews(result) {
     }
   }
 }
-

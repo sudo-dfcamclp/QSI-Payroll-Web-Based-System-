@@ -71,6 +71,7 @@ class PayrollReportService
         // ✅ SIL and Commission (encode only)
         ['key' => 'sil_pay',            'h1' => 'SIL',              'h2' => 'Pay',          'type' => 'money',  'width' => 8,  'total' => true],
         ['key' => 'commission_pay',     'h1' => 'Commission',       'h2' => 'Pay',          'type' => 'money',  'width' => 10, 'total' => true],
+        ['key' => 'cover_up_pay',       'h1' => 'Cover Up',         'h2' => 'Pay',          'type' => 'money',  'width' => 10, 'total' => true],
 
         ['key' => 'ecola_payment',      'h1' => 'E-cola/Allow.',    'h2' => 'Payment',      'type' => 'money',  'width' => 10, 'total' => true],
         ['key' => 'gross_pay',          'h1' => 'GROSS PAY',        'h2' => '',             'type' => 'money',  'width' => 9,  'total' => true],
@@ -570,6 +571,7 @@ class PayrollReportService
             // ✅ SIL and Commission
             'sil_pay'            => (float) ($payroll->sil_pay ?? 0),
             'commission_pay'     => (float) ($payroll->commission_pay ?? 0),
+            'cover_up_pay'       => (float) ($payroll->cover_up_pay ?? 0),
 
             'ecola_payment'      => (float) ($payroll->ecola_pay ?? 0),
             'gross_pay'          => (float) ($payroll->gross_pay ?? 0),

@@ -16,23 +16,12 @@ use Throwable;
 
 class PayrollComputationController extends Controller
 {
-    // Initialize payroll computation service.
     public function __construct(
         private PayrollComputationService $payrollComputationService,
         private OtherDeductionService $otherDeductionService,
         private PayrollSaveService $payrollSaveService
     ) {}
 
-    /**
-     * Single source of truth for payroll input validation.
-     *
-     * Used by BOTH preview() and save(). Laravel's validate() returns only keys
-     * that have a rule, so any input missing here is silently stripped before it
-     * reaches PayrollComputationService (it then normalizes to 0 and the form
-     * input resets to 0 after the debounced preview).
-     *
-     * When adding a new payroll input: add its rule HERE, once.
-     */
     private function payrollRules(): array
     {
         return [
@@ -61,22 +50,24 @@ class PayrollComputationController extends Controller
             'inputs.excess_sun_leg_ot_hrs' => ['nullable', 'numeric', 'min:0'],
 
             // Night differential / premium combinations (8)
-            'inputs.leg_hol_nd_hrs' => ['nullable', 'numeric', 'min:0'],           // LH ND
-            'inputs.sp_hol_nd_hrs' => ['nullable', 'numeric', 'min:0'],            // SH ND
-            'inputs.rest_day_nd_ot_hrs' => ['nullable', 'numeric', 'min:0'],       // WDO ND OT
-            'inputs.rest_day_nd_hrs' => ['nullable', 'numeric', 'min:0'],          // WDO ND
-            'inputs.nd_ot_hrs' => ['nullable', 'numeric', 'min:0'],                // ND OT
-            'inputs.sp_hol_rest_day_nd_hrs' => ['nullable', 'numeric', 'min:0'],   // SH WDO ND
-            'inputs.leg_hol_rest_day_nd_hrs' => ['nullable', 'numeric', 'min:0'],  // LH WDO ND
-            'inputs.sp_hol_nd_ot_hrs' => ['nullable', 'numeric', 'min:0'],         // SH NDOT
+            'inputs.leg_hol_nd_hrs' => ['nullable', 'numeric', 'min:0'],
+            'inputs.sp_hol_nd_hrs' => ['nullable', 'numeric', 'min:0'],
+            'inputs.rest_day_nd_ot_hrs' => ['nullable', 'numeric', 'min:0'],
+            'inputs.rest_day_nd_hrs' => ['nullable', 'numeric', 'min:0'],
+            'inputs.nd_ot_hrs' => ['nullable', 'numeric', 'min:0'],
+            'inputs.sp_hol_rest_day_nd_hrs' => ['nullable', 'numeric', 'min:0'],
+            'inputs.leg_hol_rest_day_nd_hrs' => ['nullable', 'numeric', 'min:0'],
+            'inputs.sp_hol_nd_ot_hrs' => ['nullable', 'numeric', 'min:0'],
 
             'inputs.salary_adj' => ['nullable', 'numeric'],
             'inputs.incentive_pay' => ['nullable', 'numeric'],
             'inputs.thirteenth_month_pay' => ['nullable', 'numeric', 'min:0'],
 
-            // ✅ SIL and Commission (encode only, no formula)
+            // ✅ SIL, Commission, Cover Up (encode/auto)
             'inputs.sil_pay' => ['nullable', 'numeric', 'min:0'],
             'inputs.commission_pay' => ['nullable', 'numeric', 'min:0'],
+            'inputs.cover_up_pay' => ['nullable', 'numeric', 'min:0'],
+            'inputs.deduct_cover_up' => ['nullable', 'boolean'],
 
             'inputs.allowance' => ['nullable', 'numeric', 'min:0'],
             'inputs.load_allow' => ['nullable', 'numeric', 'min:0'],
@@ -98,16 +89,11 @@ class PayrollComputationController extends Controller
             'inputs.deduct_pagibig' => ['nullable', 'boolean'],
             'inputs.deduct_philhealth' => ['nullable', 'boolean'],
 
-            // Withholding tax: checked = auto (tax_config), unchecked = manual encode
             'inputs.deduct_tax' => ['nullable', 'boolean'],
             'inputs.wtax' => ['nullable', 'numeric', 'min:0'],
         ];
     }
 
-    /**
-     * Throw a validation error if the cutoff is already closed.
-     * Lookup by period_id (primary key) para gumana rin sa legacy periods.
-     */
     private function ensurePeriodOpen(int $periodId): void
     {
         $period = PayrollPeriod::query()
@@ -121,12 +107,6 @@ class PayrollComputationController extends Controller
         }
     }
 
-    /**
-     * Find the period by primary key and verify it belongs to the client.
-     * Supports legacy periods (client_id = NULL, matched via legacy_client_id).
-     *
-     * @throws ModelNotFoundException
-     */
     private function findPeriodForClient(int $periodId, int $clientId): PayrollPeriod
     {
         $period = PayrollPeriod::query()
@@ -155,7 +135,6 @@ class PayrollComputationController extends Controller
         throw new ModelNotFoundException();
     }
 
-    // Validate inputs and return payroll preview.
     public function preview(Request $request)
     {
         $validated = $request->validate($this->payrollRules());
@@ -163,8 +142,6 @@ class PayrollComputationController extends Controller
         try {
             $result = $this->payrollComputationService->compute($validated);
 
-            // Sa closed cutoff, pwede pa ring mag-view/preview,
-            // pero hindi na magsusulat sa employee_payroll_settings.
             $period = PayrollPeriod::query()
                 ->where('period_id', $validated['period_id'])
                 ->first();
@@ -182,6 +159,9 @@ class PayrollComputationController extends Controller
                 $deductTax = array_key_exists('deduct_tax', $validated['inputs'] ?? [])
                     ? $validated['inputs']['deduct_tax'] : true;
 
+                $deductCoverUp = array_key_exists('deduct_cover_up', $validated['inputs'] ?? [])
+                    ? $validated['inputs']['deduct_cover_up'] : false;
+
                 DB::table('employee_payroll_settings')->updateOrInsert(
                     [
                         'emp_id' => $validated['emp_id'],
@@ -193,6 +173,7 @@ class PayrollComputationController extends Controller
                         'deduct_pagibig' => (bool) $deductPagibig,
                         'deduct_philhealth' => (bool) $deductPhilhealth,
                         'deduct_tax' => (bool) $deductTax,
+                        'deduct_cover_up' => (bool) $deductCoverUp,
                         'updated_at' => now(),
                         'created_at' => now(),
                     ]
@@ -217,7 +198,6 @@ class PayrollComputationController extends Controller
         }
     }
 
-    // Retrieve saved payroll earnings, absent, and tardiness.
     public function getSavedPayroll(Request $request)
     {
         $validated = $request->validate([
@@ -241,14 +221,11 @@ class PayrollComputationController extends Controller
                 ], 404);
             }
 
-            // Period lookup by primary key + ownership check (kasama ang legacy).
             $period = $this->findPeriodForClient(
                 (int) $validated['period_id'],
                 (int) $validated['client_id']
             );
 
-            // CHANGED: ipasa ang payroll_id para maibalik (virtual) sa balance
-            // ang nabawas na ng payroll na ito.
             $otherDeductions = $this->otherDeductionService->getForPayroll(
                 (int) $validated['emp_id'],
                 (int) $validated['client_id'],
@@ -261,22 +238,19 @@ class PayrollComputationController extends Controller
                 'success' => true,
                 'message' => 'Saved payroll retrieved successfully.',
                 'other_deductions' => $otherDeductions,
-
-                // Para ma-disable ng UI ang inputs/save kapag closed ang cutoff.
                 'period_status' => (int) $period->status,
                 'is_closed' => $period->isClosed(),
 
                 'data' => [
-                    // Raw saved values needed to restore payroll form inputs.
                     'payroll' => $payroll->only([
                         'days_present',
                         'basic_pay',
 
-                        // Switches + contributions + tax (para ma-restore ang Done records)
                         'deduct_sss',
                         'deduct_pagibig',
                         'deduct_philhealth',
                         'deduct_tax',
+                        'deduct_cover_up',
                         'sss_ee',
                         'sss_er',
                         'pagibig_ee',
@@ -316,7 +290,6 @@ class PayrollComputationController extends Controller
                         'excess_sun_leg_ot_hrs',
                         'excess_sun_leg_ot_pay',
 
-                        // Night differential / premium combinations (restore hours + pay)
                         'leg_hol_nd_hrs',
                         'leg_hol_nd_pay',
                         'sp_hol_nd_hrs',
@@ -346,9 +319,9 @@ class PayrollComputationController extends Controller
                         'incentive_pay',
                         'incentive_remarks',
 
-                        // ✅ SIL and Commission
                         'sil_pay',
                         'commission_pay',
+                        'cover_up_pay',
 
                         'ecola_pay',
                         'm13_rate',
@@ -367,7 +340,6 @@ class PayrollComputationController extends Controller
                         'tardy_ded',
                     ]),
 
-                    // Earnings aliases used by the payroll preview.
                     'earnings' => [
                         'basic_pay' => $payroll->basic_pay,
 
@@ -389,7 +361,6 @@ class PayrollComputationController extends Controller
                         'excess_legal_hol_ot_pay' => $payroll->excess_leg_hol_ot_pay,
                         'excess_sun_legal_ot_pay' => $payroll->excess_sun_leg_ot_pay,
 
-                        // Night differential / premium combinations
                         'leg_hol_nd_pay' => $payroll->leg_hol_nd_pay,
                         'sp_hol_nd_pay' => $payroll->sp_hol_nd_pay,
                         'rest_day_nd_ot_pay' => $payroll->rest_day_nd_ot_pay,
@@ -410,21 +381,19 @@ class PayrollComputationController extends Controller
                         'salary_adjustment' => $payroll->salary_adj,
                         'incentive_pay' => $payroll->incentive_pay,
 
-                        // ✅ SIL and Commission
                         'sil_pay' => $payroll->sil_pay,
                         'commission_pay' => $payroll->commission_pay,
+                        'cover_up_pay' => $payroll->cover_up_pay,
 
                         'ecola_pay' => $payroll->ecola_pay,
                         'thirteenth_month_pay' => $payroll->m13_pay,
                     ],
 
-                    // Only absent and tardiness deductions for this test.
                     'deductions' => [
                         'absent_ded' => $payroll->absent_ded,
                         'tardy_ded' => $payroll->tardy_ded,
                     ],
 
-                    // Actual absent and tardiness quantities.
                     'attendance' => [
                         'days_present' => $payroll->days_present,
                         'days_absent' => $payroll->days_absent,
@@ -447,15 +416,10 @@ class PayrollComputationController extends Controller
         }
     }
 
-    /**
-     * Save payroll computation and mark as done.
-     */
     public function save(Request $request)
     {
         $validated = $request->validate($this->payrollRules());
 
-        // Maagang reject para malinaw ang error message.
-        // (Ang totoong proteksyon ay nasa PayrollSaveService, may lock.)
         $this->ensurePeriodOpen((int) $validated['period_id']);
 
         try {
@@ -483,10 +447,6 @@ class PayrollComputationController extends Controller
         }
     }
 
-    /**
-     * Reopen payroll (back to pending).
-     * Ang closed-cutoff check ay nasa PayrollSaveService::reopen().
-     */
     public function reopen(int $payrollId)
     {
         try {
