@@ -6,6 +6,7 @@ use App\Models\ClientMaster;
 use App\Models\EmployeeMaster;
 use App\Models\EmployeePayroll;
 use App\Models\PayrollPeriod;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -80,19 +81,46 @@ class PayrollDashboardService
         }
     }
 
-    /** Pending Cutoffs — lahat ng open cutoff (status 0, hindi archived), per client. */
+    /**
+     * ✅ Pending Cutoffs — open cutoffs (status 0, hindi archived).
+     *    This Month = end_date nasa kasalukuyang buwan.
+     *    Overdue    = end_date mas luma pa sa buwang ito.
+     */
     private function pendingCutoffs($user = null): array
     {
+        $empty = ['total' => 0, 'this_month' => 0, 'overdue' => 0, 'breakdown' => []];
+
         try {
             $periods = PayrollPeriod::query()
                 ->whereNull('archived_at')
                 ->where('status', 0)
-                ->get(['period_id', 'client_id', 'legacy_client_id']);
+                ->get(['period_id', 'client_id', 'legacy_client_id', 'end_date']);
 
             if ($periods->isEmpty()) {
-                return ['total' => 0, 'breakdown' => []];
+                return $empty;
             }
 
+            // This Month / Overdue
+            $monthStart = now()->startOfMonth()->toDateString();
+            $monthEnd   = now()->endOfMonth()->toDateString();
+            $thisMonth  = 0;
+            $overdue    = 0;
+
+            foreach ($periods as $period) {
+                if (!$period->end_date) {
+                    continue;
+                }
+
+                $end = Carbon::parse($period->end_date)->toDateString();
+
+                if ($end < $monthStart) {
+                    $overdue++;
+                } elseif ($end <= $monthEnd) {
+                    $thisMonth++;
+                }
+            }
+
+            // Breakdown per client (para sa View modal)
             $clientIds = $periods->pluck('client_id')->filter()->unique()->values()->all();
             $legacyIds = $periods->whereNull('client_id')
                 ->pluck('legacy_client_id')
@@ -143,12 +171,14 @@ class PayrollDashboardService
             $breakdown = collect($counts)->sortByDesc('cutoff_count')->values();
 
             return [
-                'total'     => (int) $breakdown->sum('cutoff_count'),
-                'breakdown' => $breakdown->toArray(),
+                'total'      => (int) $breakdown->sum('cutoff_count'),
+                'this_month' => $thisMonth,
+                'overdue'    => $overdue,
+                'breakdown'  => $breakdown->toArray(),
             ];
         } catch (Throwable $e) {
             report($e);
-            return ['total' => 0, 'breakdown' => []];
+            return $empty;
         }
     }
 
@@ -243,174 +273,209 @@ class PayrollDashboardService
             );
         } catch (Throwable $e) {
             report($e);
-            return ['total' => 0, 'breakdown' => []];
+            return ['total' => 0, 'this_month' => 0, 'overdue' => 0, 'breakdown' => []];
         }
     }
 
     /**
-     * ✅ Parehong rules ng CutoffEmployeeService, pero BILANGAN SA DATABASE:
-     *  para sa bawat open cutoff: eligible employees ng client na WALANG
-     *  done payroll (payroll_status NULL o 'done') sa cutoff na iyon.
-     *  Match: emp_id + client_id, o employee_num.
+     * Parehong rules ng CutoffEmployeeService:
+     *  para sa bawat OPEN cutoff: eligible employees ng client MINUS mga done na.
+     *  4 na query lang, hash lookup sa PHP (walang query kada empleyado).
+     *
+     * ✅ OPEN cutoffs lang (status = 0, archived_at IS NULL)
+     * ✅ This Month / Overdue — base sa end_date ng cutoff.
      */
-private function computePendingEmployees(): array
-{
-    try {
-        // 1) Open cutoffs
-        $periods = PayrollPeriod::query()
-            ->whereNull('archived_at')
-            ->where('status', 0)
-            ->get(['period_id', 'client_id', 'legacy_client_id']);
+    private function computePendingEmployees(): array
+    {
+        $empty = ['total' => 0, 'this_month' => 0, 'overdue' => 0, 'breakdown' => []];
 
-        if ($periods->isEmpty()) {
-            return ['total' => 0, 'breakdown' => []];
-        }
+        try {
+            // 1) OPEN cutoffs only — status = 0, archived_at IS NULL
+            $periods = PayrollPeriod::query()
+                ->whereNull('archived_at')
+                ->where('status', 0)
+                ->get(['period_id', 'client_id', 'legacy_client_id', 'end_date']);
 
-        // 2) Clients
-        $clientIds = $periods->pluck('client_id')->filter()->unique()->values()->all();
-        $legacyIds = $periods->whereNull('client_id')
-            ->pluck('legacy_client_id')
-            ->map(fn ($v) => trim((string) $v))
-            ->filter()->unique()->values()->all();
+            if ($periods->isEmpty()) {
+                return $empty;
+            }
 
-        $clients = ClientMaster::query()
-            ->where(function ($q) use ($clientIds, $legacyIds) {
-                if ($clientIds) {
-                    $q->whereIn('client_id', $clientIds);
+            // 2) Clients
+            $clientIds = $periods->pluck('client_id')->filter()->unique()->values()->all();
+            $legacyIds = $periods->whereNull('client_id')
+                ->pluck('legacy_client_id')
+                ->map(fn ($v) => trim((string) $v))
+                ->filter()->unique()->values()->all();
+
+            $clients = ClientMaster::query()
+                ->where(function ($q) use ($clientIds, $legacyIds) {
+                    if ($clientIds) {
+                        $q->whereIn('client_id', $clientIds);
+                    }
+                    if ($legacyIds) {
+                        $q->orWhereIn('legacy_client_id', $legacyIds);
+                    }
+                })
+                ->get(['client_id', 'client_name', 'legacy_client_id']);
+
+            $byId = $clients->keyBy('client_id');
+            $byLegacyClient = $clients
+                ->filter(fn ($c) => trim((string) $c->legacy_client_id) !== '')
+                ->keyBy(fn ($c) => trim((string) $c->legacy_client_id));
+
+            $monthStart = now()->startOfMonth()->toDateString();
+            $monthEnd   = now()->endOfMonth()->toDateString();
+
+            $periodClient = [];
+            $periodGroup  = []; // period_id => 'this_month' | 'overdue' | null
+
+            foreach ($periods as $period) {
+                $client = $period->client_id !== null
+                    ? ($byId[$period->client_id] ?? null)
+                    : ($byLegacyClient[trim((string) $period->legacy_client_id)] ?? null);
+
+                if (!$client) {
+                    continue;
                 }
-                if ($legacyIds) {
-                    $q->orWhereIn('legacy_client_id', $legacyIds);
-                }
-            })
-            ->get(['client_id', 'client_name', 'legacy_client_id']);
 
-        $byId = $clients->keyBy('client_id');
-        $byLegacyClient = $clients
-            ->filter(fn ($c) => trim((string) $c->legacy_client_id) !== '')
-            ->keyBy(fn ($c) => trim((string) $c->legacy_client_id));
-
-        $periodClient = [];
-        foreach ($periods as $period) {
-            $client = $period->client_id !== null
-                ? ($byId[$period->client_id] ?? null)
-                : ($byLegacyClient[trim((string) $period->legacy_client_id)] ?? null);
-
-            if ($client) {
                 $periodClient[$period->period_id] = $client;
-            }
-        }
 
-        if (empty($periodClient)) {
-            return ['total' => 0, 'breakdown' => []];
-        }
+                $group = null;
+                if ($period->end_date) {
+                    $end = Carbon::parse($period->end_date)->toDateString();
 
-        // 3) Eligible employees — dalawang simpleng query, walang OR
-        $resolved   = collect($periodClient)->unique('client_id');
-        $eClientIds = $resolved->pluck('client_id')->all();
-        $eLegacyIds = $resolved
-            ->map(fn ($c) => trim((string) $c->legacy_client_id))
-            ->filter()->unique()->values()->all();
-
-        $em = (new EmployeeMaster)->getTable();
-
-        $eligible = function () use ($em) {
-            return DB::table("$em as em")
-                ->whereNotNull('em.employment_status')
-                ->whereRaw("UPPER(TRIM(em.employment_status)) NOT IN ('T','W','X','Y','Z')")
-                ->whereIn('em.emp_id', function ($q) {
-                    $q->select('emp_id')
-                        ->from('employee_basic_rate')
-                        ->where('employee_status', 1);
-                });
-        };
-
-        $cols = ['em.emp_id', 'em.client_id', 'em.legacy_client_id', 'em.employee_num'];
-
-        $byClientRows = $eligible()
-            ->whereIn('em.client_id', $eClientIds)
-            ->get($cols);
-
-        $byLegacyRows = $eLegacyIds
-            ? $eligible()
-                ->whereNull('em.client_id')
-                ->whereIn('em.legacy_client_id', $eLegacyIds)
-                ->get($cols)
-            : collect();
-
-        $empByClient = [];
-        foreach ($byClientRows as $emp) {
-            $empByClient[$emp->client_id][] = $emp;
-        }
-
-        $empByLegacy = [];
-        foreach ($byLegacyRows as $emp) {
-            $empByLegacy[trim((string) $emp->legacy_client_id)][] = $emp;
-        }
-
-        // 4) Done payroll rows ng mga open cutoff (isang query)
-        $doneRows = DB::table((new EmployeePayroll)->getTable())
-            ->whereIn('period_id', array_keys($periodClient))
-            ->where(function ($q) {
-                $q->whereNull('payroll_status')->orWhere('payroll_status', 'done');
-            })
-            ->get(['period_id', 'client_id', 'emp_id', 'employee_num']);
-
-        $doneNums = [];
-        $doneIds  = [];
-        foreach ($doneRows as $row) {
-            $num = trim((string) ($row->employee_num ?? ''));
-            if ($num !== '') {
-                $doneNums[$row->period_id][$num] = true;
-            }
-            if ($row->client_id !== null && $row->emp_id !== null) {
-                $doneIds[$row->period_id][$row->client_id . '|' . $row->emp_id] = true;
-            }
-        }
-
-        // 5) Bilangin ang pending per cutoff, i-sum per client
-        $counts = [];
-        foreach ($periodClient as $periodId => $client) {
-            $list = $empByClient[$client->client_id] ?? [];
-
-            $legacy = trim((string) ($client->legacy_client_id ?? ''));
-            if ($legacy !== '' && isset($empByLegacy[$legacy])) {
-                $list = array_merge($list, $empByLegacy[$legacy]);
+                    if ($end < $monthStart) {
+                        $group = 'overdue';
+                    } elseif ($end <= $monthEnd) {
+                        $group = 'this_month';
+                    }
+                }
+                $periodGroup[$period->period_id] = $group;
             }
 
-            $pending = 0;
-            foreach ($list as $emp) {
-                $num = trim((string) ($emp->employee_num ?? ''));
+            if (empty($periodClient)) {
+                return $empty;
+            }
 
-                $isDone = ($num !== '' && isset($doneNums[$periodId][$num]))
-                    || ($emp->client_id !== null
-                        && isset($doneIds[$periodId][$emp->client_id . '|' . $emp->emp_id]));
+            // 3) Eligible employees — dalawang simpleng query, walang OR
+            $resolved   = collect($periodClient)->unique('client_id');
+            $eClientIds = $resolved->pluck('client_id')->all();
+            $eLegacyIds = $resolved
+                ->map(fn ($c) => trim((string) $c->legacy_client_id))
+                ->filter()->unique()->values()->all();
 
-                if (!$isDone) {
-                    $pending++;
+            $em = (new EmployeeMaster)->getTable();
+
+            $eligible = function () use ($em) {
+                return DB::table("$em as em")
+                    ->whereNotNull('em.employment_status')
+                    ->whereRaw("UPPER(TRIM(em.employment_status)) NOT IN ('T','W','X','Y','Z')")
+                    ->whereIn('em.emp_id', function ($q) {
+                        $q->select('emp_id')
+                            ->from('employee_basic_rate')
+                            ->where('employee_status', 1);
+                    });
+            };
+
+            $cols = ['em.emp_id', 'em.client_id', 'em.legacy_client_id', 'em.employee_num'];
+
+            $byClientRows = $eligible()
+                ->whereIn('em.client_id', $eClientIds)
+                ->get($cols);
+
+            $byLegacyRows = $eLegacyIds
+                ? $eligible()
+                    ->whereNull('em.client_id')
+                    ->whereIn('em.legacy_client_id', $eLegacyIds)
+                    ->get($cols)
+                : collect();
+
+            $empByClient = [];
+            foreach ($byClientRows as $emp) {
+                $empByClient[$emp->client_id][] = $emp;
+            }
+
+            $empByLegacy = [];
+            foreach ($byLegacyRows as $emp) {
+                $empByLegacy[trim((string) $emp->legacy_client_id)][] = $emp;
+            }
+
+            // 4) Done payroll rows ng mga OPEN cutoff (isang query)
+            $doneRows = DB::table((new EmployeePayroll)->getTable())
+                ->whereIn('period_id', array_keys($periodClient))
+                ->where(function ($q) {
+                    $q->whereNull('payroll_status')->orWhere('payroll_status', 'done');
+                })
+                ->get(['period_id', 'client_id', 'emp_id', 'employee_num']);
+
+            $doneNums = [];
+            $doneIds  = [];
+            foreach ($doneRows as $row) {
+                $num = trim((string) ($row->employee_num ?? ''));
+                if ($num !== '') {
+                    $doneNums[$row->period_id][$num] = true;
+                }
+                if ($row->client_id !== null && $row->emp_id !== null) {
+                    $doneIds[$row->period_id][$row->client_id . '|' . $row->emp_id] = true;
                 }
             }
 
-            if ($pending > 0) {
-                $counts[$client->client_id] ??= [
-                    'client_id'      => $client->client_id,
-                    'client_name'    => $client->client_name ?? "Client #{$client->client_id}",
-                    'employee_count' => 0,
-                ];
-                $counts[$client->client_id]['employee_count'] += $pending;
+            // 5) Bilangin ang pending per cutoff, i-sum per client
+            $counts           = [];
+            $thisMonthPending = 0;
+            $overduePending   = 0;
+
+            foreach ($periodClient as $periodId => $client) {
+                $list = $empByClient[$client->client_id] ?? [];
+
+                $legacy = trim((string) ($client->legacy_client_id ?? ''));
+                if ($legacy !== '' && isset($empByLegacy[$legacy])) {
+                    $list = array_merge($list, $empByLegacy[$legacy]);
+                }
+
+                $pending = 0;
+                foreach ($list as $emp) {
+                    $num = trim((string) ($emp->employee_num ?? ''));
+
+                    $isDone = ($num !== '' && isset($doneNums[$periodId][$num]))
+                        || ($emp->client_id !== null
+                            && isset($doneIds[$periodId][$emp->client_id . '|' . $emp->emp_id]));
+
+                    if (!$isDone) {
+                        $pending++;
+                    }
+                }
+
+                if ($pending > 0) {
+                    $counts[$client->client_id] ??= [
+                        'client_id'      => $client->client_id,
+                        'client_name'    => $client->client_name ?? "Client #{$client->client_id}",
+                        'employee_count' => 0,
+                    ];
+                    $counts[$client->client_id]['employee_count'] += $pending;
+
+                    // ✅ This Month / Overdue grouping
+                    if (($periodGroup[$periodId] ?? null) === 'this_month') {
+                        $thisMonthPending += $pending;
+                    } elseif (($periodGroup[$periodId] ?? null) === 'overdue') {
+                        $overduePending += $pending;
+                    }
+                }
             }
+
+            $breakdown = collect($counts)->sortByDesc('employee_count')->values();
+
+            return [
+                'total'      => (int) $breakdown->sum('employee_count'),
+                'this_month' => $thisMonthPending,
+                'overdue'    => $overduePending,
+                'breakdown'  => $breakdown->toArray(),
+            ];
+        } catch (Throwable $e) {
+            report($e);
+            return $empty;
         }
-
-        $breakdown = collect($counts)->sortByDesc('employee_count')->values();
-
-        return [
-            'total'     => (int) $breakdown->sum('employee_count'),
-            'breakdown' => $breakdown->toArray(),
-        ];
-    } catch (Throwable $e) {
-        report($e);
-        return ['total' => 0, 'breakdown' => []];
     }
-}
 
     /** Last payroll run — global. */
     private function lastPayrollRun($user = null): array

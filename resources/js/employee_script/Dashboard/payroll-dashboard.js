@@ -28,6 +28,10 @@ function setText(id, value) {
     if (el) el.textContent = value ?? '';
 }
 
+function formatNumber(value) {
+    return (Number(value) || 0).toLocaleString();
+}
+
 function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>"']/g, c => (
         { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
@@ -43,6 +47,14 @@ function formatMoney(value) {
     }).format(Number(value) || 0);
 }
 
+// Greeting base sa local time ng browser (hindi sa server)
+function getGreeting() {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 18) return 'Good afternoon';
+    return 'Good evening';
+}
+
 function swalTheme() {
     const isDark = document.documentElement.classList.contains('dark');
     return {
@@ -54,11 +66,11 @@ function swalTheme() {
 function updateCentralizedHeader(response) {
     const welcome = response.welcome || response.data?.welcome || {};
 
-    if (welcome.message) {
-        setText('dashboardWelcome', welcome.message);
-    } else if (welcome.greeting && welcome.user_name) {
-        setText('dashboardWelcome', `${welcome.greeting}, ${welcome.user_name}!`);
-    }
+    // Greeting (browser time) + welcome message, walang date
+    const welcomeText = [getGreeting(), welcome.message]
+        .filter(Boolean)
+        .join(' · ');
+    setText('dashboardWelcome', welcomeText || 'Welcome back!');
 
     if (welcome.user_name) {
         setText('headerUserName', welcome.user_name);
@@ -86,22 +98,26 @@ function renderDashboard(data) {
 
     if (d.this_month_payroll) {
         const m = d.this_month_payroll;
-        setText('payrollThisMonthTotal', m.total ?? 0);
+        setText('payrollThisMonthTotal', formatNumber(m.total));
         setText('payrollThisMonthMonth', m.month || '—');
         setText('payrollThisMonthCount',
             `${m.client_count ?? 0} client${m.client_count === 1 ? '' : 's'}`);
     }
 
     if (d.pending_cutoffs) {
-        setText('payrollPendingCutoffsTotal', d.pending_cutoffs.total ?? 0);
+        setText('payrollPendingCutoffsTotal', formatNumber(d.pending_cutoffs.total));
+        setText('payrollPendingCutoffsThisMonth', formatNumber(d.pending_cutoffs.this_month));
+        setText('payrollPendingCutoffsOverdue', formatNumber(d.pending_cutoffs.overdue));
     }
 
     if (d.active_employees) {
-        setText('payrollActiveEmployeesTotal', d.active_employees.total ?? 0);
+        setText('payrollActiveEmployeesTotal', formatNumber(d.active_employees.total));
     }
 
     if (d.pending_employees) {
-        setText('payrollPendingEmployeesTotal', d.pending_employees.total ?? 0);
+        setText('payrollPendingEmployeesTotal', formatNumber(d.pending_employees.total));
+        setText('payrollPendingEmployeesThisMonth', formatNumber(d.pending_employees.this_month));
+        setText('payrollPendingEmployeesOverdue', formatNumber(d.pending_employees.overdue));
     }
 
     if (d.last_payroll_run) {
@@ -166,19 +182,19 @@ function showModalPage() {
     switch (currentView) {
         case 'this-month':
             title = `This Month Done Payroll — ${data.month || ''}`;
-            totalLabel = `Total: ${total} Done payroll(s) · ${data.client_count || 0} client(s)`;
+            totalLabel = `Total: ${formatNumber(total)} Done payroll(s) · ${data.client_count || 0} client(s)`;
             break;
         case 'pending-cutoffs':
             title = 'Pending Cutoffs';
-            totalLabel = `Total: ${total} cutoff(s)`;
+            totalLabel = `Total: ${formatNumber(total)} cutoff(s) · This month: ${formatNumber(data.this_month)} · Overdue: ${formatNumber(data.overdue)}`;
             break;
         case 'active-employees':
             title = 'Active Employees';
-            totalLabel = `Total: ${total} employee(s)`;
+            totalLabel = `Total: ${formatNumber(total)} employee(s)`;
             break;
         case 'pending-employees':
             title = 'Pending Employees';
-            totalLabel = `Total: ${total} employee(s)`;
+            totalLabel = `Total: ${formatNumber(total)} employee(s) · This month: ${formatNumber(data.this_month)} · Overdue: ${formatNumber(data.overdue)}`;
             break;
     }
 
@@ -187,11 +203,11 @@ function showModalPage() {
             const name = escapeHtml(item.client_name || 'Unknown');
             let value;
             if (currentView === 'this-month') {
-                value = `${item.payroll_count ?? 0} payroll(s)`;
+                value = `${formatNumber(item.payroll_count)} payroll(s)`;
             } else if (currentView === 'pending-cutoffs') {
-                value = item.cutoff_count ?? 0;
+                value = formatNumber(item.cutoff_count);
             } else {
-                value = item.employee_count ?? 0;
+                value = formatNumber(item.employee_count);
             }
 
             return `
@@ -231,23 +247,23 @@ function showModalPage() {
         </div>
     `;
 
-Swal.fire({
-    title: escapeHtml(title),
-    html,
-    width: 500,
-    confirmButtonText: 'Close',
-    confirmButtonColor: '#16a34a',
-    ...swalTheme(),
-    didOpen: () => {
-        Swal.getPopup().querySelectorAll('[data-view-page]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                if (btn.disabled) return;
-                currentPage = parseInt(btn.dataset.viewPage, 10);
-                showModalPage();
+    Swal.fire({
+        title,
+        html,
+        width: 500,
+        confirmButtonText: 'Close',
+        confirmButtonColor: '#16a34a',
+        ...swalTheme(),
+        didOpen: () => {
+            Swal.getPopup().querySelectorAll('[data-view-page]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (btn.disabled) return;
+                    currentPage = parseInt(btn.dataset.viewPage, 10);
+                    showModalPage();
+                });
             });
-        });
-    },
-});
+        },
+    });
 }
 
 export function initPayrollDashboard() {

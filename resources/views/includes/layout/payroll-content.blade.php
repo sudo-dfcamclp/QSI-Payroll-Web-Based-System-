@@ -153,9 +153,22 @@
                         <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Open cutoffs</p>
                     </div>
                     <div class="bg-yellow-100 dark:bg-yellow-900/30 text-yellow-600 dark:text-yellow-400 p-3 rounded-xl">
-                        <i class="fa-solid fa-hourglass-half text-xl"></i>
+                        <i class="fa-solid fa-calendar-clock text-xl"></i>
                     </div>
                 </div>
+
+                <!-- This Month / Overdue -->
+                <div class="mt-4 grid grid-cols-2 gap-3">
+                    <div class="rounded-xl bg-blue-50 px-4 py-3 dark:bg-blue-900/20">
+                        <p class="text-xs text-blue-600 dark:text-blue-300">This Month Cutoff</p>
+                        <p class="mt-1 text-xl font-bold text-blue-700 dark:text-blue-200" id="payrollPendingCutoffsThisMonth">0</p>
+                    </div>
+                    <div class="rounded-xl bg-red-50 px-4 py-3 dark:bg-red-900/20">
+                        <p class="text-xs text-red-600 dark:text-red-300">Overdue</p>
+                        <p class="mt-1 text-xl font-bold text-red-700 dark:text-red-200" id="payrollPendingCutoffsOverdue">0</p>
+                    </div>
+                </div>
+
                 <div class="mt-4 flex items-center justify-between">
                     <p class="text-xs text-gray-400 dark:text-gray-500">Cutoffs still open</p>
                     <button type="button"
@@ -179,6 +192,19 @@
                         <i class="fa-solid fa-hourglass-half text-xl"></i>
                     </div>
                 </div>
+
+                <!-- This Month / Overdue -->
+                <div class="mt-4 grid grid-cols-2 gap-3">
+                    <div class="rounded-xl bg-blue-50 px-4 py-3 dark:bg-blue-900/20">
+                        <p class="text-xs text-blue-600 dark:text-blue-300">This Month Cutoff</p>
+                        <p class="mt-1 text-xl font-bold text-blue-700 dark:text-blue-200" id="payrollPendingEmployeesThisMonth">0</p>
+                    </div>
+                    <div class="rounded-xl bg-red-50 px-4 py-3 dark:bg-red-900/20">
+                        <p class="text-xs text-red-600 dark:text-red-300">Overdue</p>
+                        <p class="mt-1 text-xl font-bold text-red-700 dark:text-red-200" id="payrollPendingEmployeesOverdue">0</p>
+                    </div>
+                </div>
+
                 <div class="mt-4 flex items-center justify-between">
                     <p class="text-xs text-gray-400 dark:text-gray-500">Pending payrolls</p>
                     <button type="button"
