@@ -2,6 +2,7 @@
 
 namespace App\Services\Dashboard;
 
+use App\Models\AuditLog;
 use App\Models\ClientMaster;
 use App\Models\EmployeeMaster;
 use App\Models\EmployeePayroll;
@@ -15,7 +16,16 @@ class PayrollDashboardService
 {
     /** Cache key ng Pending Employees (i-forget ito kapag may nag-save/close/reopen ng payroll). */
     public const PENDING_EMPLOYEES_CACHE_KEY = 'dashboard.payroll.pending_employees';
-    private const PENDING_EMPLOYEES_TTL = 300; // 5 minuto
+    private const PENDING_EMPLOYEES_TTL = 60; // 1 minuto (mabilis mag-refresh)
+
+    /** user_type ng Payroll (tugma sa DashboardController). */
+    private const PAYROLL_USER_TYPE = 5;
+
+    /** Ilan ang ipapadala sa modal ng Activity Logs (para hindi bumigat ang response). */
+    private const ACTIVITY_LOG_LIMIT = 100;
+
+    /** Ilan ang ipapakita sa card. */
+    private const ACTIVITY_LOG_PREVIEW = 5;
 
     public function getData($user, array $welcome = []): array
     {
@@ -26,7 +36,17 @@ class PayrollDashboardService
             'active_employees'   => $this->activeEmployees(),
             'pending_employees'  => $this->pendingEmployees($user),
             'last_payroll_run'   => $this->lastPayrollRun($user),
+            'activity_logs'      => $this->activityLogs(),
         ];
+    }
+
+    /**
+     * ✅ Manual cache invalidation — tawagin ito kapag may nag-close/reopen/archive
+     *    ng cutoff o nag-save ng payroll.
+     */
+    public static function invalidatePendingEmployeesCache(): void
+    {
+        Cache::forget(self::PENDING_EMPLOYEES_CACHE_KEY);
     }
 
     /** This Month Done Payroll — per user (entry_by), isang query. */
@@ -93,14 +113,13 @@ class PayrollDashboardService
         try {
             $periods = PayrollPeriod::query()
                 ->whereNull('archived_at')
-                ->where('status', 0)
+                ->where('status', PayrollPeriod::STATUS_OPEN)
                 ->get(['period_id', 'client_id', 'legacy_client_id', 'end_date']);
 
             if ($periods->isEmpty()) {
                 return $empty;
             }
 
-            // This Month / Overdue
             $monthStart = now()->startOfMonth()->toDateString();
             $monthEnd   = now()->endOfMonth()->toDateString();
             $thisMonth  = 0;
@@ -120,7 +139,6 @@ class PayrollDashboardService
                 }
             }
 
-            // Breakdown per client (para sa View modal)
             $clientIds = $periods->pluck('client_id')->filter()->unique()->values()->all();
             $legacyIds = $periods->whereNull('client_id')
                 ->pluck('legacy_client_id')
@@ -260,8 +278,8 @@ class PayrollDashboardService
     }
 
     /**
-     * Pending Employees — naka-cache (5 minuto).
-     * I-clear gamit ang: Cache::forget(PayrollDashboardService::PENDING_EMPLOYEES_CACHE_KEY);
+     * Pending Employees — naka-cache (1 minuto).
+     * I-clear gamit ang: PayrollDashboardService::invalidatePendingEmployeesCache();
      */
     private function pendingEmployees($user = null): array
     {
@@ -280,7 +298,6 @@ class PayrollDashboardService
     /**
      * Parehong rules ng CutoffEmployeeService:
      *  para sa bawat OPEN cutoff: eligible employees ng client MINUS mga done na.
-     *  4 na query lang, hash lookup sa PHP (walang query kada empleyado).
      *
      * ✅ OPEN cutoffs lang (status = 0, archived_at IS NULL)
      * ✅ This Month / Overdue — base sa end_date ng cutoff.
@@ -290,10 +307,10 @@ class PayrollDashboardService
         $empty = ['total' => 0, 'this_month' => 0, 'overdue' => 0, 'breakdown' => []];
 
         try {
-            // 1) OPEN cutoffs only — status = 0, archived_at IS NULL
+            // 1) OPEN cutoffs only
             $periods = PayrollPeriod::query()
                 ->whereNull('archived_at')
-                ->where('status', 0)
+                ->where('status', PayrollPeriod::STATUS_OPEN)
                 ->get(['period_id', 'client_id', 'legacy_client_id', 'end_date']);
 
             if ($periods->isEmpty()) {
@@ -327,7 +344,7 @@ class PayrollDashboardService
             $monthEnd   = now()->endOfMonth()->toDateString();
 
             $periodClient = [];
-            $periodGroup  = []; // period_id => 'this_month' | 'overdue' | null
+            $periodGroup  = [];
 
             foreach ($periods as $period) {
                 $client = $period->client_id !== null
@@ -357,7 +374,7 @@ class PayrollDashboardService
                 return $empty;
             }
 
-            // 3) Eligible employees — dalawang simpleng query, walang OR
+            // 3) Eligible employees
             $resolved   = collect($periodClient)->unique('client_id');
             $eClientIds = $resolved->pluck('client_id')->all();
             $eLegacyIds = $resolved
@@ -400,7 +417,7 @@ class PayrollDashboardService
                 $empByLegacy[trim((string) $emp->legacy_client_id)][] = $emp;
             }
 
-            // 4) Done payroll rows ng mga OPEN cutoff (isang query)
+            // 4) Done payroll rows ng mga OPEN cutoff
             $doneRows = DB::table((new EmployeePayroll)->getTable())
                 ->whereIn('period_id', array_keys($periodClient))
                 ->where(function ($q) {
@@ -420,7 +437,7 @@ class PayrollDashboardService
                 }
             }
 
-            // 5) Bilangin ang pending per cutoff, i-sum per client
+            // 5) Bilangin ang pending per cutoff
             $counts           = [];
             $thisMonthPending = 0;
             $overduePending   = 0;
@@ -454,7 +471,6 @@ class PayrollDashboardService
                     ];
                     $counts[$client->client_id]['employee_count'] += $pending;
 
-                    // ✅ This Month / Overdue grouping
                     if (($periodGroup[$periodId] ?? null) === 'this_month') {
                         $thisMonthPending += $pending;
                     } elseif (($periodGroup[$periodId] ?? null) === 'overdue') {
@@ -512,6 +528,57 @@ class PayrollDashboardService
         } catch (Throwable $e) {
             report($e);
             return ['date' => null, 'total' => 0, 'count' => 0, 'client_name' => null];
+        }
+    }
+
+    /**
+     * Activity Logs — aksyon ng Payroll users lang (user_type = 5).
+     *  - total  : kabuuang bilang ng logs
+     *  - recent : pinakabagong 5 (para sa card)
+     *  - logs   : hanggang ACTIVITY_LOG_LIMIT (para sa View modal, may pagination sa JS)
+     */
+    private function activityLogs(): array
+    {
+        $empty = ['total' => 0, 'recent' => [], 'logs' => []];
+
+        try {
+            $userModel = config('auth.providers.users.model');
+            $instance  = new $userModel;
+            $table     = $instance->getTable();
+            $key       = $instance->getKeyName();
+
+            $base = fn () => AuditLog::query()
+                ->whereIn('user_id', function ($q) use ($table, $key) {
+                    $q->select($key)
+                        ->from($table)
+                        ->where('user_type', self::PAYROLL_USER_TYPE);
+                });
+
+            $total = (int) $base()->count();
+
+            $logs = $base()
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->limit(self::ACTIVITY_LOG_LIMIT)
+                ->get()
+                ->map(fn ($log) => [
+                    'id'               => $log->id,
+                    'action'           => $log->action,
+                    'description'      => $log->description,
+                    'user_name'        => $log->user_name,
+                    'created_at'       => $log->created_at?->toIso8601String(),
+                    'created_at_human' => $log->created_at?->diffForHumans(),
+                ])
+                ->values();
+
+            return [
+                'total'  => $total,
+                'recent' => $logs->take(self::ACTIVITY_LOG_PREVIEW)->values()->toArray(),
+                'logs'   => $logs->toArray(),
+            ];
+        } catch (Throwable $e) {
+            report($e);
+            return $empty;
         }
     }
 }

@@ -21,6 +21,7 @@ const VIEW_KEY_MAP = {
     'pending-cutoffs': 'pending_cutoffs',
     'active-employees': 'active_employees',
     'pending-employees': 'pending_employees',
+    'activity-logs': 'activity_logs',
 };
 
 function setText(id, value) {
@@ -47,6 +48,19 @@ function formatMoney(value) {
     }).format(Number(value) || 0);
 }
 
+function formatDateTime(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleString('en-PH', {
+        year: 'numeric',
+        month: 'short',
+        day: '2-digit',
+        hour: 'numeric',
+        minute: '2-digit',
+    });
+}
+
 // Greeting base sa local time ng browser (hindi sa server)
 function getGreeting() {
     const hour = new Date().getHours();
@@ -66,7 +80,6 @@ function swalTheme() {
 function updateCentralizedHeader(response) {
     const welcome = response.welcome || response.data?.welcome || {};
 
-    // Greeting (browser time) + welcome message, walang date
     const welcomeText = [getGreeting(), welcome.message]
         .filter(Boolean)
         .join(' · ');
@@ -91,6 +104,39 @@ function updateCentralizedHeader(response) {
             `;
         }
     }
+}
+
+/* ---------- Activity Logs (card) ---------- */
+
+function renderActivityCard(activity = {}) {
+    // ✅ Tinanggal ang setText('payrollActivityTotal', ...) — wala nang total counter sa card
+
+    const box = document.getElementById('payrollActivityList');
+    if (!box) return;
+
+    // ✅ Card: recent (5 items lang) — tulad ng HR
+    const items = activity.recent || [];
+
+    if (!items.length) {
+        box.innerHTML = '<p class="text-sm text-gray-500 dark:text-gray-300">No recent activities.</p>';
+        return;
+    }
+
+    box.innerHTML = items.map(a => `
+        <div class="flex items-start gap-3 p-2.5 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 transition">
+            <div class="bg-teal-100 dark:bg-teal-900/30 text-teal-600 dark:text-teal-400 p-2 rounded-lg shrink-0">
+                <i class="fa-solid fa-clipboard-list text-sm"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+                <p class="text-sm font-medium text-gray-800 dark:text-gray-100 break-words">
+                    ${escapeHtml(a.description || a.action || 'Activity')}
+                </p>
+                <p class="text-xs text-gray-500 dark:text-gray-300 mt-0.5">
+                    ${escapeHtml(a.user_name || 'System')} · ${escapeHtml(a.created_at_human || '')}
+                </p>
+            </div>
+        </div>
+    `).join('');
 }
 
 function renderDashboard(data) {
@@ -127,6 +173,10 @@ function renderDashboard(data) {
                 ? `${formatMoney(d.last_payroll_run.total)} (${d.last_payroll_run.count} employees)`
                 : '—');
     }
+
+    if (d.activity_logs) {
+        renderActivityCard(d.activity_logs);
+    }
 }
 
 async function loadPayrollDashboard() {
@@ -150,12 +200,23 @@ async function loadPayrollDashboard() {
     } catch (err) {
         console.error('[Payroll Dashboard]', err);
         setText('dashboardWelcome', 'Unable to load dashboard.');
+
+        const list = document.getElementById('payrollActivityList');
+        if (list) {
+            list.innerHTML = '<p class="text-sm text-red-500">Unable to load activities.</p>';
+        }
     }
 }
 
 function openViewModal(viewKey) {
     currentView = viewKey;
     currentPage = 1;
+
+    if (viewKey === 'activity-logs') {
+        showActivityModal();
+        return;
+    }
+
     showModalPage();
 }
 
@@ -164,6 +225,83 @@ function getCurrentData() {
     const key = VIEW_KEY_MAP[currentView] || currentView;
     return d[key] || { total: 0, breakdown: [] };
 }
+
+/* ---------- Activity Logs (modal) ---------- */
+
+function showActivityModal() {
+    const data = currentDashboardData?.data?.activity_logs || { total: 0, logs: [] };
+    // ✅ Modal: logs (hanggang 100), may pagination sa JS — tulad ng HR
+    const logs = data.logs || [];
+
+    const totalPages = Math.max(1, Math.ceil(logs.length / PER_PAGE));
+    currentPage = Math.min(Math.max(1, currentPage), totalPages);
+
+    const start = (currentPage - 1) * PER_PAGE;
+    const pageItems = logs.slice(start, start + PER_PAGE);
+
+    const listHtml = pageItems.length
+        ? pageItems.map(a => `
+            <div class="px-4 py-3 border-b border-gray-100 dark:border-gray-700 last:border-b-0">
+                <p class="text-sm font-medium text-gray-800 dark:text-gray-100 break-words">
+                    ${escapeHtml(a.description || a.action || 'Activity')}
+                </p>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                    ${escapeHtml(a.user_name || 'System')}
+                    · ${escapeHtml(formatDateTime(a.created_at))}
+                    ${a.created_at_human ? `(${escapeHtml(a.created_at_human)})` : ''}
+                </p>
+            </div>
+        `).join('')
+        : `<div class="p-4 text-center text-sm text-gray-500 dark:text-gray-400">No activities yet.</div>`;
+
+    // ✅ Tinanggal ang "Total: X activity(ies)" header — direkta na sa list
+    const paginationHtml = totalPages > 1 ? `
+        <div class="flex items-center justify-between mt-3 pt-3 border-t border-gray-200 dark:border-gray-700">
+            <span class="text-xs text-gray-500 dark:text-gray-400">Page ${currentPage} of ${totalPages}</span>
+            <div class="flex items-center gap-2">
+                <button type="button" data-view-page="${currentPage - 1}"
+                        ${currentPage <= 1 ? 'disabled' : ''}
+                        class="px-3 py-1 rounded-lg bg-gray-100 dark:bg-gray-600 text-xs font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-500 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer">
+                    Prev
+                </button>
+                <button type="button" data-view-page="${currentPage + 1}"
+                        ${currentPage >= totalPages ? 'disabled' : ''}
+                        class="px-3 py-1 rounded-lg bg-gray-100 dark:bg-gray-600 text-xs font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-500 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer">
+                    Next
+                </button>
+            </div>
+        </div>
+    ` : '';
+
+    const html = `
+        <div class="text-left">
+            <div class="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
+                ${listHtml}
+            </div>
+            ${paginationHtml}
+        </div>
+    `;
+
+    Swal.fire({
+        title: 'Activity Logs',
+        html,
+        width: 600,
+        confirmButtonText: 'Close',
+        confirmButtonColor: '#16a34a',
+        ...swalTheme(),
+        didOpen: () => {
+            Swal.getPopup().querySelectorAll('[data-view-page]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (btn.disabled) return;
+                    currentPage = parseInt(btn.dataset.viewPage, 10);
+                    showActivityModal();
+                });
+            });
+        },
+    });
+}
+
+/* ---------- Breakdown modal (ibang cards) ---------- */
 
 function showModalPage() {
     const data = getCurrentData();

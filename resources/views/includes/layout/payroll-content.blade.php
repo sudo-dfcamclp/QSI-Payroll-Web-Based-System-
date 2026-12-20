@@ -69,7 +69,7 @@
 {{-- ✅ Payroll Dashboard content --}}
 <div class="container mx-auto px-3 sm:px-4 md:px-6 lg:px-8 py-6 sm:py-8 max-w-7xl">
 
-    <!-- Dashboard Grid — 3 left (maikli), 2 right (mahaba) -->
+    <!-- Dashboard Grid — 3 left (maikli), 3 right (mahaba) -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
         <!-- LEFT COLUMN — 3 cards -->
@@ -141,7 +141,7 @@
 
         </div>
 
-        <!-- RIGHT COLUMN — 2 cards (mahaba) -->
+        <!-- RIGHT COLUMN — 3 cards (mahaba) -->
         <div class="lg:col-span-2 flex flex-col gap-6">
 
             <!-- Pending Cutoffs -->
@@ -211,6 +211,35 @@
                             class="payroll-view-btn text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
                             data-view="pending-employees"
                             data-title="Pending Employees">
+                        View
+                    </button>
+                </div>
+            </div>
+
+            <!-- Activity Logs (Payroll users lang) -->
+            <div class="bg-white dark:bg-gray-700 rounded-2xl shadow-sm hover:shadow-lg transition-shadow duration-300 p-6 border border-gray-100 dark:border-gray-600">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-sm text-gray-500 dark:text-gray-300">Activity Logs</p>
+                        {{-- ✅ Tinanggal ang <h2 id="payrollActivityTotal"> — wala nang total counter --}}
+                        <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">Payroll user activities</p>
+                    </div>
+                    <div class="bg-teal-100 dark:bg-teal-900/30 text-teal-600 dark:text-teal-400 p-3 rounded-xl">
+                        <i class="fa-solid fa-clipboard-list text-xl"></i>
+                    </div>
+                </div>
+
+                <!-- Latest 5 -->
+                <div class="mt-4 space-y-2" id="payrollActivityList">
+                    <p class="text-sm text-gray-500 dark:text-gray-300">Loading...</p>
+                </div>
+
+                <div class="mt-4 flex items-center justify-between">
+                    <p class="text-xs text-gray-400 dark:text-gray-500">Latest 5 activities</p>
+                    <button type="button"
+                            class="payroll-view-btn text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                            data-view="activity-logs"
+                            data-title="Activity Logs">
                         View
                     </button>
                 </div>
