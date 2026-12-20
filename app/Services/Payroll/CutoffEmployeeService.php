@@ -20,24 +20,11 @@ use Illuminate\Support\Collection;
 class CutoffEmployeeService
 {
     /**
-     * @param ClientMaster $client
-     * @param PayrollPeriod $period
-     * @param array $options {
-     *     search?: string,
-     *     page?: int,
-     *     per_page?: int
-     * }
      * @return array{
      *     pending: Collection,
      *     done: Collection,
-     *     pagination: array{
-     *         current_page: int,
-     *         last_page: int,
-     *         per_page: int,
-     *         total: int,
-     *         from: int,
-     *         to: int
-     *     }
+     *     totals: array{pending: int, done: int, total: int},
+     *     pagination: array
      * }
      */
     public function classify(
@@ -92,6 +79,25 @@ class CutoffEmployeeService
         }
 
         /*
+         * Isang rule para sa "done" — ginagamit sa totals at sa page list.
+         */
+        $isDoneEmployee = function ($employee) use ($doneNums, $doneIds): bool {
+            $num = trim((string) ($employee->employee_num ?? ''));
+
+            // First: legacy EmployeeNum match.
+            if ($num !== '' && isset($doneNums[$num])) {
+                return true;
+            }
+
+            // Fallback: new-system identifiers.
+            if ($employee->client_id !== null && $employee->emp_id !== null) {
+                return isset($doneIds[$employee->client_id . '|' . $employee->emp_id]);
+            }
+
+            return false;
+        };
+
+        /*
          * Eligible employees query.
          */
         $employeesQuery = EmployeeMaster::query()
@@ -115,9 +121,7 @@ class CutoffEmployeeService
             });
 
         /*
-         * ✅ Tokenized search sa database.
-         * Bawat token ay dapat tumugma sa last_name, first_name,
-         * middle_name, o employee_num.
+         * Tokenized search sa database.
          */
         if ($search !== '') {
             $tokens = preg_split('/\s+/', $search, -1, PREG_SPLIT_NO_EMPTY);
@@ -134,12 +138,21 @@ class CutoffEmployeeService
         }
 
         /*
-         * ✅ Total count bago i-paginate.
+         * ✅ TOTALS sa BUONG cutoff (hindi per page).
+         * Light columns lang ang kinukuha para mabilis.
          */
-        $totalCount = (clone $employeesQuery)->count();
+        $allEligible = (clone $employeesQuery)->get([
+            'employee_master.emp_id',
+            'employee_master.client_id',
+            'employee_master.employee_num',
+        ]);
+
+        $totalCount = $allEligible->count();
+        $doneTotal = $allEligible->filter($isDoneEmployee)->count();
+        $pendingTotal = $totalCount - $doneTotal;
 
         /*
-         * ✅ Paginated employees.
+         * Paginated employees (para sa listahan lang).
          */
         $employees = $employeesQuery
             ->select([
@@ -170,23 +183,7 @@ class CutoffEmployeeService
         $done = collect();
 
         foreach ($employees as $employee) {
-            $num = trim((string) ($employee->employee_num ?? ''));
-
-            $isDone = false;
-
-            // First: legacy EmployeeNum match.
-            if ($num !== '' && isset($doneNums[$num])) {
-                $isDone = true;
-            }
-
-            // Fallback: new-system identifiers.
-            if (
-                !$isDone
-                && $employee->client_id !== null
-                && $employee->emp_id !== null
-            ) {
-                $isDone = isset($doneIds[$employee->client_id . '|' . $employee->emp_id]);
-            }
+            $isDone = $isDoneEmployee($employee);
 
             $employee->payroll_status = $isDone ? 'done' : 'pending';
 
@@ -200,6 +197,11 @@ class CutoffEmployeeService
         return [
             'pending' => $pending,
             'done' => $done,
+            'totals' => [
+                'pending' => $pendingTotal,
+                'done' => $doneTotal,
+                'total' => $totalCount,
+            ],
             'pagination' => [
                 'current_page' => $page,
                 'last_page' => (int) ceil($totalCount / $perPage),

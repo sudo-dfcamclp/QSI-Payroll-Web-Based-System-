@@ -423,18 +423,23 @@
                         <i class="fa-solid fa-users"></i>
                     </div>
                 </div>
-                <div class="mb-4 grid shrink-0 grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1 dark:bg-gray-900" role="tablist" aria-label="Employee payroll status">
-                    <button type="button" id="payrollPendingTab" role="tab" aria-selected="true" aria-controls="payrollPendingPanel" class="payroll-employee-tab inline-flex min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-md bg-white px-2 py-2.5 text-sm font-semibold text-green-700 shadow-sm transition-colors dark:bg-gray-700 dark:text-green-400">
-                        <i class="fa-solid fa-clock text-xs"></i>
-                        <span>Pending</span>
-                        <span id="payrollPendingCount" class="rounded-full bg-green-100 px-1.5 py-0.5 text-xs font-semibold text-green-700 dark:bg-green-900/50 dark:text-green-300">0</span>
-                    </button>
-                    <button type="button" id="payrollDoneTab" role="tab" aria-selected="false" aria-controls="payrollDonePanel" class="payroll-employee-tab inline-flex min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 py-2.5 text-sm font-medium text-gray-500 transition-colors hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
-                        <i class="fa-solid fa-circle-check text-xs"></i>
-                        <span>Done</span>
-                        <span id="payrollDoneCount" class="rounded-full bg-gray-200 px-1.5 py-0.5 text-xs font-semibold text-gray-600 dark:bg-gray-700 dark:text-gray-300">0</span>
-                    </button>
-                </div>
+           <div class="mb-4 grid shrink-0 grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1 dark:bg-gray-900" role="tablist" aria-label="Employee payroll status">
+    <button type="button" id="payrollPendingTab" role="tab" aria-selected="true" aria-controls="payrollPendingPanel"
+        class="payroll-employee-tab flex min-w-0 cursor-pointer flex-col items-center justify-center rounded-md bg-white px-2 py-2 text-green-700 shadow-sm transition-colors dark:bg-gray-700 dark:text-green-400">
+        <span id="payrollPendingCount" class="text-lg font-bold leading-tight tabular-nums">0</span>
+        <span class="inline-flex items-center gap-1 text-xs font-semibold">
+            <i class="fa-solid fa-clock text-[10px]"></i>Pending
+        </span>
+    </button>
+
+    <button type="button" id="payrollDoneTab" role="tab" aria-selected="false" aria-controls="payrollDonePanel"
+        class="payroll-employee-tab flex min-w-0 cursor-pointer flex-col items-center justify-center rounded-md px-2 py-2 text-gray-500 transition-colors hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
+        <span id="payrollDoneCount" class="text-lg font-bold leading-tight tabular-nums">0</span>
+        <span class="inline-flex items-center gap-1 text-xs font-medium">
+            <i class="fa-solid fa-circle-check text-[10px]"></i>Done
+        </span>
+    </button>
+</div>
                 <div id="payrollPendingPanel" role="tabpanel" aria-labelledby="payrollPendingTab" class="flex min-h-0 flex-1 flex-col">
                     <div class="relative mb-3 shrink-0">
                         <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400"></i>

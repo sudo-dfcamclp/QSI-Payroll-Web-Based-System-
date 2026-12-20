@@ -9,13 +9,13 @@ return new class extends Migration
     {
         DB::unprepared(<<<'SQL'
 CREATE TABLE `employee_payroll` (
-  `payroll_id` bigint(20) unsigned NOT NULL DEFAULT 'NULL' AUTO_INCREMENT,
-  `period_id` bigint(20) unsigned NOT NULL DEFAULT 'NULL',
-  `client_id` bigint(20) unsigned NOT NULL DEFAULT 'NULL',
-  `emp_id` bigint(20) unsigned NOT NULL DEFAULT 'NULL',
-  `legacy_client_id` bigint(20) NULL DEFAULT 'NULL',
-  `employee_num` bigint(20) NULL DEFAULT 'NULL',
-  `control_no` varchar(40) NULL DEFAULT 'NULL',
+  `payroll_id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `period_id` bigint(20) unsigned NOT NULL,
+  `client_id` bigint(20) unsigned NOT NULL,
+  `emp_id` bigint(20) unsigned NOT NULL,
+  `legacy_client_id` bigint(20) NULL DEFAULT NULL,
+  `employee_num` bigint(20) NULL DEFAULT NULL,
+  `control_no` varchar(40) NULL DEFAULT NULL,
   `daily_rate_snapshot` decimal(12,2) NULL DEFAULT NULL,
   `hourly_rate_snapshot` decimal(12,2) NULL DEFAULT NULL,
   `monthly_rate_snapshot` decimal(12,2) NULL DEFAULT NULL,
@@ -81,7 +81,7 @@ CREATE TABLE `employee_payroll` (
 
   `salary_adj` decimal(12,2) NULL DEFAULT 0.00,
   `incentive_pay` decimal(12,2) NULL DEFAULT 0.00,
-  `incentive_remarks` text NULL DEFAULT 'NULL',
+  `incentive_remarks` text NULL,
   `ecola_pay` decimal(12,2) NULL DEFAULT 0.00,
   `m13_rate` decimal(12,2) NULL DEFAULT 0.00,
   `m13_pay` decimal(12,2) NULL DEFAULT 0.00,
@@ -118,19 +118,34 @@ CREATE TABLE `employee_payroll` (
   `deduct_cover_up` tinyint(1) NOT NULL DEFAULT 0,
   `pay_flag_1` tinyint(1) NOT NULL DEFAULT 0,
   `pay_flag_2` tinyint(1) NOT NULL DEFAULT 0,
-  `pay_text_1` varchar(255) NULL DEFAULT 'NULL',
-  `pay_text_2` varchar(255) NULL DEFAULT 'NULL',
-  `entry_by` bigint(20) unsigned NULL DEFAULT 'NULL',
+  `pay_text_1` varchar(255) NULL DEFAULT NULL,
+  `pay_text_2` varchar(255) NULL DEFAULT NULL,
+
+  -- ✅ Payroll status (pending / done) — ayusin ang type/default kung iba sa aktwal na DB
+  `payroll_status` varchar(20) NULL DEFAULT NULL,
+
+  `entry_by` bigint(20) unsigned NULL DEFAULT NULL,
   `entry_date` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+
+  PRIMARY KEY (`payroll_id`),
+  UNIQUE KEY `uq_emp_payroll_period_emp` (`period_id`, `emp_id`),
+
   KEY `idx_emp_payroll_client` (`client_id`),
   KEY `idx_emp_payroll_emp` (`emp_id`),
   KEY `idx_emp_payroll_emp_num` (`employee_num`),
   KEY `idx_emp_payroll_legacy_client` (`legacy_client_id`),
   KEY `idx_emp_payroll_period` (`period_id`),
-  PRIMARY KEY (`payroll_id`),
-  UNIQUE KEY `uq_emp_payroll_period_emp` (`period_id`, `emp_id`),
+
+  -- ✅ DASHBOARD INDEXES
+  -- thisMonthPayroll: WHERE entry_by = ? AND payroll_status = 'done' AND entry_date BETWEEN ...
+  KEY `idx_ep_user_month` (`entry_by`, `payroll_status`, `entry_date`, `client_id`),
+  -- lastPayrollRun: WHERE payroll_status = 'done' ORDER BY entry_date DESC, payroll_id DESC
+  KEY `idx_ep_status_date` (`payroll_status`, `entry_date`, `payroll_id`),
+  -- pendingEmployees + lastPayrollRun aggregate
+  KEY `idx_ep_period_status` (`period_id`, `payroll_status`, `client_id`),
+
   CONSTRAINT `fk_emp_payroll_emp` FOREIGN KEY (`emp_id`) REFERENCES `employee_master` (`emp_id`) ON UPDATE CASCADE ON DELETE RESTRICT,
   CONSTRAINT `fk_emp_payroll_period` FOREIGN KEY (`period_id`) REFERENCES `payroll_period` (`period_id`) ON UPDATE CASCADE ON DELETE RESTRICT,
   CONSTRAINT `fk_emp_payroll_client` FOREIGN KEY (`client_id`) REFERENCES `client_master` (`client_id`) ON UPDATE CASCADE ON DELETE RESTRICT

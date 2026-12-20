@@ -71,15 +71,19 @@ class PayrollEmployeeController extends Controller
 
         $pending = $result['pending']->values();
         $done = $result['done']->values();
+        $totals = $result['totals'];
 
         // 4. Return response.
         return response()->json([
             'success' => true,
             'pending' => $pending,
             'done' => $done,
-            'pending_count' => $pending->count(),
-            'done_count' => $done->count(),
-            'total_count' => $pending->count() + $done->count(),
+
+            // ✅ TOTAL sa buong cutoff (hindi per page)
+            'pending_count' => $totals['pending'],
+            'done_count' => $totals['done'],
+            'total_count' => $totals['total'],
+
             'pagination' => $result['pagination'] ?? null,
             'period_status' => (int) $period->status,
             'is_closed' => $period->isClosed(),

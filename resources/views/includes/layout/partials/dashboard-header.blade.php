@@ -56,7 +56,7 @@
                     <img src="{{ $profileUrl }}"
                          alt="Profile"
                          class="w-full h-full object-cover"
-                         onerror="this.style.display='none'; this.parentElement.innerHTML='<i class=\'fa-solid fa-user text-green-600 dark:text-green-400 text-xl\'></i>';">
+                         onerror="this.onerror=null; this.style.display='none'; this.parentElement.innerHTML='<i class=&quot;fa-solid fa-user text-green-600 dark:text-green-400 text-xl&quot;></i>';">
                 @else
                     <i class="fa-solid fa-user text-green-600 dark:text-green-400 text-xl"></i>
                 @endif
