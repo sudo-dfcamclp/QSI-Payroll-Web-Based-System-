@@ -17,6 +17,9 @@ class HRDashboardService
     /** user_type ng HR (tugma sa DashboardController). */
     private const HR_USER_TYPE = 4;
 
+    /** Ilan ang ipapakita sa card. */
+    private const ACTIVITY_LOG_PREVIEW = 5;
+
     public function getData($user, array $welcome = []): array
     {
         return [
@@ -174,6 +177,8 @@ class HRDashboardService
     /**
      * Pinakabagong aktibidad ng HR users lang (user_type = 4).
      * Ang users table at key ay galing sa auth user model.
+     *
+     * ✅ May old_values / new_values para sa collapsible diff (tulad ng Payroll / System dashboard)
      */
     private function recentActivities(): array
     {
@@ -191,13 +196,18 @@ class HRDashboardService
                 })
                 ->orderByDesc('created_at')
                 ->orderByDesc('id')
-                ->limit(5)
+                ->limit(self::ACTIVITY_LOG_PREVIEW)
                 ->get()
                 ->map(fn ($log) => [
                     'id'               => $log->id,
                     'action'           => $log->action,
+                    'model'            => $log->model,
+                    'model_id'         => $log->model_id,
                     'description'      => $log->description,
+                    'old_values'       => $log->old_values,   // ✅ para sa diff
+                    'new_values'       => $log->new_values,   // ✅ para sa diff
                     'user_name'        => $log->user_name,
+                    'created_at'       => $log->created_at?->toIso8601String(),
                     'created_at_human' => $log->created_at?->diffForHumans(),
                 ])
                 ->values()

@@ -127,6 +127,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 body: JSON.stringify({ username: username, password: password, remember: remember })
             });
 
+            // ✅ CSRF mismatch — friendly message + auto-refresh (bago pa mag-parse)
+            if (response.status === 419) {
+                await showSessionExpired();
+                return;
+            }
+
             const data = await parseJsonResponse(response);
 
             if (response.ok && data.success) {
@@ -232,13 +238,18 @@ document.addEventListener('DOMContentLoaded', () => {
         setButtonLoading(registerButton, true, 'Creating account...');
 
         try {
-            // ✅ Pinalitan ang hardcoded path ng dynamic APP_URL
             const response = await fetch(`${APP_URL}/api/register`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': getCsrfToken() },
                 credentials: 'same-origin',
                 body: JSON.stringify({ username: username, email: email, password: password, password_confirmation: passwordConfirmation })
             });
+
+            // ✅ CSRF mismatch — friendly message + auto-refresh
+            if (response.status === 419) {
+                await showSessionExpired();
+                return;
+            }
 
             const data = await parseJsonResponse(response);
 
@@ -267,6 +278,25 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    // ✅ SHARED: Session expired (419) — Swal + auto-refresh
+    async function showSessionExpired() {
+        await Swal.fire({
+            icon: 'warning',
+            title: 'Session Expired',
+            html: `
+                <p class="text-sm text-gray-600">
+                    Your security token is outdated or your session has expired.<br>
+                    Please refresh the page to continue.
+                </p>
+            `,
+            confirmButtonText: 'Refresh Page',
+            confirmButtonColor: '#0a5d3c',
+            allowOutsideClick: false,
+            allowEscapeKey: false,
+        });
+        window.location.reload();
+    }
+
     // CSRF TOKEN
     function getCsrfToken() {
         const token = document.querySelector('meta[name="csrf-token"]');
@@ -277,14 +307,14 @@ document.addEventListener('DOMContentLoaded', () => {
     async function parseJsonResponse(response) {
         const contentType = response.headers.get('content-type') || '';
         if (contentType.includes('application/json')) return await response.json();
-        
+
         const text = await response.text();
         console.error('Server returned non-JSON response:', { status: response.status, statusText: response.statusText, contentType: contentType, response: text.substring(0, 500) });
 
         if (response.status === 404) throw new Error('Authentication endpoint was not found. Check your Laravel routes.');
         if (response.status === 419) throw new Error('Your session or CSRF token has expired. Please refresh the page and try again.');
         if (response.status >= 500) throw new Error('Laravel encountered a server error. Check the Laravel error log.');
-        
+
         throw new Error(`Server returned an unexpected response (HTTP ${response.status}).`);
     }
 

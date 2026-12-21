@@ -106,15 +106,125 @@ function updateCentralizedHeader(response) {
     }
 }
 
+/* ---------- Diff helpers (date-aware, MM/DD/YYYY) ---------- */
+
+function isDateLike(value) {
+    if (typeof value !== 'string') return false;
+    return /^\d{4}-\d{2}-\d{2}([T\s]\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?)?$/.test(value.trim());
+}
+
+function formatReadableDate(value) {
+    const str = String(value).trim();
+
+    if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+        const [y, m, d] = str.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        return dt.toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+        });
+    }
+
+    const normalized = str.includes('T') ? str : str.replace(' ', 'T') + 'Z';
+    const dt = new Date(normalized);
+
+    if (Number.isNaN(dt.getTime())) {
+        return str;
+    }
+
+    return dt.toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    });
+}
+
+function formatDiffValue(value) {
+    if (value === null || value === undefined || value === '') {
+        return '—';
+    }
+    if (typeof value === 'boolean') {
+        return value ? 'true' : 'false';
+    }
+    if (typeof value === 'object') {
+        return JSON.stringify(value);
+    }
+    if (typeof value === 'string' && isDateLike(value)) {
+        return formatReadableDate(value);
+    }
+    return String(value);
+}
+
+function normalizeForCompare(value) {
+    if (value === null || value === undefined || value === '') {
+        return '';
+    }
+    if (typeof value === 'string' && isDateLike(value)) {
+        const str = value.trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+            return str;
+        }
+        const normalized = str.includes('T') ? str : str.replace(' ', 'T') + 'Z';
+        const dt = new Date(normalized);
+        if (!Number.isNaN(dt.getTime())) {
+            return dt.toISOString().slice(0, 10);
+        }
+    }
+    return String(value);
+}
+
+function buildCollapsibleDiff(log) {
+    if (log.action !== 'updated') {
+        return '';
+    }
+
+    const oldValues = log.old_values || {};
+    const newValues = log.new_values || {};
+
+    const changedKeys = Object.keys(newValues).filter(key => {
+        const oldNorm = normalizeForCompare(oldValues[key]);
+        const newNorm = normalizeForCompare(newValues[key]);
+        return oldNorm !== newNorm && newValues[key] !== undefined;
+    });
+
+    if (!changedKeys.length) {
+        return '';
+    }
+
+    const rows = changedKeys.map(key => {
+        const oldVal = formatDiffValue(oldValues[key]);
+        const newVal = formatDiffValue(newValues[key]);
+
+        return `
+            <div class="flex items-start gap-2 py-0.5">
+                <span class="font-semibold text-gray-600 dark:text-gray-300 min-w-[120px] break-words">${escapeHtml(key)}:</span>
+                <span class="text-red-600 dark:text-red-400 line-through break-words">${escapeHtml(oldVal)}</span>
+                <span class="text-gray-400 dark:text-gray-500">→</span>
+                <span class="text-green-600 dark:text-green-400 break-words">${escapeHtml(newVal)}</span>
+            </div>
+        `;
+    }).join('');
+
+    return `
+        <details class="mt-2 group">
+            <summary class="text-xs text-blue-600 dark:text-blue-400 cursor-pointer hover:underline select-none list-none flex items-center gap-1">
+                <i class="fa-solid fa-chevron-right text-[10px] transition-transform group-open:rotate-90"></i>
+                <span>Show changes (${changedKeys.length})</span>
+            </summary>
+            <div class="mt-1 pl-4 border-l-2 border-blue-300 dark:border-blue-600 space-y-0.5">
+                ${rows}
+            </div>
+        </details>
+    `;
+}
+
 /* ---------- Activity Logs (card) ---------- */
 
 function renderActivityCard(activity = {}) {
-    // ✅ Tinanggal ang setText('payrollActivityTotal', ...) — wala nang total counter sa card
-
     const box = document.getElementById('payrollActivityList');
     if (!box) return;
 
-    // ✅ Card: recent (5 items lang) — tulad ng HR
     const items = activity.recent || [];
 
     if (!items.length) {
@@ -122,21 +232,29 @@ function renderActivityCard(activity = {}) {
         return;
     }
 
-    box.innerHTML = items.map(a => `
-        <div class="flex items-start gap-3 p-2.5 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 transition">
-            <div class="bg-teal-100 dark:bg-teal-900/30 text-teal-600 dark:text-teal-400 p-2 rounded-lg shrink-0">
-                <i class="fa-solid fa-clipboard-list text-sm"></i>
+    box.innerHTML = items.map(a => {
+        const isError = a.action === 'error' || a.action === 'deleted';
+        const actionLabel = (a.action || '').toUpperCase();
+        const diffHtml = buildCollapsibleDiff(a);
+
+        return `
+            <div class="flex items-start gap-3 p-2.5 rounded-lg ${isError ? 'bg-red-50 dark:bg-red-900/20' : 'hover:bg-gray-50 dark:hover:bg-gray-600'} transition">
+                <div class="bg-teal-100 dark:bg-teal-900/30 text-teal-600 dark:text-teal-400 p-2 rounded-lg shrink-0">
+                    <i class="fa-solid fa-clipboard-list text-sm"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <p class="text-sm font-medium text-gray-800 dark:text-gray-100 break-words">
+                        <span class="${isError ? 'text-red-600' : 'text-green-600'} font-bold">[${escapeHtml(actionLabel)}]</span>
+                        ${escapeHtml(a.description || a.action || 'Activity')}
+                    </p>
+                    <p class="text-xs text-gray-500 dark:text-gray-300 mt-0.5">
+                        ${escapeHtml(a.user_name || 'System')} · ${escapeHtml(a.created_at_human || '')}
+                    </p>
+                    ${diffHtml}
+                </div>
             </div>
-            <div class="flex-1 min-w-0">
-                <p class="text-sm font-medium text-gray-800 dark:text-gray-100 break-words">
-                    ${escapeHtml(a.description || a.action || 'Activity')}
-                </p>
-                <p class="text-xs text-gray-500 dark:text-gray-300 mt-0.5">
-                    ${escapeHtml(a.user_name || 'System')} · ${escapeHtml(a.created_at_human || '')}
-                </p>
-            </div>
-        </div>
-    `).join('');
+        `;
+    }).join('');
 }
 
 function renderDashboard(data) {
@@ -226,11 +344,10 @@ function getCurrentData() {
     return d[key] || { total: 0, breakdown: [] };
 }
 
-/* ---------- Activity Logs (modal) ---------- */
+/* ---------- Activity Logs (modal) — may collapsible diff ---------- */
 
 function showActivityModal() {
     const data = currentDashboardData?.data?.activity_logs || { total: 0, logs: [] };
-    // ✅ Modal: logs (hanggang 100), may pagination sa JS — tulad ng HR
     const logs = data.logs || [];
 
     const totalPages = Math.max(1, Math.ceil(logs.length / PER_PAGE));
@@ -240,21 +357,32 @@ function showActivityModal() {
     const pageItems = logs.slice(start, start + PER_PAGE);
 
     const listHtml = pageItems.length
-        ? pageItems.map(a => `
-            <div class="px-4 py-3 border-b border-gray-100 dark:border-gray-700 last:border-b-0">
-                <p class="text-sm font-medium text-gray-800 dark:text-gray-100 break-words">
-                    ${escapeHtml(a.description || a.action || 'Activity')}
-                </p>
-                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                    ${escapeHtml(a.user_name || 'System')}
-                    · ${escapeHtml(formatDateTime(a.created_at))}
-                    ${a.created_at_human ? `(${escapeHtml(a.created_at_human)})` : ''}
-                </p>
-            </div>
-        `).join('')
+        ? pageItems.map(a => {
+            const isError = a.action === 'error' || a.action === 'deleted';
+            const actionLabel = (a.action || '').toUpperCase();
+            const diffHtml = buildCollapsibleDiff(a);
+
+            return `
+                <div class="px-4 py-3 border-b border-gray-100 dark:border-gray-700 last:border-b-0 ${isError ? 'bg-red-50 dark:bg-red-900/20' : ''}">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="flex-1 min-w-0">
+                            <p class="text-sm font-medium text-gray-800 dark:text-gray-100 break-words">
+                                <span class="${isError ? 'text-red-600' : 'text-green-600'} font-bold">[${escapeHtml(actionLabel)}]</span>
+                                ${escapeHtml(a.description || a.action || 'Activity')}
+                            </p>
+                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                                ${escapeHtml(a.user_name || 'System')}
+                                · ${escapeHtml(formatDateTime(a.created_at))}
+                                ${a.created_at_human ? `(${escapeHtml(a.created_at_human)})` : ''}
+                            </p>
+                            ${diffHtml}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join('')
         : `<div class="p-4 text-center text-sm text-gray-500 dark:text-gray-400">No activities yet.</div>`;
 
-    // ✅ Tinanggal ang "Total: X activity(ies)" header — direkta na sa list
     const paginationHtml = totalPages > 1 ? `
         <div class="flex items-center justify-between mt-3 pt-3 border-t border-gray-200 dark:border-gray-700">
             <span class="text-xs text-gray-500 dark:text-gray-400">Page ${currentPage} of ${totalPages}</span>
@@ -285,7 +413,7 @@ function showActivityModal() {
     Swal.fire({
         title: 'Activity Logs',
         html,
-        width: 600,
+        width: 700,
         confirmButtonText: 'Close',
         confirmButtonColor: '#16a34a',
         ...swalTheme(),

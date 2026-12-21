@@ -18,10 +18,6 @@ let isLoading = false;
 let headerInitialized = false;
 const REFRESH_INTERVAL_MS = 10000;
 
-// =========================================================
-// ✅ MAIN INIT
-// =========================================================
-
 export function initSystemDashboard() {
     loadSystemDashboard();
     startAutoRefresh();
@@ -59,10 +55,6 @@ function stopAutoRefresh() {
         refreshInterval = null;
     }
 }
-
-// =========================================================
-// ✅ FETCH + RENDER
-// =========================================================
 
 async function loadSystemDashboard() {
     if (isLoading) return;
@@ -158,54 +150,74 @@ function renderSystemDashboard(response) {
     }
 }
 
-// =========================================================
-// ✅ AUDIT LOG DIFF BUILDER
-// =========================================================
+/* ---------- Diff helpers (date-aware, MM/DD/YYYY) ---------- */
 
-/**
- * ✅ Build diff HTML — old_values → new_values
- *    Only shows changed fields (where old !== new)
- */
-function buildDiffHtml(log) {
-    if (log.action !== 'updated') {
-        return '';
-    }
-
-    const oldValues = log.old_values || {};
-    const newValues = log.new_values || {};
-
-    const changedKeys = Object.keys(newValues).filter(
-        key => oldValues[key] !== newValues[key] && newValues[key] !== undefined
-    );
-
-    if (!changedKeys.length) {
-        return '';
-    }
-
-    const rows = changedKeys.map(key => {
-        const oldVal = formatDiffValue(oldValues[key]);
-        const newVal = formatDiffValue(newValues[key]);
-
-        return `
-            <div class="flex items-start gap-2 py-0.5">
-                <span class="font-semibold text-gray-600 dark:text-gray-300 min-w-[140px]">${escapeHtml(key)}:</span>
-                <span class="text-red-600 dark:text-red-400 line-through">${escapeHtml(oldVal)}</span>
-                <span class="text-gray-400 dark:text-gray-500">→</span>
-                <span class="text-green-600 dark:text-green-400">${escapeHtml(newVal)}</span>
-            </div>
-        `;
-    }).join('');
-
-    return `
-        <div class="mt-2 pl-4 border-l-2 border-blue-300 dark:border-blue-600 space-y-0.5">
-            ${rows}
-        </div>
-    `;
+function isDateLike(value) {
+    if (typeof value !== 'string') return false;
+    return /^\d{4}-\d{2}-\d{2}([T\s]\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?)?$/.test(value.trim());
 }
 
-/**
- * ✅ Build collapsible diff — naka-collapse by default — may "Show changes (N)" summary
- */
+function formatReadableDate(value) {
+    const str = String(value).trim();
+
+    if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+        const [y, m, d] = str.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        return dt.toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+        });
+    }
+
+    const normalized = str.includes('T') ? str : str.replace(' ', 'T') + 'Z';
+    const dt = new Date(normalized);
+
+    if (Number.isNaN(dt.getTime())) {
+        return str;
+    }
+
+    return dt.toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    });
+}
+
+function formatDiffValue(value) {
+    if (value === null || value === undefined || value === '') {
+        return '—';
+    }
+    if (typeof value === 'boolean') {
+        return value ? 'true' : 'false';
+    }
+    if (typeof value === 'object') {
+        return JSON.stringify(value);
+    }
+    if (typeof value === 'string' && isDateLike(value)) {
+        return formatReadableDate(value);
+    }
+    return String(value);
+}
+
+function normalizeForCompare(value) {
+    if (value === null || value === undefined || value === '') {
+        return '';
+    }
+    if (typeof value === 'string' && isDateLike(value)) {
+        const str = value.trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+            return str;
+        }
+        const normalized = str.includes('T') ? str : str.replace(' ', 'T') + 'Z';
+        const dt = new Date(normalized);
+        if (!Number.isNaN(dt.getTime())) {
+            return dt.toISOString().slice(0, 10);
+        }
+    }
+    return String(value);
+}
+
 function buildCollapsibleDiff(log) {
     if (log.action !== 'updated') {
         return '';
@@ -214,9 +226,11 @@ function buildCollapsibleDiff(log) {
     const oldValues = log.old_values || {};
     const newValues = log.new_values || {};
 
-    const changedKeys = Object.keys(newValues).filter(
-        key => oldValues[key] !== newValues[key] && newValues[key] !== undefined
-    );
+    const changedKeys = Object.keys(newValues).filter(key => {
+        const oldNorm = normalizeForCompare(oldValues[key]);
+        const newNorm = normalizeForCompare(newValues[key]);
+        return oldNorm !== newNorm && newValues[key] !== undefined;
+    });
 
     if (!changedKeys.length) {
         return '';
@@ -228,10 +242,10 @@ function buildCollapsibleDiff(log) {
 
         return `
             <div class="flex items-start gap-2 py-0.5">
-                <span class="font-semibold text-gray-600 dark:text-gray-300 min-w-[140px]">${escapeHtml(key)}:</span>
-                <span class="text-red-600 dark:text-red-400 line-through">${escapeHtml(oldVal)}</span>
+                <span class="font-semibold text-gray-600 dark:text-gray-300 min-w-[140px] break-words">${escapeHtml(key)}:</span>
+                <span class="text-red-600 dark:text-red-400 line-through break-words">${escapeHtml(oldVal)}</span>
                 <span class="text-gray-400 dark:text-gray-500">→</span>
-                <span class="text-green-600 dark:text-green-400">${escapeHtml(newVal)}</span>
+                <span class="text-green-600 dark:text-green-400 break-words">${escapeHtml(newVal)}</span>
             </div>
         `;
     }).join('');
@@ -249,28 +263,7 @@ function buildCollapsibleDiff(log) {
     `;
 }
 
-/**
- * ✅ Format a diff value — handle null, arrays, objects, booleans
- */
-function formatDiffValue(value) {
-    if (value === null || value === undefined || value === '') {
-        return '—';
-    }
-
-    if (typeof value === 'boolean') {
-        return value ? 'true' : 'false';
-    }
-
-    if (typeof value === 'object') {
-        return JSON.stringify(value);
-    }
-
-    return String(value);
-}
-
-// =========================================================
-// ✅ AUDIT LOGS — DASHBOARD (6 lang) — collapsible diff
-// =========================================================
+/* ---------- Audit Logs — DASHBOARD (6 lang) — collapsible diff ---------- */
 
 function renderAuditLogs(logs) {
     const container = document.getElementById('systemAuditLogsContainer');
@@ -323,9 +316,7 @@ function renderAuditLogsError() {
     `;
 }
 
-// =========================================================
-// ✅ VIEW FULL LOGS MODAL
-// =========================================================
+/* ---------- View Full Logs modal ---------- */
 
 async function openAuditLogsModal() {
     const isDark = document.documentElement.classList.contains('dark');
@@ -480,9 +471,7 @@ function renderAuditLogsModal(data) {
     `;
 }
 
-// =========================================================
-// ✅ HELPERS
-// =========================================================
+/* ---------- Helpers ---------- */
 
 function updateHealthBar(prefix, value) {
     const bar = document.getElementById(`${prefix}UsageBar`);
@@ -515,5 +504,4 @@ function escapeHtml(value) {
     ));
 }
 
-// Attach pagination listener once on module load
 attachAuditModalPagination();

@@ -4,7 +4,6 @@ import Swal from 'sweetalert2';
 
 const $ = (id) => document.getElementById(id);
 
-// Kinukuha ang URL mula sa blade (route('api.dashboard')) para laging tama ang base path.
 const getEndpoint = () =>
     $('hrDashboard')?.dataset.endpoint || '/api/dashboard';
 
@@ -19,7 +18,6 @@ const escapeHtml = (v) =>
 
 const formatNumber = (n) => Number(n ?? 0).toLocaleString();
 
-// Greeting base sa local time ng browser (hindi sa server)
 const getGreeting = () => {
     const hour = new Date().getHours();
     if (hour < 12) return 'Good morning';
@@ -75,6 +73,119 @@ function renderStats(data = {}) {
     }
 }
 
+/* ---------- Diff helpers (date-aware, MM/DD/YYYY) ---------- */
+
+function isDateLike(value) {
+    if (typeof value !== 'string') return false;
+    return /^\d{4}-\d{2}-\d{2}([T\s]\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?)?$/.test(value.trim());
+}
+
+function formatReadableDate(value) {
+    const str = String(value).trim();
+
+    if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+        const [y, m, d] = str.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        return dt.toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+        });
+    }
+
+    const normalized = str.includes('T') ? str : str.replace(' ', 'T') + 'Z';
+    const dt = new Date(normalized);
+
+    if (Number.isNaN(dt.getTime())) {
+        return str;
+    }
+
+    return dt.toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    });
+}
+
+function formatDiffValue(value) {
+    if (value === null || value === undefined || value === '') {
+        return '—';
+    }
+    if (typeof value === 'boolean') {
+        return value ? 'true' : 'false';
+    }
+    if (typeof value === 'object') {
+        return JSON.stringify(value);
+    }
+    if (typeof value === 'string' && isDateLike(value)) {
+        return formatReadableDate(value);
+    }
+    return String(value);
+}
+
+function normalizeForCompare(value) {
+    if (value === null || value === undefined || value === '') {
+        return '';
+    }
+    if (typeof value === 'string' && isDateLike(value)) {
+        const str = value.trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+            return str;
+        }
+        const normalized = str.includes('T') ? str : str.replace(' ', 'T') + 'Z';
+        const dt = new Date(normalized);
+        if (!Number.isNaN(dt.getTime())) {
+            return dt.toISOString().slice(0, 10);
+        }
+    }
+    return String(value);
+}
+
+function buildCollapsibleDiff(log) {
+    if (log.action !== 'updated') {
+        return '';
+    }
+
+    const oldValues = log.old_values || {};
+    const newValues = log.new_values || {};
+
+    const changedKeys = Object.keys(newValues).filter(key => {
+        const oldNorm = normalizeForCompare(oldValues[key]);
+        const newNorm = normalizeForCompare(newValues[key]);
+        return oldNorm !== newNorm && newValues[key] !== undefined;
+    });
+
+    if (!changedKeys.length) {
+        return '';
+    }
+
+    const rows = changedKeys.map(key => {
+        const oldVal = formatDiffValue(oldValues[key]);
+        const newVal = formatDiffValue(newValues[key]);
+
+        return `
+            <div class="flex items-start gap-2 py-0.5">
+                <span class="font-semibold text-gray-600 dark:text-gray-300 min-w-[120px] break-words">${escapeHtml(key)}:</span>
+                <span class="text-red-600 dark:text-red-400 line-through break-words">${escapeHtml(oldVal)}</span>
+                <span class="text-gray-400 dark:text-gray-500">→</span>
+                <span class="text-green-600 dark:text-green-400 break-words">${escapeHtml(newVal)}</span>
+            </div>
+        `;
+    }).join('');
+
+    return `
+        <details class="mt-2 group">
+            <summary class="text-xs text-blue-600 dark:text-blue-400 cursor-pointer hover:underline select-none list-none flex items-center gap-1">
+                <i class="fa-solid fa-chevron-right text-[10px] transition-transform group-open:rotate-90"></i>
+                <span>Show changes (${changedKeys.length})</span>
+            </summary>
+            <div class="mt-1 pl-4 border-l-2 border-blue-300 dark:border-blue-600 space-y-0.5">
+                ${rows}
+            </div>
+        </details>
+    `;
+}
+
 function renderActivities(items = []) {
     const box = $('hrActivities');
     if (!box) return;
@@ -84,19 +195,29 @@ function renderActivities(items = []) {
         return;
     }
 
-    box.innerHTML = items.map((a) => `
-        <div class="flex items-center gap-4 p-3 hover:bg-gray-50 dark:hover:bg-gray-600 rounded-lg transition">
-            <div class="bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 p-2 rounded-lg">
-                <i class="fa-solid fa-briefcase"></i>
+    box.innerHTML = items.map((a) => {
+        const isError = a.action === 'error' || a.action === 'deleted';
+        const actionLabel = (a.action || '').toUpperCase();
+        const diffHtml = buildCollapsibleDiff(a);
+
+        return `
+            <div class="flex items-start gap-3 p-3 rounded-lg ${isError ? 'bg-red-50 dark:bg-red-900/20' : 'hover:bg-gray-50 dark:hover:bg-gray-600'} transition">
+                <div class="bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 p-2 rounded-lg shrink-0">
+                    <i class="fa-solid fa-briefcase"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <p class="font-medium text-gray-800 dark:text-gray-100 break-words">
+                        <span class="${isError ? 'text-red-600' : 'text-green-600'} font-bold">[${escapeHtml(actionLabel)}]</span>
+                        ${escapeHtml(a.description ?? a.action)}
+                    </p>
+                    <p class="text-xs text-gray-500 dark:text-gray-300 mt-0.5">
+                        ${escapeHtml(a.user_name ?? 'System')} · ${escapeHtml(a.created_at_human ?? '')}
+                    </p>
+                    ${diffHtml}
+                </div>
             </div>
-            <div class="flex-1">
-                <p class="font-medium text-gray-800 dark:text-gray-100">${escapeHtml(a.description ?? a.action)}</p>
-                <p class="text-xs text-gray-500 dark:text-gray-300">
-                    ${escapeHtml(a.user_name ?? 'System')} · ${escapeHtml(a.created_at_human ?? '')}
-                </p>
-            </div>
-        </div>
-    `).join('');
+        `;
+    }).join('');
 }
 
 /* ---------- End of Contract modal ---------- */

@@ -536,6 +536,8 @@ class PayrollDashboardService
      *  - total  : kabuuang bilang ng logs
      *  - recent : pinakabagong 5 (para sa card)
      *  - logs   : hanggang ACTIVITY_LOG_LIMIT (para sa View modal, may pagination sa JS)
+     *
+     *  ✅ May old_values / new_values para sa collapsible diff (tulad ng System dashboard)
      */
     private function activityLogs(): array
     {
@@ -564,7 +566,11 @@ class PayrollDashboardService
                 ->map(fn ($log) => [
                     'id'               => $log->id,
                     'action'           => $log->action,
+                    'model'            => $log->model,
+                    'model_id'         => $log->model_id,
                     'description'      => $log->description,
+                    'old_values'       => $log->old_values,   // ✅ para sa diff
+                    'new_values'       => $log->new_values,   // ✅ para sa diff
                     'user_name'        => $log->user_name,
                     'created_at'       => $log->created_at?->toIso8601String(),
                     'created_at_human' => $log->created_at?->diffForHumans(),
