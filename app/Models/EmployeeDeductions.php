@@ -20,6 +20,8 @@ class EmployeeDeductions extends Model
         'client_id',
         'deduction_type_id',
         'payment',
+        'loan_amort',
+        'repayment_frequency',
         'total_amount',
         'balance',
         'start_date',
@@ -30,6 +32,8 @@ class EmployeeDeductions extends Model
 
     protected $casts = [
         'payment' => 'decimal:2',
+        'loan_amort' => 'decimal:2',
+        'repayment_frequency' => 'integer',
         'total_amount' => 'decimal:2',
         'balance' => 'decimal:2',
         'status' => 'integer',
@@ -49,7 +53,8 @@ class EmployeeDeductions extends Model
 
     public function deductionType(): BelongsTo
     {
-        return $this->belongsTo(DeductionTypes::class, 'deduction_type_id', 'id');
+        // withTrashed: nananatili ang title kahit na-soft delete na ang type
+        return $this->belongsTo(DeductionTypes::class, 'deduction_type_id', 'id')->withTrashed();
     }
 
     public function entryBy(): BelongsTo

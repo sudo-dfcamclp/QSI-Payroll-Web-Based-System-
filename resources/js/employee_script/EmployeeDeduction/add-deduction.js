@@ -7,6 +7,18 @@ import { loadDeductions } from './deductions.js';
 import permissionManager from '../../components/permission-manager.js';
 
 // ---------------------------------------------------------
+// CONSTANTS
+// ---------------------------------------------------------
+
+// Dapat kapareho ng LoanAmortService::FREQUENCIES sa backend.
+// (value = divisor ng monthly loan amort)
+const REPAYMENT_FREQUENCIES = [
+    { value: 1, label: 'Monthly' },
+    { value: 2, label: 'Semi Monthly' },
+    { value: 4, label: 'Weekly' },
+];
+
+// ---------------------------------------------------------
 // DARK MODE HELPERS
 // ---------------------------------------------------------
 
@@ -44,6 +56,10 @@ function swalFormTheme() {
     };
 }
 
+// ---------------------------------------------------------
+// DATE HELPERS
+// ---------------------------------------------------------
+
 function getLocalDateTime() {
     const now = new Date();
     const year = now.getFullYear();
@@ -58,6 +74,113 @@ function getLocalDate() {
     return getLocalDateTime().split('T')[0];
 }
 
+// ---------------------------------------------------------
+// LOAN AMORT HELPERS
+// ---------------------------------------------------------
+
+function formatPeso(value) {
+    return '₱' + Number(value).toLocaleString('en-PH', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
+}
+
+// Pareho ng LoanAmortService::computePayment() — integer centavos
+// para walang floating point na pagkakaiba. Server pa rin ang authoritative.
+function computePerCutoff(loanAmort, frequency) {
+    const amortCents = Math.round(loanAmort * 100);
+    return Math.round(amortCents / frequency) / 100;
+}
+
+function isMandatoryLoanSelected(typeSelect) {
+    const option = typeSelect?.selectedOptions?.[0];
+    return option?.dataset?.mandatory === '1';
+}
+
+function renderLoanAmortPreview(popup, mandatory) {
+    const preview = popup.querySelector('#swalPaymentPreview');
+    if (!preview) return;
+
+    preview.hidden = !mandatory;
+    if (!mandatory) {
+        preview.innerHTML = '';
+        return;
+    }
+
+    const dark = isDarkMode();
+    const boxStyle = [
+        'margin-top:8px',
+        'padding:8px 12px',
+        'border-radius:8px',
+        'font-size:12px',
+        `background:${dark ? '#111827' : '#f0fdf4'}`,
+        `border:1px solid ${dark ? '#374151' : '#bbf7d0'}`,
+    ].join(';');
+    const mutedColor = dark ? '#9ca3af' : '#6b7280';
+    const strongColor = dark ? '#4ade80' : '#15803d';
+
+    const amort = Number(popup.querySelector('#swalPartialPayment').value);
+    const frequency = Number(popup.querySelector('#swalRepaymentFrequency').value);
+
+    if (!Number.isFinite(amort) || amort <= 0 || !frequency) {
+        preview.innerHTML = `
+            <div style="${boxStyle}">
+                <span style="color:${mutedColor}">
+                    Enter loan amort and select repayment frequency to preview the partial payment.
+                </span>
+            </div>
+        `;
+        return;
+    }
+
+    const frequencyLabel = REPAYMENT_FREQUENCIES.find(f => f.value === frequency)?.label || '';
+    const perCutoff = computePerCutoff(amort, frequency);
+
+    preview.innerHTML = `
+        <div style="${boxStyle}">
+            <div style="color:${mutedColor}">
+                ${escapeHtml(formatPeso(amort))} ÷ ${frequency} (${escapeHtml(frequencyLabel)})
+            </div>
+            <div style="color:${strongColor};font-weight:600;margin-top:2px">
+                Partial Payment: ${escapeHtml(formatPeso(perCutoff))}
+            </div>
+        </div>
+    `;
+}
+
+function setupLoanAmortFields() {
+    const popup = Swal.getPopup();
+    if (!popup) return;
+
+    const typeSelect = popup.querySelector('#swalDeductionType');
+    const frequencyWrap = popup.querySelector('#swalFrequencyWrap');
+    const frequencySelect = popup.querySelector('#swalRepaymentFrequency');
+    const amountLabel = popup.querySelector('#swalPaymentLabel');
+    const amountInput = popup.querySelector('#swalPartialPayment');
+
+    const update = () => {
+        const mandatory = isMandatoryLoanSelected(typeSelect);
+
+        frequencyWrap.hidden = !mandatory;
+        amountLabel.textContent = mandatory ? 'Loan Amort' : 'Partial Payment';
+        amountInput.placeholder = mandatory ? 'Enter loan amort' : 'Enter partial payment';
+
+        if (!mandatory) frequencySelect.value = '';
+
+        renderLoanAmortPreview(popup, mandatory);
+    };
+
+    typeSelect.addEventListener('change', update);
+    amountInput.addEventListener('input', update);
+    frequencySelect.addEventListener('change', update);
+
+    update();
+}
+
+// ---------------------------------------------------------
+// DEDUCTION TYPES
+// ---------------------------------------------------------
+
 async function loadDeductionTypes() {
     const response = await fetchJson(API.types);
     if (!response.success) throw new Error(response.message || 'Unable to load deduction types.');
@@ -65,8 +188,22 @@ async function loadDeductionTypes() {
 }
 
 function renderDeductionTypeOptions(types) {
-    return types.map(type => `<option value="${escapeHtml(type.id)}">${escapeHtml(type.title)}</option>`).join('');
+    return types.map(type => `
+        <option value="${escapeHtml(type.id)}" data-mandatory="${type.is_mandatory_loan ? '1' : '0'}">
+            ${escapeHtml(type.title)}
+        </option>
+    `).join('');
 }
+
+function renderFrequencyOptions() {
+    return REPAYMENT_FREQUENCIES.map(f => `
+        <option value="${f.value}">${escapeHtml(f.label)}</option>
+    `).join('');
+}
+
+// ---------------------------------------------------------
+// ADD DEDUCTION
+// ---------------------------------------------------------
 
 async function openAddDeduction(panel) {
     // 🆕 Permission guard
@@ -105,6 +242,7 @@ async function openAddDeduction(panel) {
 
     const today = getLocalDate();
     const addedAt = getLocalDateTime();
+    const { didOpen: applyDarkInputs, ...formTheme } = swalFormTheme();
 
     const result = await Swal.fire({
         title: 'Add Deduction',
@@ -117,14 +255,27 @@ async function openAddDeduction(panel) {
                         ${renderDeductionTypeOptions(types)}
                     </select>
                 </div>
+
+                <!-- Lalabas lang sa mandatory loans (Pag-IBIG / SSS Loans & Calamity) -->
+                <div id="swalFrequencyWrap" hidden>
+                    <label for="swalRepaymentFrequency" class="block text-sm font-medium text-gray-700 mb-1">Repayment Frequency</label>
+                    <select id="swalRepaymentFrequency" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
+                        <option value="">Select repayment frequency</option>
+                        ${renderFrequencyOptions()}
+                    </select>
+                </div>
+
                 <div>
                     <label for="swalTotalAmount" class="block text-sm font-medium text-gray-700 mb-1">Total Amount</label>
                     <input id="swalTotalAmount" type="number" min="0" step="0.01" placeholder="Enter total amount" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
                 </div>
+
                 <div>
-                    <label for="swalPartialPayment" class="block text-sm font-medium text-gray-700 mb-1">Partial Payment</label>
+                    <label id="swalPaymentLabel" for="swalPartialPayment" class="block text-sm font-medium text-gray-700 mb-1">Partial Payment</label>
                     <input id="swalPartialPayment" type="number" min="0" step="0.01" placeholder="Enter partial payment" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
+                    <div id="swalPaymentPreview" hidden></div>
                 </div>
+
                 <div>
                     <label for="swalStartDate" class="block text-sm font-medium text-gray-700 mb-1">Start Payment Date</label>
                     <input id="swalStartDate" type="date" value="${today}" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
@@ -148,18 +299,33 @@ async function openAddDeduction(panel) {
         focusConfirm: false,
         showLoaderOnConfirm: true,
         allowOutsideClick: () => !Swal.isLoading(),
-        ...swalFormTheme(),
+        ...formTheme,
+        didOpen: () => {
+            applyDarkInputs();
+            setupLoanAmortFields();
+        },
         preConfirm: async () => {
             const popup = Swal.getPopup();
-            const deductionTypeId = popup.querySelector('#swalDeductionType').value;
+            const typeSelect = popup.querySelector('#swalDeductionType');
+            const deductionTypeId = typeSelect.value;
+            const mandatory = isMandatoryLoanSelected(typeSelect);
             const totalAmount = popup.querySelector('#swalTotalAmount').value;
-            const payment = popup.querySelector('#swalPartialPayment').value;
+            const amountValue = popup.querySelector('#swalPartialPayment').value;
+            const frequency = popup.querySelector('#swalRepaymentFrequency').value;
             const startDate = popup.querySelector('#swalStartDate').value;
             const endDate = popup.querySelector('#swalEndDate').value;
 
             if (!deductionTypeId) { Swal.showValidationMessage('Please select a deduction type.'); return false; }
+            if (mandatory && !frequency) { Swal.showValidationMessage('Please select a repayment frequency.'); return false; }
             if (totalAmount === '' || !Number.isFinite(Number(totalAmount)) || Number(totalAmount) < 0) { Swal.showValidationMessage('Please enter a valid total amount.'); return false; }
-            if (payment === '' || !Number.isFinite(Number(payment)) || Number(payment) < 0) { Swal.showValidationMessage('Please enter a valid partial payment.'); return false; }
+
+            if (mandatory) {
+                if (amountValue === '' || !Number.isFinite(Number(amountValue)) || Number(amountValue) <= 0) { Swal.showValidationMessage('Please enter a valid loan amort.'); return false; }
+            } else if (amountValue === '' || !Number.isFinite(Number(amountValue)) || Number(amountValue) < 0) {
+                Swal.showValidationMessage('Please enter a valid partial payment.');
+                return false;
+            }
+
             if (!startDate) { Swal.showValidationMessage('Please select a start payment date.'); return false; }
             if (endDate && endDate < startDate) { Swal.showValidationMessage('End Payment Date must be on or after Start Payment Date.'); return false; }
 
@@ -167,11 +333,18 @@ async function openAddDeduction(panel) {
                 emp_id: employeeId,
                 client_id: clientId,
                 deduction_type_id: Number(deductionTypeId),
-                payment: Number(payment),
                 total_amount: Number(totalAmount),
                 start_date: startDate,
                 end_date: endDate || null,
             };
+
+            if (mandatory) {
+                // Server ang magco-compute ng payment (loan_amort ÷ frequency).
+                payload.loan_amort = Number(amountValue);
+                payload.repayment_frequency = Number(frequency);
+            } else {
+                payload.payment = Number(amountValue);
+            }
 
             try {
                 const response = await fetchJson(API.store, {
@@ -191,7 +364,18 @@ async function openAddDeduction(panel) {
 
     if (!result.isConfirmed) return;
 
-    await Swal.fire({ icon: 'success', title: 'Deduction Added!', text: result.value?.message || 'The deduction has been successfully saved.', confirmButtonColor: '#16a34a', ...swalTheme() });
+    const saved = result.value?.data;
+    const savedNote = saved?.repayment_frequency
+        ? ` Partial payment: ${formatPeso(saved.payment)}.`
+        : '';
+
+    await Swal.fire({
+        icon: 'success',
+        title: 'Deduction Added!',
+        text: (result.value?.message || 'The deduction has been successfully saved.') + savedNote,
+        confirmButtonColor: '#16a34a',
+        ...swalTheme(),
+    });
 
     try {
         await loadDeductions(panel, employeeId);

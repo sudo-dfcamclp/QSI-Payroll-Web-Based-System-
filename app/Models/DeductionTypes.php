@@ -7,23 +7,27 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class DeductionTypes extends Model
 {
     use HasFactory;
     use Auditable;
+    use SoftDeletes;
 
     protected $table = 'deduction_types';
 
     protected $fillable = [
         'title',
         'description',
+        'is_mandatory_loan',
         'status',
         'entry_by',
     ];
 
     protected $casts = [
         'status' => 'boolean',
+        'is_mandatory_loan' => 'boolean',
     ];
 
     public function entryBy(): BelongsTo

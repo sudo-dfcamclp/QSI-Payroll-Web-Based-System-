@@ -7,6 +7,7 @@ use App\Models\EmployeeDeductions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Throwable;
 
 class DeductionTypeController extends Controller
@@ -28,6 +29,7 @@ class DeductionTypeController extends Controller
         $validator = Validator::make($request->all(), [
             'title' => 'required|string|max:255|unique:deduction_types,title',
             'description' => 'nullable|string',
+            'is_mandatory_loan' => 'nullable|boolean',
         ]);
 
         if ($validator->fails()) {
@@ -40,6 +42,7 @@ class DeductionTypeController extends Controller
         $type = DeductionTypes::create([
             'title' => $request->title,
             'description' => $request->description,
+            'is_mandatory_loan' => $request->boolean('is_mandatory_loan'),
             'status' => 1,
             'entry_by' => Auth::id(),
         ]);
@@ -51,13 +54,62 @@ class DeductionTypeController extends Controller
         ]);
     }
 
-    // Placeholder for future updates
+    // 🆕 Update deduction type
     public function update(Request $request, $id)
     {
-        return response()->json(['success' => false, 'message' => 'Update not yet implemented.']);
+        try {
+            $type = DeductionTypes::find($id);
+
+            if (!$type) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Deduction type not found.'
+                ], 404);
+            }
+
+            $validator = Validator::make($request->all(), [
+                'title' => [
+                    'required',
+                    'string',
+                    'max:255',
+                    // Huwag i-flag na duplicate ang sarili niyang title
+                    Rule::unique('deduction_types', 'title')->ignore($type->getKey()),
+                ],
+                'description' => ['nullable', 'string'],
+                'is_mandatory_loan' => ['required', 'boolean'],
+                'status' => ['required', 'boolean'],
+            ]);
+
+            if ($validator->fails()) {
+                return response()->json([
+                    'success' => false,
+                    'errors' => $validator->errors()
+                ], 422);
+            }
+
+            $type->update([
+                'title' => $request->title,
+                'description' => $request->description,
+                'is_mandatory_loan' => $request->boolean('is_mandatory_loan'),
+                'status' => $request->boolean('status'),
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Deduction type updated successfully.',
+                'data' => $type->fresh()
+            ]);
+
+        } catch (Throwable $e) {
+            report($e);
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to update deduction type.'
+            ], 500);
+        }
     }
 
-    // 🆕 Delete deduction type
+    // Delete deduction type
     public function destroy($id)
     {
         try {

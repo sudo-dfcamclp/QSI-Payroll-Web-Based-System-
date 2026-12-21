@@ -8,8 +8,10 @@ use App\Models\DeductionTypes;
 use App\Models\EmployeeDeductions;
 use App\Models\EmployeeDeductionPayment;
 use App\Models\EmployeeMaster;
+use App\Services\Payroll\LoanAmortService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -69,14 +71,21 @@ class EmployeeDeductionController extends Controller
 
     // =========================================================
     // 1. Deduction types (Para sa Dropdown)
+    //    May is_mandatory_loan flag (galing sa deduction_types table)
+    //    para sa Loan Amort UI.
     // =========================================================
     public function types()
     {
         try {
             $types = DeductionTypes::where('status', true)
-                ->select('id', 'title')
+                ->select('id', 'title', 'is_mandatory_loan')
                 ->orderBy('title')
-                ->get();
+                ->get()
+                ->map(fn ($type) => [
+                    'id'                => $type->id,
+                    'title'             => $type->title,
+                    'is_mandatory_loan' => (bool) $type->is_mandatory_loan,
+                ]);
 
             return response()->json([
                 'success' => true,
@@ -345,33 +354,72 @@ class EmployeeDeductionController extends Controller
 
     // =========================================================
     // 3. Create deduction
+    //    Kung is_mandatory_loan ang deduction type:
+    //      payment = loan_amort / repayment_frequency (server-computed)
+    //    Iba pang types: payment galing sa input gaya ng dati.
     // =========================================================
-    public function store(Request $request)
+    public function store(Request $request, LoanAmortService $loanAmortService)
     {
         $validated = $request->validate([
-            'emp_id'            => ['required', 'integer'],
-            'client_id'         => ['required', 'integer'],
-            'deduction_type_id' => ['required', 'integer'],
-            'payment'           => ['required', 'numeric', 'min:0'],
-            'total_amount'      => ['required', 'numeric', 'min:0'],
-            'start_date'        => ['required', 'date'],
-            'end_date'          => ['nullable', 'date', 'after_or_equal:start_date'],
+            'emp_id'              => ['required', 'integer'],
+            'client_id'           => ['required', 'integer'],
+            'deduction_type_id'   => ['required', 'integer', Rule::exists('deduction_types', 'id')->whereNull('deleted_at')],
+            'payment'             => ['nullable', 'numeric', 'min:0'],
+            'loan_amort'          => ['nullable', 'numeric', 'min:0.01'],
+            'repayment_frequency' => ['nullable', 'integer', Rule::in(array_keys(LoanAmortService::FREQUENCIES))],
+            'total_amount'        => ['required', 'numeric', 'min:0'],
+            'start_date'          => ['required', 'date'],
+            'end_date'            => ['nullable', 'date', 'after_or_equal:start_date'],
         ]);
+
+        $type = DeductionTypes::findOrFail($validated['deduction_type_id']);
+
+        if ($type->is_mandatory_loan) {
+            $errors = [];
+
+            if (!isset($validated['loan_amort'])) {
+                $errors['loan_amort'] = 'Loan Amort is required.';
+            }
+
+            if (!isset($validated['repayment_frequency'])) {
+                $errors['repayment_frequency'] = 'Repayment Frequency is required.';
+            }
+
+            if ($errors) {
+                throw ValidationException::withMessages($errors);
+            }
+
+            $loanAmort = round((float) $validated['loan_amort'], 2);
+            $frequency = (int) $validated['repayment_frequency'];
+            $payment   = $loanAmortService->computePayment($loanAmort, $frequency);
+        } else {
+            if (!isset($validated['payment'])) {
+                throw ValidationException::withMessages([
+                    'payment' => 'Partial Payment is required.',
+                ]);
+            }
+
+            $loanAmort = null;
+            $frequency = null;
+            $payment   = $validated['payment'];
+        }
 
         try {
             DB::beginTransaction();
 
             $deduction = EmployeeDeductions::create([
-                'emp_id'            => $validated['emp_id'],
-                'client_id'         => $validated['client_id'],
-                'deduction_type_id' => $validated['deduction_type_id'],
-                'payment'           => $validated['payment'],
-                'total_amount'      => $validated['total_amount'],
-                'balance'           => $validated['total_amount'],
-                'start_date'        => $validated['start_date'],
-                'end_date'          => $validated['end_date'] ?? null,
-                'status'            => 0,
-                'entry_by'          => auth()->id() ?? 1,
+                'emp_id'              => $validated['emp_id'],
+                'client_id'           => $validated['client_id'],
+                'deduction_type_id'   => $validated['deduction_type_id'],
+                'payment'             => $payment,
+                'loan_amort'          => $loanAmort,
+                'repayment_frequency' => $frequency,
+                'total_amount'        => $validated['total_amount'],
+                'balance'             => $validated['total_amount'],
+                'start_date'          => $validated['start_date'],
+                'end_date'            => $validated['end_date'] ?? null,
+                'status'              => 0,
+                'entry_by'            => auth()->id() ?? 1,
             ]);
 
             DB::commit();
@@ -393,7 +441,7 @@ class EmployeeDeductionController extends Controller
             ], 500);
         }
     }
-   
+
     // =========================================================
     // 4. Update deduction
     // =========================================================
@@ -441,7 +489,6 @@ class EmployeeDeductionController extends Controller
             ], 500);
         }
     }
-
 
     // =========================================================
     // 5. Delete deduction

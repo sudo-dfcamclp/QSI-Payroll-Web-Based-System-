@@ -36,7 +36,8 @@ class EmployeeDeductionPayment extends Model
 
     public function deductionType(): BelongsTo
     {
-        return $this->belongsTo(DeductionTypes::class, 'deduction_type_id', 'id');
+        // withTrashed: nananatili ang title kahit na-soft delete na ang type
+        return $this->belongsTo(DeductionTypes::class, 'deduction_type_id', 'id')->withTrashed();
     }
 
     public function entryBy(): BelongsTo
