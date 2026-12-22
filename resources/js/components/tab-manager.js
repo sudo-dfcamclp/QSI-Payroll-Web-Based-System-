@@ -16,6 +16,7 @@ document.addEventListener('DOMContentLoaded', () => {
     'deduction-type': () => import('../employee_script/DeductionType/index.js'),
     'employee-deduction': () => import('../employee_script/EmployeeDeduction/index.js'),
     'employee-payroll': () => import('../employee_script/EmployeePayroll/index.js'),
+    'batch-payroll': () => import('../employee_script/BatchPayroll/index.js'),
     'payroll-config': () => import('../employee_script/PayrollConfig/index.js'),
     'contract-monitoring': () => import('../employee_script/HumanResourceReports/index.js'),
     'user-management': () => import('../admin_script/UserManagement.js'),

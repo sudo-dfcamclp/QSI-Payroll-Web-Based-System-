@@ -61,6 +61,7 @@ class AuthController extends Controller
                 'old-deduction',
                 'mandatory',
                 'deduction-type',
+                'batch-payroll',
             ]);
         }
 
@@ -74,6 +75,7 @@ class AuthController extends Controller
                 'billing-transaction',
                 'old-deduction',
                 'mandatory',
+                'batch-payroll',
             ]);
         }
 

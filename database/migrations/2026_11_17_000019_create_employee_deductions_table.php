@@ -1,4 +1,3 @@
-
 <?php
 
 use Illuminate\Database\Migrations\Migration;
@@ -8,6 +7,7 @@ return new class extends Migration
 {
     /**
      * Create the employee_deductions table using the captured MySQL schema.
+     * Revised: added loan_amort, repayment_frequency, and status (stop deduction flag).
      */
     public function up(): void
     {
@@ -18,10 +18,13 @@ CREATE TABLE `employee_deductions` (
   `client_id` bigint(20) unsigned NOT NULL,
   `deduction_type_id` bigint(20) unsigned NOT NULL,
   `payment` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `loan_amort` decimal(12,2) NULL DEFAULT NULL,
+  `repayment_frequency` tinyint(3) unsigned NULL DEFAULT NULL,
   `total_amount` decimal(12,2) NOT NULL DEFAULT 0.00,
   `balance` decimal(12,2) NOT NULL DEFAULT 0.00,
   `start_date` date NULL DEFAULT NULL,
   `end_date` date NULL DEFAULT NULL,
+  `status` tinyint(4) NOT NULL DEFAULT 0,
   `entry_by` bigint(20) unsigned NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
@@ -46,7 +49,7 @@ CREATE TABLE `employee_deductions` (
     FOREIGN KEY (`deduction_type_id`)
     REFERENCES `deduction_types` (`id`)
     ON UPDATE CASCADE ON DELETE RESTRICT
-)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
 SQL);
     }
 
