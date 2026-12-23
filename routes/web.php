@@ -20,6 +20,7 @@ use App\Http\Controllers\PayrollContributionConfigController;
 use App\Http\Controllers\PayrollReportController;
 use App\Http\Controllers\PayrollPayslipController;
 use App\Http\Controllers\PayrollFormController;
+use App\Http\Controllers\PayrollBatchController;
 use App\Http\Controllers\PermissionController;
 use App\Http\Controllers\DeductionTypeController;
 use App\Http\Controllers\DashboardController;
@@ -422,6 +423,26 @@ Route::middleware('auth')->group(function () {
             ->post('{type}/compute', [PayrollContributionConfigController::class, 'compute'])
             ->name('api.payroll.configuration.compute');
     });
+
+        // =========================================================
+    // BATCH PAYROLL
+    // =========================================================
+
+    Route::get('/employee/batch-payroll', function () {
+        return view('employee.batch-payroll');
+    })->name('employee.batch-payroll');
+
+        // Batch Payroll API
+    Route::middleware('permission:employee-payroll.update')
+        ->prefix('api/batch-payroll')
+        ->controller(PayrollBatchController::class)
+        ->group(function () {
+            Route::get('employees', 'employees');
+            Route::get('template', 'template');
+            Route::post('upload', 'upload');
+            Route::post('compute', 'compute');
+            Route::post('save', 'save');
+        });
 
     // =========================================================
     // SETTINGS
