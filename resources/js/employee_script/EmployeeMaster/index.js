@@ -3,12 +3,12 @@ import { state } from './state.js';
 import { escapeHtml, getEmployeeFullName, getEmployeeDisplayName } from './helpers.js';
 import { showListingView, showFormView, updateEmployeeListPagination, renderEmployeeList, loadEmployeeList, handleEmployeeListSearch, loadEmployeeFromList } from './list.js';
 import { closeEmployeeSortMenu, createEmployeeSortMenu } from './sort.js';
-import { getFields, getField, getFormDataObject, setFieldValue, populateForm, updateEmployeeHeader, clearForm, setFieldState, setSearchEnabled, setMode, updateButtons, updateCounter, updateNavigationButtons, saveOriginalData, restoreOriginalData, hasChanges, confirmCancel } from './form.js';
+import { getFields, getField, getFormDataObject, setFieldValue, populateForm, updateEmployeeHeader, clearForm, setFieldState, setSearchEnabled, setMode, updateButtons, updatePayrollSwitch, updateCounter, updateNavigationButtons, saveOriginalData, restoreOriginalData, hasChanges, confirmCancel } from './form.js';
 import { updateHighlightedResult, resetHighlightedResult, hideSearchResults, showSearchResults, renderSearchResults, searchEmployees, handleSearchInput, handleSearchFocus, handleSearchKeydown, handleListSearchKeydown } from './search.js';
 import { loadEmployee, navigateEmployee } from './employee.js';
 import { getClientName, updateClientDisplay, clearClient, populateClient, renderClientResults, loadClients, showClientDropdown, hideClientDropdown, selectClient, handleClientSearchInput, handleClientInputFocus, handleClientInputKeydown } from './client.js';
 import { clearComputedRates, getPayrollConfig, formatRate, updateRateFieldState, calculateRates, handleRateBasisChange, handleDailyRateBlur, buildFormData } from './rates.js';
-import { saveEmployee, startAdd, startEdit, cancelAction, handleBackToList } from './actions.js';
+import { saveEmployee, startAdd, startEdit, cancelAction, handleBackToList, setActiveSectionPill, initSectionNavigation, togglePayrollEnrollment } from './actions.js';
 import permissionManager from '../../components/permission-manager.js';
 
 export async function init(panel) {
@@ -29,8 +29,13 @@ export async function init(panel) {
         searchList: panel.querySelector('#employeeSearchList'),
         formAddButton: panel.querySelector('#employeeFormAddButton'),
         editButton: panel.querySelector('#employeeEditButton'),
+        payrollSwitchWrapper: panel.querySelector('#employeePayrollSwitchWrapper'),
+        payrollSwitch: panel.querySelector('#employeePayrollSwitch'),
+        payrollSwitchKnob: panel.querySelector('#employeePayrollSwitchKnob'),
+        payrollSwitchLabel: panel.querySelector('#employeePayrollSwitchLabel'),
         saveButton: panel.querySelector('#employeeSaveButton'),
         cancelButton: panel.querySelector('#employeeCancelButton'),
+        sectionNav: panel.querySelector('#employeeSectionNav'),
         previousButton: panel.querySelector('#employeePreviousButton'),
         nextButton: panel.querySelector('#employeeNextButton'),
         employeeCounter: panel.querySelector('#employeeRecordCounter'),
@@ -80,6 +85,7 @@ export async function init(panel) {
     ctx.setSearchEnabled = (...args) => setSearchEnabled(ctx, ...args);
     ctx.setMode = (...args) => setMode(ctx, ...args);
     ctx.updateButtons = (...args) => updateButtons(ctx, ...args);
+    ctx.updatePayrollSwitch = (...args) => updatePayrollSwitch(ctx, ...args);
     ctx.updateCounter = (...args) => updateCounter(ctx, ...args);
     ctx.updateNavigationButtons = (...args) => updateNavigationButtons(ctx, ...args);
     ctx.saveOriginalData = (...args) => saveOriginalData(ctx, ...args);
@@ -123,6 +129,9 @@ export async function init(panel) {
     ctx.startEdit = (...args) => startEdit(ctx, ...args);
     ctx.cancelAction = (...args) => cancelAction(ctx, ...args);
     ctx.handleBackToList = (...args) => handleBackToList(ctx, ...args);
+    ctx.setActiveSectionPill = (...args) => setActiveSectionPill(ctx, ...args);
+    ctx.initSectionNavigation = (...args) => initSectionNavigation(ctx, ...args);
+    ctx.togglePayrollEnrollment = (...args) => togglePayrollEnrollment(ctx, ...args);
 
     dom.form.addEventListener('submit', event => {
         event.preventDefault();
@@ -204,6 +213,7 @@ export async function init(panel) {
     dom.formAddButton?.addEventListener('click', ctx.startAdd);
     dom.employeeBackButton?.addEventListener('click', ctx.handleBackToList);
     dom.editButton?.addEventListener('click', ctx.startEdit);
+    dom.payrollSwitch?.addEventListener('click', ctx.togglePayrollEnrollment);
     dom.saveButton?.addEventListener('click', ctx.saveEmployee);
     dom.cancelButton?.addEventListener('click', ctx.cancelAction);
 
@@ -226,6 +236,11 @@ export async function init(panel) {
                 state.employeeListPage + 1
             );
         }
+    });
+
+    dom.profilePreview?.addEventListener('error', () => {
+        dom.profilePreview.removeAttribute('src');
+        dom.profilePreview.classList.add('hidden');
     });
 
     dom.profileInput?.addEventListener('change', () => {
@@ -273,6 +288,7 @@ export async function init(panel) {
     ctx.setMode('view');
     ctx.saveOriginalData();
     ctx.showListingView();
+    ctx.initSectionNavigation();
 
     await ctx.loadEmployeeList('', 1);
 

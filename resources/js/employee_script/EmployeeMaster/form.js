@@ -85,6 +85,9 @@ export function populateForm(ctx, employee) {
 
     ctx.populateClient(employee);
     ctx.state.currentEmployeeId = employee.emp_id ?? null;
+    ctx.state.currentEmployeePayrollStatus = Number(employee.employee_status) === 1 ? 1 : 0;
+    ctx.state.currentEmploymentStatus = String(employee.employment_status ?? '').trim().toUpperCase();
+    ctx.state.originalProfilePhotoUrl = employee.profile_photo_url || null;
     if (ctx.dom.profileInput) ctx.dom.profileInput.value = '';
     if (ctx.dom.profilePreview) {
         if (employee.profile_photo_url) {
@@ -123,12 +126,15 @@ export function clearForm(ctx) {
         else if (field.tagName === 'SELECT' && field.multiple) Array.from(field.options).forEach(option => option.selected = false);
     });
     ctx.state.currentEmployeeId = null;
+    ctx.state.currentEmployeePayrollStatus = 0;
+    ctx.state.currentEmploymentStatus = '';
     ctx.state.originalData = ctx.getFormDataObject();
     ctx.state.originalClientDisplayName = '';
     ctx.state.currentClientDisplayName = '';
     ctx.state.currentClientPayrollConfig = null;
     ctx.state.originalClientPayrollConfig = null;
     ctx.clearClient();
+    ctx.state.originalProfilePhotoUrl = null;
     if (ctx.dom.profileInput) ctx.dom.profileInput.value = '';
     if (ctx.dom.profilePreview) {
         ctx.dom.profilePreview.removeAttribute('src');
@@ -251,40 +257,81 @@ export function updateButtons(ctx) {
     const canCreate = permissionManager.can('employee-master.create');
     const canUpdate = permissionManager.can('employee-master.update');
 
+    const setButtonVisible = (button, visible) => {
+        if (!button) return;
+        button.classList.toggle('hidden', !visible);
+        button.classList.toggle('inline-flex', visible);
+    };
+
     if (ctx.state.mode === 'view') {
+        setButtonVisible(ctx.dom.formAddButton, canCreate);
         if (canCreate) {
-            ctx.dom.employeeAddButton?.classList.remove('hidden');
-            ctx.dom.employeeAddButton?.removeAttribute('disabled');
-        } else {
-            ctx.dom.employeeAddButton?.classList.add('hidden');
+            ctx.dom.formAddButton?.removeAttribute('disabled');
         }
 
-        if (ctx.state.currentEmployeeId) {
-            if (canUpdate) {
-                ctx.dom.editButton?.classList.remove('hidden');
-                ctx.dom.editButton?.removeAttribute('disabled');
-                ctx.dom.editButton?.classList.remove('opacity-50', 'cursor-not-allowed');
-                ctx.dom.editButton?.classList.add('cursor-pointer');
-            } else {
-                ctx.dom.editButton?.classList.add('hidden');
-            }
-        } else {
-            ctx.dom.editButton?.classList.add('hidden');
+        setButtonVisible(ctx.dom.editButton, canUpdate);
+        if (canUpdate && ctx.dom.editButton) {
+            const hasEmployee = Boolean(ctx.state.currentEmployeeId);
+            ctx.dom.editButton.disabled = !hasEmployee;
+            ctx.dom.editButton.classList.toggle('opacity-50', !hasEmployee);
+            ctx.dom.editButton.classList.toggle('cursor-not-allowed', !hasEmployee);
+            ctx.dom.editButton.classList.toggle('cursor-pointer', hasEmployee);
         }
 
-        ctx.dom.saveButton?.classList.add('hidden');
-        ctx.dom.cancelButton?.classList.add('hidden');
+        setButtonVisible(ctx.dom.saveButton, false);
+        setButtonVisible(ctx.dom.cancelButton, false);
+        ctx.updatePayrollSwitch();
         return;
     }
 
     // Edit/Add mode — Save/Cancel always shown (user already entered mode)
-    ctx.dom.employeeAddButton?.classList.add('hidden');
-    ctx.dom.editButton?.classList.add('hidden');
-    ctx.dom.saveButton?.classList.remove('hidden');
-    ctx.dom.cancelButton?.classList.remove('hidden');
-    if (ctx.dom.cancelButton) {
-        ctx.dom.cancelButton.classList.remove('bg-gray-600', 'hover:bg-gray-700');
-        ctx.dom.cancelButton.classList.add('bg-red-600', 'hover:bg-red-700');
+    setButtonVisible(ctx.dom.formAddButton, false);
+    setButtonVisible(ctx.dom.editButton, false);
+    setButtonVisible(ctx.dom.saveButton, true);
+    setButtonVisible(ctx.dom.cancelButton, true);
+    ctx.updatePayrollSwitch();
+}
+
+const INACTIVE_EMPLOYMENT_STATUSES = ['T', 'W', 'X', 'Y', 'Z'];
+
+export function updatePayrollSwitch(ctx) {
+    const wrapper = ctx.dom.payrollSwitchWrapper;
+    const toggle = ctx.dom.payrollSwitch;
+    const knob = ctx.dom.payrollSwitchKnob;
+    const label = ctx.dom.payrollSwitchLabel;
+
+    if (!wrapper || !toggle) return;
+
+    const statusCode = String(ctx.state.currentEmploymentStatus ?? '').trim().toUpperCase();
+    const isEligibleStatus = statusCode !== '' && !INACTIVE_EMPLOYMENT_STATUSES.includes(statusCode);
+    const shouldShow = ctx.state.mode === 'view' && Boolean(ctx.state.currentEmployeeId) && isEligibleStatus;
+
+    wrapper.classList.toggle('hidden', !shouldShow);
+    wrapper.classList.toggle('inline-flex', shouldShow);
+
+    if (!shouldShow) return;
+
+    const isEnrolled = Number(ctx.state.currentEmployeePayrollStatus) === 1;
+    const canUpdate = permissionManager.can('employee-master.update');
+
+    toggle.setAttribute('aria-checked', isEnrolled ? 'true' : 'false');
+    toggle.disabled = !canUpdate;
+
+    toggle.classList.toggle('bg-green-600', isEnrolled);
+    toggle.classList.toggle('bg-gray-300', !isEnrolled);
+    toggle.classList.toggle('dark:bg-gray-600', !isEnrolled);
+
+    if (knob) {
+        knob.classList.toggle('translate-x-6', isEnrolled);
+        knob.classList.toggle('translate-x-1', !isEnrolled);
+    }
+
+    if (label) {
+        label.textContent = isEnrolled ? 'Enrolled' : 'Unenrolled';
+        label.classList.toggle('text-green-600', isEnrolled);
+        label.classList.toggle('dark:text-green-400', isEnrolled);
+        label.classList.toggle('text-gray-500', !isEnrolled);
+        label.classList.toggle('dark:text-gray-400', !isEnrolled);
     }
 }
 
@@ -331,6 +378,15 @@ export function restoreOriginalData(ctx) {
         ? { ...ctx.state.originalClientPayrollConfig }
         : null;
     ctx.updateClientDisplay(ctx.state.originalClientDisplayName);
+    if (ctx.dom.profilePreview) {
+        if (ctx.state.originalProfilePhotoUrl) {
+            ctx.dom.profilePreview.src = ctx.state.originalProfilePhotoUrl;
+            ctx.dom.profilePreview.classList.remove('hidden');
+        } else {
+            ctx.dom.profilePreview.removeAttribute('src');
+            ctx.dom.profilePreview.classList.add('hidden');
+        }
+    }
     ctx.updateRateFieldState();
 }
 

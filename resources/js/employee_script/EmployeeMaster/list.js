@@ -9,6 +9,7 @@ export function showListingView(ctx) {
 export function showFormView(ctx) {
     ctx.dom.listingView?.classList.add('hidden');
     ctx.dom.formView?.classList.remove('hidden');
+    ctx.setActiveSectionPill?.('emp-basic');
 }
 
 export function updateEmployeeListPagination(ctx, pagination) {

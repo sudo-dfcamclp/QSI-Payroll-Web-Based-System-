@@ -5,7 +5,7 @@
             <div class="flex flex-col sm:flex-row sm:items-center gap-3">
                 <div class="relative flex-1 min-w-0">
                     <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-400 pointer-events-none"></i>
-                    <input type="text" id="employeeListSearch" autocomplete="off" placeholder="Search employee..." class="w-full pl-10 pr-4 py-2.5 bg-gray-50 dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 cursor-text focus:outline-none focus:ring-2 focus:ring-green-100 dark:focus:ring-green-900/30 focus:border-green-400">
+                    <input type="text" id="employeeListSearch" autocomplete="off" aria-label="Search employee" placeholder="Search employee..." class="w-full pl-10 pr-4 py-2.5 bg-gray-50 dark:bg-gray-600 border border-gray-200 dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 cursor-text focus:outline-none focus:ring-2 focus:ring-green-100 dark:focus:ring-green-900/30 focus:border-green-400">
                 </div>
                 <button type="button" id="employeeAddButton" class="inline-flex items-center justify-center w-full sm:w-auto shrink-0 px-4 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-medium transition-colors cursor-pointer"><i class="fa-solid fa-plus mr-2"></i>Add Employee</button>
             </div>
@@ -25,503 +25,154 @@
     </section>
 </div>
 
-
 <!-- Employee Form -->
 <div id="employeeFormView" class="hidden">
-    <div class="container mx-auto px-3 sm:px-4 md:px-6 lg:px-8 pt-4 sm:pt-6 max-w-7xl">
-        <button type="button" id="employeeBackButton" class="inline-flex items-center text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-green-600 dark:hover:text-green-400 transition-colors cursor-pointer"><i class="fa-solid fa-arrow-left mr-2"></i>Back to Employee List</button>
-    </div>
+    <div class="container mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-5">
+        <button type="button" id="employeeBackButton" class="mb-4 inline-flex items-center gap-2 cursor-pointer text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-green-600"><i class="fa-solid fa-arrow-left"></i>Back to Employee List</button>
 
-    <div class="container mx-auto px-3 sm:px-4 md:px-6 lg:px-8 py-5 sm:py-6 lg:py-10 max-w-7xl">
-        <!-- Toolbar -->
-    <section class="sticky top-16.25 z-40 bg-white dark:bg-gray-700 rounded-xl border border-gray-100 dark:border-gray-600 shadow-md px-2 sm:px-3 py-2 mb-5 sm:mb-6">
-    <div class="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 lg:gap-3 min-h-10">
-
-        <!-- Action Buttons -->
-        <div id="employeeActionButtons" class="flex items-center gap-2 w-full lg:w-auto shrink-0 overflow-x-auto lg:overflow-visible">
-            <button type="button" id="employeeFormAddButton" class="flex-1 lg:flex-none px-3 py-2 bg-green-600 hover:bg-green-700 text-white text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0">
-                <i class="fa-solid fa-plus mr-1.5"></i>Add
-            </button>
-
-            <button type="button" id="employeeEditButton" disabled class="flex-1 lg:flex-none px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition-colors cursor-pointer disabled:bg-gray-400 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0">
-                <i class="fa-solid fa-pen mr-1.5"></i>Edit
-            </button>
-
-            <button type="button" id="employeeSaveButton" class="hidden flex-1 lg:flex-none px-3 py-2 bg-green-600 hover:bg-green-700 text-white text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0">
-                <i class="fa-solid fa-floppy-disk mr-1.5"></i>Save
-            </button>
-
-            <button type="button" id="employeeCancelButton" class="hidden flex-1 lg:flex-none px-3 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0">
-                <i class="fa-solid fa-xmark mr-1.5"></i>Cancel
-            </button>
+        <div class="sticky top-16.25 z-40 mb-5 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 p-3 shadow-md">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                <div id="employeeActionButtons" class="flex items-center gap-2 overflow-x-auto">
+                    <button type="button" id="employeeFormAddButton" class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed bg-green-600 hover:bg-green-700 text-white"><i class="fa-solid fa-plus"></i>Add</button>
+                    <button type="button" id="employeeEditButton" disabled class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed bg-blue-600 hover:bg-blue-700 text-white"><i class="fa-solid fa-pen"></i>Edit</button>
+                    <div id="employeePayrollSwitchWrapper" class="hidden items-center gap-2.5 pl-3 ml-1 border-l border-gray-200 dark:border-gray-600 shrink-0">
+                        <button type="button" id="employeePayrollSwitch" role="switch" aria-checked="false" aria-label="Toggle payroll enrollment" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full bg-gray-300 dark:bg-gray-600 transition-colors focus:outline-none focus:ring-2 focus:ring-green-500/40 disabled:opacity-50 disabled:cursor-not-allowed">
+                            <span id="employeePayrollSwitchKnob" class="inline-block h-4 w-4 translate-x-1 rounded-full bg-white shadow transition-transform"></span>
+                        </button>
+                        <span id="employeePayrollSwitchLabel" class="text-xs font-semibold whitespace-nowrap text-gray-500 dark:text-gray-400">Unenrolled</span>
+                    </div>
+                    <button type="button" id="employeeSaveButton" class="hidden items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed bg-green-600 hover:bg-green-700 text-white"><i class="fa-solid fa-floppy-disk"></i>Save</button>
+                    <button type="button" id="employeeCancelButton" class="hidden items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed border border-red-300 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30"><i class="fa-solid fa-xmark"></i>Cancel</button>
+                </div>
+                <div class="relative w-full lg:w-80"><i class="fa-solid fa-magnifying-glass pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-400"></i><input type="text" id="employeeSearch" autocomplete="off" aria-label="Search employee" placeholder="Search Employee..." class="w-full h-11 pl-10 pr-4 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500">
+                    <div id="employeeSearchResults" class="hidden absolute left-0 right-0 top-full z-50 mt-1 overflow-hidden rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 shadow-lg"><div id="employeeSearchList" class="max-h-64 overflow-y-auto"></div></div>
+                </div>
+            </div>
+            <nav id="employeeSectionNav" aria-label="Form sections" class="mt-2 flex gap-1 overflow-x-auto border-t border-gray-100 dark:border-gray-600 pt-2">
+                <button type="button" data-section="emp-basic" class="shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium transition-colors text-gray-600 dark:text-gray-300 hover:bg-green-50 hover:text-green-700 dark:hover:bg-gray-600">Basic</button>
+                <button type="button" data-section="emp-personal" class="shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium transition-colors text-gray-600 dark:text-gray-300 hover:bg-green-50 hover:text-green-700 dark:hover:bg-gray-600">Personal</button>
+                <button type="button" data-section="emp-address" class="shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium transition-colors text-gray-600 dark:text-gray-300 hover:bg-green-50 hover:text-green-700 dark:hover:bg-gray-600">Address</button>
+                <button type="button" data-section="emp-ids" class="shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium transition-colors text-gray-600 dark:text-gray-300 hover:bg-green-50 hover:text-green-700 dark:hover:bg-gray-600">Gov’t IDs</button>
+                <button type="button" data-section="emp-employment" class="shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium transition-colors text-gray-600 dark:text-gray-300 hover:bg-green-50 hover:text-green-700 dark:hover:bg-gray-600">Employment</button>
+                <button type="button" data-section="emp-pay" class="shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium transition-colors text-gray-600 dark:text-gray-300 hover:bg-green-50 hover:text-green-700 dark:hover:bg-gray-600">Pay</button>
+                <button type="button" data-section="emp-education" class="shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium transition-colors text-gray-600 dark:text-gray-300 hover:bg-green-50 hover:text-green-700 dark:hover:bg-gray-600">Education</button>
+                <button type="button" data-section="emp-history" class="shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium transition-colors text-gray-600 dark:text-gray-300 hover:bg-green-50 hover:text-green-700 dark:hover:bg-gray-600">History</button>
+            </nav>
         </div>
 
-        <!-- Search (right side, same row as buttons on lg+) -->
-        <div class="relative w-full lg:w-[320px] shrink-0 min-w-0">
-            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
-            <input type="text" id="employeeSearch" placeholder="Search Employee..." autocomplete="off" class="w-full pl-9 pr-9 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-lg text-sm text-gray-800 dark:text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition">
-            <i class="fa-solid fa-chevron-down absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs pointer-events-none"></i>
-            <div id="employeeSearchResults" class="hidden absolute z-50 left-0 right-0 top-full mt-1 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg shadow-lg overflow-hidden">
-                <div id="employeeSearchList" class="max-h-64 overflow-y-auto"></div>
+        <form id="employeeForm" enctype="multipart/form-data" class="space-y-5">
+        <section id="emp-basic" class="bg-white dark:bg-gray-700 rounded-2xl border border-gray-200 dark:border-gray-600 shadow-sm p-4 sm:p-6 scroll-mt-40">
+            <h3 class="flex items-center gap-3 mb-5 text-base font-semibold text-gray-900 dark:text-gray-100"><span class="flex h-9 w-9 items-center justify-center rounded-lg bg-green-50 dark:bg-green-900/30 text-green-600 dark:text-green-400"><i class="fa-solid fa-user"></i></span>Basic Information</h3>
+            <div class="flex flex-col md:flex-row gap-6">
+        <div class="flex flex-col items-center gap-2">
+            <div class="relative h-36 w-36 overflow-hidden rounded-full border-2 border-dashed border-gray-300 dark:border-gray-500 hover:border-green-500 focus-within:ring-2 focus-within:ring-green-500">
+                <img id="employeeProfilePreview" src="" alt="Employee Profile" class="hidden absolute inset-0 z-10 h-full w-full object-cover">
+                <div id="employeeProfilePlaceholder" class="flex h-full w-full flex-col items-center justify-center bg-gray-100 dark:bg-gray-600 text-gray-400 dark:text-gray-300"><i class="fa-solid fa-user text-5xl"></i></div>
+                <input type="file" name="profile_photo" id="profilePhoto" accept="image/*" aria-label="Upload profile photo" class="absolute inset-0 z-20 h-full w-full cursor-pointer opacity-0">
             </div>
+            <span class="text-xs text-gray-500 dark:text-gray-400">Click to upload photo</span>
         </div>
-
-    </div>
-</section>
-
-    <!-- Basic Information -->
-    <form id="employeeForm" enctype="multipart/form-data">
-    <div class="relative mt-28 sm:mt-32 mb-5 sm:mb-6">
-
-    <!-- OVERLAPPING PROFILE PICTURE -->
-    <div class="absolute -top-20 sm:-top-24 left-1/2 -translate-x-1/2 sm:left-10 sm:translate-x-0 z-10 w-40 h-40 sm:w-48 sm:h-48">
-        <div class="relative w-full h-full bg-white dark:bg-gray-700 rounded-full border-4 border-white dark:border-gray-700 shadow-lg overflow-hidden group cursor-pointer hover:ring-4 hover:ring-green-500/30 transition-all">
-            <img id="employeeProfilePreview" src="" alt="Employee Profile" class="hidden absolute inset-0 w-full h-full object-cover">
-
-            <div id="employeeProfilePlaceholder" class="flex flex-col items-center justify-center w-full h-full bg-gray-100 dark:bg-gray-600">
-                <i class="fa-solid fa-camera text-4xl text-gray-400 dark:text-gray-300 group-hover:text-green-500 transition-colors mb-2"></i>
-                <p class="text-xs text-gray-500 dark:text-gray-300 font-medium uppercase tracking-wider">Upload</p>
+            <div class="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Last Name</span><input type="text" name="last_name" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">First Name</span><input type="text" name="first_name" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Middle Name</span><input type="text" name="middle_name" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Suffix</span><input type="text" name="suffix_name" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Nickname</span><input type="text" name="nickname" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <div class="relative min-w-0"><label for="employeeClientInput" class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Client (Company)</label><input type="hidden" name="client_id">
+                <div class="relative"><input type="text" id="employeeClientInput" autocomplete="off" placeholder="Search client..." class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition pr-9"><i id="employeeClientIcon" class="fa-solid fa-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 pointer-events-none transition-transform"></i></div>
+                <div id="employeeClientDropdown" class="hidden absolute left-0 right-0 top-full mt-1 z-50 overflow-hidden rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 shadow-lg"><div id="employeeClientList" class="max-h-60 overflow-y-auto"></div></div>
             </div>
-
-            <input type="file" name="profile_photo" id="profilePhoto" accept="image/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
-        </div>
-    </div>
-
-    <!-- THE MAIN BOX (Card) -->
-    <div class="bg-white dark:bg-gray-700 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-600 pt-24 pb-6 px-4 sm:px-8 sm:pt-28">
-
-        <!-- HEADER AREA: title only -->
-        <div class="mb-6">
-            <h2 class="text-xl font-semibold text-gray-800 dark:text-gray-100">Basic Information</h2>
-        </div>
-
-        <!-- Inputs Grid -->
-        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-x-6 gap-y-5">
-
-            <!-- Last Name -->
-            <div>
-                <label class="block text-sm font-bold text-gray-700 dark:text-gray-200 mb-2">Last Name</label>
-                <input type="text" name="last_name" class="w-full px-4 py-2 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-300 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
             </div>
-
-            <!-- First Name -->
-            <div>
-                <label class="block text-sm font-bold text-gray-700 dark:text-gray-200 mb-2">First Name</label>
-                <input type="text" name="first_name" class="w-full px-4 py-2 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-300 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
             </div>
-
-            <!-- Middle Name -->
-            <div>
-                <label class="block text-sm font-bold text-gray-700 dark:text-gray-200 mb-2">Middle Name</label>
-                <input type="text" name="middle_name" class="w-full px-4 py-2 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-300 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
+        </section>
+        <section id="emp-personal" class="bg-white dark:bg-gray-700 rounded-2xl border border-gray-200 dark:border-gray-600 shadow-sm p-4 sm:p-6 scroll-mt-40">
+            <h3 class="flex items-center gap-3 mb-5 text-base font-semibold text-gray-900 dark:text-gray-100"><span class="flex h-9 w-9 items-center justify-center rounded-lg bg-green-50 dark:bg-green-900/30 text-green-600 dark:text-green-400"><i class="fa-solid fa-id-badge"></i></span>Personal Information</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Birthday</span><input type="date" name="birth_date" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Birth Place</span><input type="text" name="birth_place" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Citizenship</span><input type="text" name="citizenship" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Gender</span><select name="gender" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition cursor-pointer"><option value="">Select Gender</option><option value="male">Male</option><option value="female">Female</option></select></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Civil Status</span><select name="civil_status" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition cursor-pointer"><option value="">Select Civil Status</option><option value="single">Single</option><option value="married">Married</option><option value="widowed">Widowed</option><option value="divorced">Divorced</option></select></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Religion</span><input type="text" name="religion" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Weight</span><span class="relative block"><input type="number" step="0.01" name="weight" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition pr-11 tabular-nums"><span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">lbs</span></span></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Height</span><input type="number" step="0.01" name="height" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
             </div>
-
-            <!-- Suffix Name -->
-            <div>
-                <label class="block text-sm font-bold text-gray-700 dark:text-gray-200 mb-2">Suffix Name</label>
-                <input type="text" name="suffix_name" class="w-full px-4 py-2 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-300 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
+        </section>
+        <section id="emp-address" class="bg-white dark:bg-gray-700 rounded-2xl border border-gray-200 dark:border-gray-600 shadow-sm p-4 sm:p-6 scroll-mt-40">
+            <h3 class="flex items-center gap-3 mb-5 text-base font-semibold text-gray-900 dark:text-gray-100"><span class="flex h-9 w-9 items-center justify-center rounded-lg bg-green-50 dark:bg-green-900/30 text-green-600 dark:text-green-400"><i class="fa-solid fa-location-dot"></i></span>Address and Contact</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">House No.</span><input type="text" name="house_no" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Street</span><input type="text" name="street" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Barangay</span><input type="text" name="barangay" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">District</span><input type="text" name="district" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">City</span><input type="text" name="city" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Town</span><input type="text" name="town" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Contact</span><input type="text" name="contact" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Phone</span><input type="text" name="phone" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
             </div>
-
-            <!-- Nick Name -->
-            <div>
-                <label class="block text-sm font-bold text-gray-700 dark:text-gray-200 mb-2">Nick Name</label>
-                <input type="text" name="nickname" class="w-full px-4 py-2 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-300 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
+        </section>
+        <section id="emp-ids" class="bg-white dark:bg-gray-700 rounded-2xl border border-gray-200 dark:border-gray-600 shadow-sm p-4 sm:p-6 scroll-mt-40">
+            <h3 class="flex items-center gap-3 mb-5 text-base font-semibold text-gray-900 dark:text-gray-100"><span class="flex h-9 w-9 items-center justify-center rounded-lg bg-green-50 dark:bg-green-900/30 text-green-600 dark:text-green-400"><i class="fa-solid fa-id-card"></i></span>Government Numbers</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">SSS</span><input type="text" name="sss_no" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">PhilHealth</span><input type="text" name="philhealth_no" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Pag-IBIG</span><input type="text" name="pagibig_no" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">TIN</span><input type="text" name="tin_no" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
             </div>
-
-            <div class="relative">
-                <label class="block text-sm font-bold text-gray-700 dark:text-gray-200 mb-2">Company</label>
-                <input type="hidden" name="client_id">
-                <div class="relative">
-                    <input type="text" id="employeeClientInput" autocomplete="off" class="w-full px-4 pr-10 py-2 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-300 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all cursor-text">
-                    <i id="employeeClientIcon" class="fa-solid fa-chevron-down absolute right-4 top-1/2 -translate-y-1/2 text-xs text-gray-400 pointer-events-none transition-transform"></i>
-                </div>
-                <div id="employeeClientDropdown" class="hidden absolute left-0 right-0 top-full mt-1 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg shadow-lg z-50 overflow-hidden">
-                    <div id="employeeClientList" class="max-h-60 overflow-y-auto"></div>
-                </div>
+        </section>
+        <section id="emp-employment" class="bg-white dark:bg-gray-700 rounded-2xl border border-gray-200 dark:border-gray-600 shadow-sm p-4 sm:p-6 scroll-mt-40">
+            <h3 class="flex items-center gap-3 mb-5 text-base font-semibold text-gray-900 dark:text-gray-100"><span class="flex h-9 w-9 items-center justify-center rounded-lg bg-green-50 dark:bg-green-900/30 text-green-600 dark:text-green-400"><i class="fa-solid fa-briefcase"></i></span>Employment</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Status</span><select name="employment_status" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition cursor-pointer"><option value="">Select Status</option><option value="A">A - Absorb by Client</option><option value="B">B - Project Based</option><option value="C">C - Contractual</option><option value="P">P - Probationary</option><option value="R">R - Regular</option><option value="T">T - Terminated</option><option value="W">W - AWOL</option><option value="X">X - Resigned</option><option value="Y">Y - Early EOC</option><option value="Z">Z - End of Contract</option></select></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Position</span><input type="text" autocomplete="off" name="position" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Company</span><input type="text" name="company" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Branch</span><select name="branch" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition cursor-pointer"><option value="">Select Branch</option><option value="Main Branch">Main Branch</option><option value="North Branch">North Branch</option></select></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Department</span><select name="department" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition cursor-pointer"><option value="">Select Department</option><option value="Ladies Accessories">Ladies Accessories</option><option value="Mens Wear">Mens Wear</option><option value="Electronics">Electronics</option></select></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Agency</span><select name="agency" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition cursor-pointer"><option value="">Select Agency</option><option value="SPAI">QSI</option><option value="None">None</option></select></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Date Hired</span><input type="date" name="date_hired" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Date Probationary</span><input type="date" name="date_prob" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Date Regularized</span><input type="date" name="date_reg" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Start Contract</span><input type="date" name="start_contract" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">End Contract</span><input type="date" name="end_contract" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Date Resigned</span><input type="date" name="date_resigned" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Insurance No.</span><input type="text" name="insurance_no" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Remarks</span><input type="text" name="remarks" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
             </div>
-
-        </div>
-    </div>
-</div>
-
-        <!-- Personal Information -->
-        <div class="bg-white dark:bg-gray-700 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-600 p-4 sm:p-6 mb-5 sm:mb-6">
-            <div class="flex items-center justify-between mb-6">
-                <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-100"><i class="fa-solid fa-user-pen text-blue-500 mr-2"></i>Personal Information</h3>
+        </section>
+        <section id="emp-pay" class="bg-white dark:bg-gray-700 rounded-2xl border border-gray-200 dark:border-gray-600 shadow-sm p-4 sm:p-6 scroll-mt-40">
+            <h3 class="flex items-center gap-3 mb-5 text-base font-semibold text-gray-900 dark:text-gray-100"><span class="flex h-9 w-9 items-center justify-center rounded-lg bg-green-50 dark:bg-green-900/30 text-green-600 dark:text-green-400"><i class="fa-solid fa-peso-sign"></i></span>Rates and Pay</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Rate Basis</span><select name="rate_basis" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition cursor-pointer"><option value="">Select Rate Basis</option><option value="Daily">Daily</option><option value="Monthly">Monthly</option><option value="Hourly">Hourly</option></select></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Daily Rate</span><span class="relative block"><input type="number" step="0.01" name="daily_rate" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition pl-7 tabular-nums"><span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">₱</span></span></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Monthly Rate</span><span class="relative block"><input type="number" step="0.01" name="monthly_rate" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition pl-7 tabular-nums"><span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">₱</span></span></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Hourly Rate</span><span class="relative block"><input type="number" step="0.01" name="hourly_rate" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition pl-7 tabular-nums"><span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">₱</span></span></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Allowance</span><span class="relative block"><input type="number" step="0.01" name="allowance" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition pl-7 tabular-nums"><span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">₱</span></span></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Agency Fee</span><span class="relative block"><input type="number" step="0.01" name="agency_fee" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition pl-7 tabular-nums"><span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">₱</span></span></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Expanded Tax</span><input type="number" step="0.01" name="expanded_tax" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Month No.</span><input type="number" name="month_no" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Account No.</span><input type="text" name="account_no" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="flex h-11 items-center gap-2 self-end cursor-pointer text-sm font-medium text-gray-700 dark:text-gray-200"><input type="checkbox" name="with_ecol" id="withEcol" value="1" class="h-4 w-4 rounded text-green-600">With Ecol</label>
             </div>
-
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-6">
-
-                <!-- Left Column -->
-                <div class="grid grid-cols-1 gap-5">
-                    <!-- Birthday -->
-                    <div class="grid grid-cols-1 sm:grid-cols-[120px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
-                        <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Birthday:</label>
-                        <input type="date" name="birth_date" class="w-full min-w-0 px-3 py-2 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-600 dark:text-gray-100 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                    </div>
-
-                    <!-- Birth Place -->
-                    <div class="grid grid-cols-1 sm:grid-cols-[120px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
-                        <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Birth Place:</label>
-                        <input type="text" name="birth_place" class="w-full min-w-0 px-4 py-2 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-300 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                    </div>
-
-                    <!-- Citizenship -->
-                    <div class="grid grid-cols-1 sm:grid-cols-[120px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
-                        <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Citizenship:</label>
-                        <input type="text" name="citizenship" class="w-full min-w-0 px-4 py-2 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-300 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                    </div>
-
-                    <!-- Gender -->
-                    <div class="grid grid-cols-1 sm:grid-cols-[120px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
-                        <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Gender:</label>
-                        <select name="gender" class="w-full min-w-0 px-4 py-2 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-600 dark:text-gray-100 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all cursor-pointer">
-                            <option value="">Select Gender</option>
-                            <option value="male">Male</option>
-                            <option value="female">Female</option>
-                        </select>
-                    </div>
-
-                    <!-- Civil Status -->
-                    <div class="grid grid-cols-1 sm:grid-cols-[120px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
-                        <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Civil Status:</label>
-                        <select name="civil_status" class="w-full min-w-0 px-4 py-2 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-600 dark:text-gray-100 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all cursor-pointer">
-                            <option value="">Select Civil Status</option>
-                            <option value="single">SINGLE</option>
-                            <option value="married">MARRIED</option>
-                            <option value="widowed">WIDOWED</option>
-                            <option value="divorced">DIVORCED</option>
-                        </select>
-                    </div>
-
-                    <!-- Weight -->
-                    <div class="grid grid-cols-1 sm:grid-cols-[120px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
-                        <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Weight:</label>
-                        <div class="relative min-w-0">
-                            <input type="number" step="0.01" name="weight" class="w-full px-4 py-2 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-300 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all pr-12">
-                            <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-500 dark:text-gray-300 font-medium">LBS.</span>
-                        </div>
-                    </div>
-
-                    <!-- Height -->
-                    <div class="grid grid-cols-1 sm:grid-cols-[120px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
-                        <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Height:</label>
-                        <input type="number" step="0.01" name="height" class="w-full min-w-0 px-4 py-2 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                    </div>
-
-                    <!-- Religion -->
-                    <div class="grid grid-cols-1 sm:grid-cols-[120px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
-                        <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Religion:</label>
-                        <input type="text" name="religion" class="w-full min-w-0 px-4 py-2 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-300 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                    </div>
-                </div>
-
-                <!-- Right Column -->
-                <div class="grid grid-cols-1 gap-5">
-                    <!-- House No -->
-                    <div class="grid grid-cols-1 sm:grid-cols-[120px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
-                        <label class="text-sm font-bold text-gray-700 dark:text-gray-200">House No:</label>
-                        <input type="text" name="house_no" class="w-full min-w-0 px-4 py-2 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-300 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                    </div>
-
-                    <!-- Street -->
-                    <div class="grid grid-cols-1 sm:grid-cols-[120px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
-                        <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Street:</label>
-                        <input type="text" name="street" class="w-full min-w-0 px-4 py-2 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-300 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                    </div>
-
-                    <!-- Barangay -->
-                    <div class="grid grid-cols-1 sm:grid-cols-[120px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
-                        <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Barangay:</label>
-                        <input type="text" name="barangay" class="w-full min-w-0 px-4 py-2 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-300 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                    </div>
-
-                    <!-- District -->
-                    <div class="grid grid-cols-1 sm:grid-cols-[120px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
-                        <label class="text-sm font-bold text-gray-700 dark:text-gray-200">District:</label>
-                        <input type="text" name="district" class="w-full min-w-0 px-4 py-2 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                    </div>
-
-                    <!-- City -->
-                    <div class="grid grid-cols-1 sm:grid-cols-[120px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
-                        <label class="text-sm font-bold text-gray-700 dark:text-gray-200">City:</label>
-                        <input type="text" name="city" class="w-full min-w-0 px-4 py-2 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-300 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                    </div>
-
-                    <!-- Town -->
-                    <div class="grid grid-cols-1 sm:grid-cols-[120px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
-                        <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Town:</label>
-                        <input type="text" name="town" class="w-full min-w-0 px-4 py-2 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                    </div>
-
-                    <!-- Contact -->
-                    <div class="grid grid-cols-1 sm:grid-cols-[120px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
-                        <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Contact:</label>
-                        <input type="text" name="contact" class="w-full min-w-0 px-4 py-2 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                    </div>
-
-                    <!-- Phone -->
-                    <div class="grid grid-cols-1 sm:grid-cols-[120px_minmax(0,1fr)] items-center gap-2 sm:gap-4">
-                        <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Phone:</label>
-                        <input type="text" name="phone" class="w-full min-w-0 px-4 py-2 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-300 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                    </div>
-                </div>
+        </section>
+        <section id="emp-education" class="bg-white dark:bg-gray-700 rounded-2xl border border-gray-200 dark:border-gray-600 shadow-sm p-4 sm:p-6 scroll-mt-40">
+            <h3 class="flex items-center gap-3 mb-5 text-base font-semibold text-gray-900 dark:text-gray-100"><span class="flex h-9 w-9 items-center justify-center rounded-lg bg-green-50 dark:bg-green-900/30 text-green-600 dark:text-green-400"><i class="fa-solid fa-graduation-cap"></i></span>Education</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Primary</span><input type="text" name="primary_education" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Secondary</span><input type="text" name="secondary_education" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">College</span><input type="text" name="college" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Degree</span><input type="text" name="degree" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Major</span><input type="text" name="major" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Post Graduate</span><input type="text" name="post_grad" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Course</span><input type="text" name="course" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
             </div>
-        </div>
-
-        <!-- Education + Mandatory Numbers -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6 mb-5 sm:mb-6">
-
-            <!-- Education -->
-            <div class="bg-white dark:bg-gray-700 rounded-2xl shadow-sm hover:shadow-lg transition-shadow duration-300 border border-gray-100 dark:border-gray-600 p-4 sm:p-6">
-                <div class="flex items-center justify-between mb-6">
-                    <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-100"><i class="fa-solid fa-graduation-cap text-purple-600 dark:text-purple-400 mr-2"></i>Education</h3>
-                </div>
-
-                <div class="grid grid-cols-1 gap-4">
-                    <div class="grid grid-cols-1 sm:grid-cols-[90px_minmax(0,1fr)] items-center gap-2 sm:gap-4"><label class="text-sm font-bold text-gray-700 dark:text-gray-200">Primary:</label><input type="text" name="primary_education" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"></div>
-                    <div class="grid grid-cols-1 sm:grid-cols-[90px_minmax(0,1fr)] items-center gap-2 sm:gap-4"><label class="text-sm font-bold text-gray-700 dark:text-gray-200">Secondary:</label><input type="text" name="secondary_education" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"></div>
-                    <div class="grid grid-cols-1 sm:grid-cols-[90px_minmax(0,1fr)] items-center gap-2 sm:gap-4"><label class="text-sm font-bold text-gray-700 dark:text-gray-200">College:</label><input type="text" name="college" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"></div>
-                    <div class="grid grid-cols-1 sm:grid-cols-[90px_minmax(0,1fr)] items-center gap-2 sm:gap-4"><label class="text-sm font-bold text-gray-700 dark:text-gray-200">Degree:</label><input type="text" name="degree" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"></div>
-                    <div class="grid grid-cols-1 sm:grid-cols-[90px_minmax(0,1fr)] items-center gap-2 sm:gap-4"><label class="text-sm font-bold text-gray-700 dark:text-gray-200">Major:</label><input type="text" name="major" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"></div>
-                    <div class="grid grid-cols-1 sm:grid-cols-[90px_minmax(0,1fr)] items-center gap-2 sm:gap-4"><label class="text-sm font-bold text-gray-700 dark:text-gray-200">Post Grad:</label><input type="text" name="post_grad" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"></div>
-                    <div class="grid grid-cols-1 sm:grid-cols-[90px_minmax(0,1fr)] items-center gap-2 sm:gap-4"><label class="text-sm font-bold text-gray-700 dark:text-gray-200">Course:</label><input type="text" name="course" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"></div>
-                </div>
-            </div>
-
-            <!-- Mandatory Numbers -->
-            <div class="bg-white dark:bg-gray-700 rounded-2xl shadow-sm hover:shadow-lg transition-shadow duration-300 border border-gray-100 dark:border-gray-600 p-4 sm:p-6">
-                <div class="flex items-center justify-between mb-6">
-                    <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-100"><i class="fa-solid fa-id-card text-blue-600 dark:text-blue-400 mr-2"></i>Mandatory Numbers</h3>
-                </div>
-
-                <div class="grid grid-cols-1 gap-4">
-                    <div class="grid grid-cols-1 sm:grid-cols-[90px_minmax(0,1fr)] items-center gap-2 sm:gap-4"><label class="text-sm font-bold text-gray-700 dark:text-gray-200">SSS:</label><input type="text" name="sss_no" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-300 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"></div>
-                    <div class="grid grid-cols-1 sm:grid-cols-[90px_minmax(0,1fr)] items-center gap-2 sm:gap-4"><label class="text-sm font-bold text-gray-700 dark:text-gray-200">PhilHealth:</label><input type="text" name="philhealth_no" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-300 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"></div>
-                    <div class="grid grid-cols-1 sm:grid-cols-[90px_minmax(0,1fr)] items-center gap-2 sm:gap-4"><label class="text-sm font-bold text-gray-700 dark:text-gray-200">Pag-ibig:</label><input type="text" name="pagibig_no" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-300 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"></div>
-                    <div class="grid grid-cols-1 sm:grid-cols-[90px_minmax(0,1fr)] items-center gap-2 sm:gap-4"><label class="text-sm font-bold text-gray-700 dark:text-gray-200">TIN:</label><input type="text" name="tin_no" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-300 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"></div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Employment Information -->
-        <div class="bg-white dark:bg-gray-700 rounded-2xl shadow-sm hover:shadow-lg transition-shadow duration-300 border border-gray-100 dark:border-gray-600 p-4 sm:p-6 mb-5 sm:mb-6">
-            <div class="flex items-center justify-between mb-6">
-                <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-100"><i class="fa-solid fa-briefcase text-indigo-600 dark:text-indigo-400 mr-2"></i>Employment Information</h3>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-x-6 xl:gap-x-8 gap-y-5">
-
-            <div class="grid grid-cols-1 sm:grid-cols-[100px_minmax(0,1fr)] items-center gap-2 sm:gap-4 min-w-0">
-                <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Status:</label>
-                <select name="employment_status"
-                    class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-600 dark:text-gray-100 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all cursor-pointer">
-                    <option value="">Select Status</option>
-                    <option value="A">A - Absorb by Client</option>
-                    <option value="B">B - Project Based</option>
-                    <option value="C">C - Contractual</option>
-                    <option value="P">P - Probationary</option>
-                    <option value="R">R - Regular</option>
-                    <option value="T">T - Terminated</option>
-                    <option value="W">W - AWOL</option>
-                    <option value="X">X - Resigned</option>
-                    <option value="Y">Y - Early EOC</option>
-                    <option value="Z">Z - End of Contract</option>
-                </select>
-            </div>
-
-                <!-- Remarks -->
-                <div class="grid grid-cols-1 sm:grid-cols-[100px_minmax(0,1fr)] items-center gap-2 sm:gap-4 min-w-0">
-                    <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Remarks:</label>
-                    <input type="text" name="remarks" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-300 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all">
-                </div>
-
-                <!-- Position -->
-                <div class="grid grid-cols-1 sm:grid-cols-[100px_minmax(0,1fr)] items-center gap-2 sm:gap-4 min-w-0">
-                    <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Position:</label>
-                    <input type="text" name="position" autocomplete="off" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-600 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-400 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all">
-                </div>
-
-                <!-- Company -->
-                <div class="grid grid-cols-1 sm:grid-cols-[100px_minmax(0,1fr)] items-center gap-2 sm:gap-4 min-w-0">
-                    <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Company:</label>
-                    <input type="text" name="company" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-300 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all">
-                </div>
-
-                <!-- Branch -->
-                <div class="grid grid-cols-1 sm:grid-cols-[100px_minmax(0,1fr)] items-center gap-2 sm:gap-4 min-w-0">
-                    <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Branch:</label>
-                    <select name="branch" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-600 dark:text-gray-100 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all cursor-pointer">
-                        <option value="">Select Branch</option>
-                        <option value="Main Branch">Main Branch</option>
-                        <option value="North Branch">North Branch</option>
-                    </select>
-                </div>
-
-                <!-- Department -->
-                <div class="grid grid-cols-1 sm:grid-cols-[100px_minmax(0,1fr)] items-center gap-2 sm:gap-4 min-w-0">
-                    <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Department:</label>
-                    <select name="department" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-600 dark:text-gray-100 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all cursor-pointer">
-                        <option value="">Select Department</option>
-                        <option value="Ladies Accessories">Ladies Accessories</option>
-                        <option value="Mens Wear">Mens Wear</option>
-                        <option value="Electronics">Electronics</option>
-                    </select>
-                </div>
-
-                <!-- Date Hired -->
-                <div class="grid grid-cols-1 sm:grid-cols-[100px_minmax(0,1fr)] items-center gap-2 sm:gap-4 min-w-0">
-                    <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Date Hired:</label>
-                    <input type="date" name="date_hired" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all">
-                </div>
-
-                <!-- Date Resigned -->
-                <div class="grid grid-cols-1 sm:grid-cols-[100px_minmax(0,1fr)] items-center gap-2 sm:gap-4 min-w-0">
-                    <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Date Resigned:</label>
-                    <input type="date" name="date_resigned" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                </div>
-
-                <!-- Start Contract -->
-                <div class="grid grid-cols-1 sm:grid-cols-[100px_minmax(0,1fr)] items-center gap-2 sm:gap-4 min-w-0">
-                    <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Start Contract:</label>
-                    <input type="date" name="start_contract" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                </div>
-
-                <!-- End Contract -->
-                <div class="grid grid-cols-1 sm:grid-cols-[100px_minmax(0,1fr)] items-center gap-2 sm:gap-4 min-w-0">
-                    <label class="text-sm font-bold text-gray-700 dark:text-gray-200">End Contract:</label>
-                    <input type="date" name="end_contract" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                </div>
-
-                <!-- Rate Basis -->
-                <div class="grid grid-cols-1 sm:grid-cols-[100px_minmax(0,1fr)] items-center gap-2 sm:gap-4 min-w-0">
-                    <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Rate Basis:</label>
-                    <select name="rate_basis" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-600 dark:text-gray-100 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all cursor-pointer">
-                        <option value="">Select Rate Basis</option>
-                        <option value="Daily">Daily</option>
-                        <option value="Monthly">Monthly</option>
-                        <option value="Hourly">Hourly</option>
-                    </select>
-                </div>
-
-                <!-- Month No -->
-                <div class="grid grid-cols-1 sm:grid-cols-[100px_minmax(0,1fr)] items-center gap-2 sm:gap-4 min-w-0">
-                    <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Month No:</label>
-                    <input type="number" name="month_no" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-300 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all">
-                </div>
-
-                <!-- Hourly Rate -->
-                <div class="grid grid-cols-1 sm:grid-cols-[100px_minmax(0,1fr)] items-center gap-2 sm:gap-4 min-w-0">
-                    <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Hourly Rate:</label>
-                    <input type="number" step="0.01" name="hourly_rate" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-300 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all">
-                </div>
-
-                <!-- Daily Rate -->
-                <div class="grid grid-cols-1 sm:grid-cols-[100px_minmax(0,1fr)] items-center gap-2 sm:gap-4 min-w-0">
-                    <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Daily Rate:</label>
-                    <input type="number" step="0.01" name="daily_rate" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-300 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                </div>
-
-                <!-- Monthly Rate -->
-                <div class="grid grid-cols-1 sm:grid-cols-[100px_minmax(0,1fr)] items-center gap-2 sm:gap-4 min-w-0">
-                    <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Monthly Rate:</label>
-                    <input type="number" step="0.01" name="monthly_rate" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                </div>
-
-                <!-- Date Reg -->
-                <div class="grid grid-cols-1 sm:grid-cols-[100px_minmax(0,1fr)] items-center gap-2 sm:gap-4 min-w-0">
-                    <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Date Reg:</label>
-                    <input type="date" name="date_reg" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                </div>
-
-                <!-- Date Prob -->
-                <div class="grid grid-cols-1 sm:grid-cols-[100px_minmax(0,1fr)] items-center gap-2 sm:gap-4 min-w-0">
-                    <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Date Prob:</label>
-                    <input type="date" name="date_prob" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all">
-                </div>
-
-                <!-- Insurance No -->
-                <div class="grid grid-cols-1 sm:grid-cols-[100px_minmax(0,1fr)] items-center gap-2 sm:gap-4 min-w-0">
-                    <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Insurance No:</label>
-                    <input type="text" name="insurance_no" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all">
-                </div>
-
-                <!-- Agency Fee -->
-                <div class="grid grid-cols-1 sm:grid-cols-[100px_minmax(0,1fr)] items-center gap-2 sm:gap-4 min-w-0">
-                    <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Agency Fee:</label>
-                    <input type="number" step="0.01" name="agency_fee" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-300 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all">
-                </div>
-
-                <!-- Agency -->
-                <div class="grid grid-cols-1 sm:grid-cols-[100px_minmax(0,1fr)] items-center gap-2 sm:gap-4 min-w-0">
-                    <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Agency:</label>
-                    <select name="agency" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-600 dark:text-gray-100 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all cursor-pointer">
-                        <option value="">Select Agency</option>
-                        <option value="SPAI">QSI</option>
-                        <option value="None">None</option>
-                    </select>
-                </div>
-
-                <!-- Account No -->
-                <div class="grid grid-cols-1 sm:grid-cols-[100px_minmax(0,1fr)] items-center gap-2 sm:gap-4 min-w-0">
-                    <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Account No:</label>
-                    <input type="text" name="account_no" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-300 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all">
-                </div>
-
-                <!-- Expanded Tax -->
-                <div class="grid grid-cols-1 sm:grid-cols-[100px_minmax(0,1fr)] items-center gap-2 sm:gap-4 min-w-0">
-                    <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Expanded Tax:</label>
-                    <input type="number" step="0.01" name="expanded_tax" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                </div>
-
-                <!-- Allowance -->
-                <div class="grid grid-cols-1 sm:grid-cols-[100px_minmax(0,1fr)] items-center gap-2 sm:gap-4 min-w-0">
-                    <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Allowance:</label>
-                    <input type="number" step="0.01" name="allowance" class="w-full min-w-0 px-4 py-2.5 bg-gray-100 dark:bg-gray-600 border border-transparent dark:border-gray-500 rounded-lg text-sm text-gray-700 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-300 focus:bg-white dark:focus:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                </div>
-
-                <!-- With Ecol -->
-                <div class="flex items-center gap-3 pt-2">
-                    <input type="checkbox" name="with_ecol" id="withEcol" value="1" class="w-4 h-4 text-indigo-600 bg-gray-100 dark:bg-gray-600 border-gray-300 dark:border-gray-500 rounded focus:ring-indigo-500 focus:ring-2 cursor-pointer">
-                    <label for="withEcol" class="text-sm font-bold text-gray-700 dark:text-gray-200 cursor-pointer">With Ecol</label>
-                </div>
-            </div>
-        </div>
-
-        <!-- Employment History -->
-        <div class="bg-white dark:bg-gray-700 rounded-2xl shadow-sm hover:shadow-lg transition-shadow duration-300 border border-gray-100 dark:border-gray-600 p-4 sm:p-6 mb-5 sm:mb-6">
-            <div class="flex items-center justify-between mb-6">
-                <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-100"><i class="fa-solid fa-clock-rotate-left text-indigo-600 dark:text-indigo-400 mr-2"></i>Employment History</h3>
-            </div>
-
+        </section>
+        <section id="emp-history" class="bg-white dark:bg-gray-700 rounded-2xl border border-gray-200 dark:border-gray-600 shadow-sm p-4 sm:p-6 scroll-mt-40">
+            <h3 class="flex items-center gap-3 mb-5 text-base font-semibold text-gray-900 dark:text-gray-100"><span class="flex h-9 w-9 items-center justify-center rounded-lg bg-green-50 dark:bg-green-900/30 text-green-600 dark:text-green-400"><i class="fa-solid fa-clock-rotate-left"></i></span>Employment History</h3>
             <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-600">
-                <table class="w-full min-w-[900px] text-sm text-left text-gray-500 dark:text-gray-300">
-                    <thead class="text-xs text-gray-700 dark:text-gray-200 uppercase bg-gray-50 dark:bg-gray-600 border-b border-gray-200 dark:border-gray-500">
-                        <tr>
-                            <th class="px-6 py-3 font-bold">Agency</th>
-                            <th class="px-6 py-3 font-bold">ControlNo</th>
-                            <th class="px-6 py-3 font-bold">ClientName</th>
-                            <th class="px-6 py-3 font-bold">StartContract</th>
-                            <th class="px-6 py-3 font-bold">EndContract</th>
-                            <th class="px-6 py-3 font-bold text-center">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-gray-200 dark:divide-gray-600 bg-white dark:bg-gray-700">
-                        <tr>
-                            <td colspan="6" class="px-6 py-12 text-center">
-                                <div class="flex flex-col items-center justify-center">
-                                    <i class="fa-solid fa-inbox text-4xl text-gray-300 dark:text-gray-500 mb-3"></i>
-                                    <p class="text-sm font-medium text-gray-500 dark:text-gray-300">No employment history records found.</p>
-                                    <p class="text-xs text-gray-400 dark:text-gray-400 mt-1">Click "Add Record" to create a new entry.</p>
-                                </div>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                <table class="w-full min-w-[800px] text-left text-sm text-gray-600 dark:text-gray-300"><thead class="bg-gray-50 dark:bg-gray-600 text-xs uppercase"><tr><th class="px-4 py-3 font-semibold">Agency</th><th class="px-4 py-3 font-semibold">ControlNo</th><th class="px-4 py-3 font-semibold">ClientName</th><th class="px-4 py-3 font-semibold">StartContract</th><th class="px-4 py-3 font-semibold">EndContract</th><th class="px-4 py-3 font-semibold">Actions</th></tr></thead>
+                <tbody class="divide-y divide-gray-200 dark:divide-gray-600"><tr><td colspan="6" class="px-4 py-10 text-center"><i class="fa-solid fa-inbox mb-2 block text-3xl text-gray-300"></i>No employment history records found.</td></tr></tbody></table>
             </div>
-        </div>
-
-            </form>
-        </div>
+        </section>
+        </form>
     </div>
 </div>

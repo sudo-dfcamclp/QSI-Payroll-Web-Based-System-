@@ -1,6 +1,7 @@
 export const state = {
     mode: 'view',
     currentEmployeeId: null,
+    previousEmployeeId: null,
     originalData: {},
     originalClientDisplayName: '',
     currentClientDisplayName: '',

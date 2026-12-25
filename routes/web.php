@@ -97,6 +97,11 @@ Route::middleware('auth')->group(function () {
         ->put('/api/employee-master/{emp_id}', [EmployeeMasterController::class, 'update'])
         ->name('api.employee-master.update');
 
+    // Toggle payroll enrollment (employee_basic_rate.employee_status 0/1)
+    Route::middleware('permission:employee-master.update')
+        ->patch('/api/employee-master/{emp_id}/payroll-enrollment', [EmployeeMasterController::class, 'togglePayrollEnrollment'])
+        ->name('api.employee-master.payroll-enrollment');
+
     // Archive / Recover employee
     Route::middleware('permission:employee-master.delete')
         ->delete('/api/employee-master/{emp_id}', [EmployeeMasterController::class, 'archive'])

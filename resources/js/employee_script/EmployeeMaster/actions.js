@@ -143,6 +143,7 @@ export async function saveEmployee(ctx) {
         }
 
         ctx.populateForm(employee);
+        ctx.state.previousEmployeeId = null;
         ctx.setMode('view');
         ctx.saveOriginalData();
 
@@ -202,7 +203,10 @@ export async function startAdd(ctx) {
         return;
     }
 
+    const previousEmployeeId = ctx.state.currentEmployeeId;
+
     ctx.clearForm();
+    ctx.state.previousEmployeeId = previousEmployeeId;
     ctx.state.searchItems = [];
     ctx.state.currentSearchIndex = -1;
     ctx.state.highlightedIndex = -1;
@@ -253,6 +257,23 @@ export async function cancelAction(ctx) {
         return;
     }
 
+    if (ctx.state.mode === 'add' && ctx.state.previousEmployeeId) {
+        const previousId = ctx.state.previousEmployeeId;
+        ctx.state.previousEmployeeId = null;
+        await ctx.loadEmployee(previousId);
+
+        if (ctx.dom.searchInput) {
+            ctx.dom.searchInput.value = ctx.getEmployeeDisplayName({
+                first_name: ctx.getField('first_name')?.value,
+                middle_name: ctx.getField('middle_name')?.value,
+                last_name: ctx.getField('last_name')?.value,
+                suffix_name: ctx.getField('suffix_name')?.value
+            });
+        }
+        return;
+    }
+
+    ctx.state.previousEmployeeId = null;
     ctx.clearForm();
     ctx.state.searchItems = [];
     ctx.state.currentSearchIndex = -1;
@@ -276,6 +297,7 @@ export async function handleBackToList(ctx, event) {
         if (!confirmed) return;
     }
 
+    ctx.state.previousEmployeeId = null;
     ctx.clearForm();
     ctx.state.searchItems = [];
     ctx.state.currentSearchIndex = -1;
@@ -290,63 +312,203 @@ export async function handleBackToList(ctx, event) {
     ctx.saveOriginalData();
     ctx.showListingView();
 
-    ctx.dom.form?.addEventListener('submit', event => {
-        event.preventDefault();
-    });
-
-    ctx.dom.searchInput?.setAttribute('role', 'combobox');
-    ctx.dom.searchInput?.setAttribute('aria-autocomplete', 'list');
-    ctx.dom.searchInput?.setAttribute('aria-expanded', 'false');
-    ctx.dom.searchInput?.setAttribute('aria-controls', 'employeeSearchList');
-    ctx.dom.searchList?.setAttribute('role', 'listbox');
-
-    ctx.dom.employeeAddButton?.addEventListener('click', () => ctx.startAdd());
-    ctx.dom.employeeBackButton?.addEventListener('click', (e) => ctx.handleBackToList(e));
-    ctx.dom.editButton?.addEventListener('click', () => ctx.startEdit());
-    ctx.dom.saveButton?.addEventListener('click', () => ctx.saveEmployee());
-    ctx.dom.cancelButton?.addEventListener('click', () => ctx.cancelAction());
-    ctx.dom.previousButton?.addEventListener('click', () => ctx.navigateEmployee('previous'));
-    ctx.dom.nextButton?.addEventListener('click', () => ctx.navigateEmployee('next'));
-
-    ctx.dom.employeePreviousPageButton?.addEventListener('click', () => {
-        if (ctx.state.employeeListPage > 1) {
-            ctx.loadEmployeeList(ctx.dom.employeeListSearch?.value || '', ctx.state.employeeListPage - 1);
-        }
-    });
-
-    ctx.dom.employeeNextPageButton?.addEventListener('click', () => {
-        if (ctx.state.employeeListPage < ctx.state.employeeListLastPage) {
-            ctx.loadEmployeeList(ctx.dom.employeeListSearch?.value || '', ctx.state.employeeListPage + 1);
-        }
-    });
-
-    ctx.dom.profileInput?.addEventListener('change', () => {
-        if (!ctx.dom.profileInput.files?.length || !ctx.dom.profilePreview) return;
-
-        const file = ctx.dom.profileInput.files[0];
-
-        if (!file.type.startsWith('image/')) {
-            ctx.dom.profileInput.value = '';
-            Swal.fire({
-                icon: 'warning',
-                title: 'Invalid File',
-                text: 'Please select an image file.'
-            });
-            return;
-        }
-
-        const reader = new FileReader();
-        reader.onload = event => {
-            ctx.dom.profilePreview.src = event.target.result;
-            ctx.dom.profilePreview.classList.remove('hidden');
-        };
-        reader.readAsDataURL(file);
-    });
-
-    ctx.clearForm();
-    ctx.setMode('view');
-    ctx.saveOriginalData();
-    ctx.showListingView();
-
     await ctx.loadEmployeeList('', 1);
+}
+
+const ACTIVE_PILL_CLASSES = [
+    'bg-green-100',
+    'text-green-700',
+    'dark:bg-green-900/40',
+    'dark:text-green-300',
+    'font-semibold'
+];
+
+const INACTIVE_PILL_CLASSES = [
+    'text-gray-600',
+    'dark:text-gray-300',
+    'font-medium'
+];
+
+export function setActiveSectionPill(ctx, sectionId) {
+    const nav = ctx.dom.sectionNav;
+    if (!nav || !sectionId) return;
+
+    nav.querySelectorAll('button[data-section]').forEach(button => {
+        const isActive = button.dataset.section === sectionId;
+        button.classList.remove(...ACTIVE_PILL_CLASSES, ...INACTIVE_PILL_CLASSES);
+        button.classList.add(...(isActive ? ACTIVE_PILL_CLASSES : INACTIVE_PILL_CLASSES));
+
+        if (isActive) {
+            button.setAttribute('aria-current', 'true');
+            button.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+        } else {
+            button.removeAttribute('aria-current');
+        }
+    });
+}
+
+export function initSectionNavigation(ctx) {
+    const nav = ctx.dom.sectionNav;
+    if (!nav || nav.dataset.sectionNavInitialized === 'true') return;
+
+    nav.dataset.sectionNavInitialized = 'true';
+
+    let scrollLockTimer = null;
+    let isManualScrolling = false;
+
+    const buttons = Array.from(nav.querySelectorAll('button[data-section]'));
+    const sections = buttons
+        .map(button => ctx.panel.querySelector(`#${CSS.escape(button.dataset.section)}`))
+        .filter(Boolean);
+
+    nav.addEventListener('click', event => {
+        const button = event.target.closest('button[data-section]');
+        if (!button) return;
+
+        const sectionId = button.dataset.section;
+        const target = ctx.panel.querySelector(`#${CSS.escape(sectionId)}`);
+        if (!target) return;
+
+        isManualScrolling = true;
+        clearTimeout(scrollLockTimer);
+        scrollLockTimer = setTimeout(() => {
+            isManualScrolling = false;
+        }, 650);
+
+        ctx.setActiveSectionPill(sectionId);
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    if ('IntersectionObserver' in window && sections.length > 0) {
+        const observer = new IntersectionObserver(
+            entries => {
+                if (isManualScrolling) return;
+                if (ctx.dom.formView?.classList.contains('hidden')) return;
+
+                const visible = entries
+                    .filter(entry => entry.isIntersecting)
+                    .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+
+                if (visible.length > 0) {
+                    ctx.setActiveSectionPill(visible[0].target.id);
+                }
+            },
+            {
+                root: null,
+                rootMargin: '-180px 0px -55% 0px',
+                threshold: 0
+            }
+        );
+
+        sections.forEach(section => observer.observe(section));
+    }
+
+    if (buttons.length > 0) {
+        ctx.setActiveSectionPill(buttons[0].dataset.section);
+    }
+}
+
+export async function togglePayrollEnrollment(ctx) {
+    if (!permissionManager.can('employee-master.update')) {
+        await Swal.fire({
+            icon: 'error',
+            title: 'Access Denied',
+            text: 'You do not have permission to update payroll enrollment.',
+            confirmButtonColor: '#0a5d3c'
+        });
+        return;
+    }
+
+    const employeeId = ctx.state.currentEmployeeId;
+    if (!employeeId || ctx.state.mode !== 'view') {
+        return;
+    }
+
+    const currentStatus = Number(ctx.state.currentEmployeePayrollStatus) === 1 ? 1 : 0;
+    const nextStatus = currentStatus === 1 ? 0 : 1;
+    const isEnrolling = nextStatus === 1;
+    const isDarkMode = document.documentElement.classList.contains('dark');
+
+    const confirmation = await Swal.fire({
+        icon: 'question',
+        title: isEnrolling ? 'Enroll in Payroll?' : 'Unenroll from Payroll?',
+        text: isEnrolling
+            ? 'This employee will be included in payroll processing.'
+            : 'This employee will be excluded from payroll processing.',
+        showCancelButton: true,
+        confirmButtonText: isEnrolling ? 'Yes, Enroll' : 'Yes, Unenroll',
+        cancelButtonText: 'Cancel',
+        reverseButtons: true,
+        confirmButtonColor: isEnrolling ? '#0a5d3c' : '#dc2626',
+        background: isDarkMode ? '#374151' : '#ffffff',
+        color: isDarkMode ? '#f9fafb' : '#1f2937'
+    });
+
+    if (!confirmation.isConfirmed) {
+        return;
+    }
+
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+    if (!csrfToken) {
+        await Swal.fire({
+            icon: 'error',
+            title: 'Security Token Missing',
+            text: 'CSRF token was not found. Please refresh the page.'
+        });
+        return;
+    }
+
+    if (ctx.dom.payrollSwitch) {
+        ctx.dom.payrollSwitch.disabled = true;
+    }
+
+    try {
+        const response = await fetch(API.payrollEnrollment(employeeId), {
+            method: 'PATCH',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfToken,
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json'
+            },
+            credentials: 'same-origin',
+            body: JSON.stringify({ employee_status: nextStatus })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            const validationMsg = result?.errors
+                ? Object.values(result.errors).flat().join('\n')
+                : null;
+            throw new Error(validationMsg || result?.message || 'Unable to update payroll enrollment.');
+        }
+
+        ctx.state.currentEmployeePayrollStatus = Number(result.employee_status) === 1 ? 1 : 0;
+        ctx.updatePayrollSwitch();
+
+        await Swal.fire({
+            toast: true,
+            position: 'top-end',
+            icon: 'success',
+            title: result.message || (isEnrolling ? 'Employee enrolled in payroll.' : 'Employee unenrolled from payroll.'),
+            showConfirmButton: false,
+            timer: 2000,
+            timerProgressBar: true,
+            background: isDarkMode ? '#374151' : '#ffffff',
+            color: isDarkMode ? '#f9fafb' : '#1f2937'
+        });
+    } catch (error) {
+        console.error('Payroll enrollment toggle error:', error);
+        ctx.updatePayrollSwitch();
+
+        await Swal.fire({
+            icon: 'error',
+            title: 'Update Failed',
+            text: error.message || 'Unable to update payroll enrollment.',
+            confirmButtonColor: '#0a5d3c',
+            background: isDarkMode ? '#374151' : '#ffffff',
+            color: isDarkMode ? '#f9fafb' : '#1f2937'
+        });
+    }
 }

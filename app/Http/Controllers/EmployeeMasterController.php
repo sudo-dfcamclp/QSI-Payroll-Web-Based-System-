@@ -1,9 +1,11 @@
 <?php
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\ClientMaster;
 use App\Models\EmployeeBasicRate;
 use App\Models\EmployeeMaster;
+use App\Services\Dashboard\PayrollDashboardService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -139,6 +141,68 @@ class EmployeeMasterController extends Controller
         ]);
     }
 
+    public function togglePayrollEnrollment(Request $request, $emp_id)
+    {
+        $validated = $request->validate([
+            'employee_status' => ['required', 'integer', 'in:0,1'],
+        ]);
+
+        $employee = EmployeeMaster::findOrFail($emp_id);
+        $newStatus = (int) $validated['employee_status'];
+
+        $employmentStatus = strtoupper(trim((string) ($employee->employment_status ?? '')));
+        if (
+            $newStatus === 1
+            && ($employmentStatus === '' || in_array($employmentStatus, self::INACTIVE_EMPLOYMENT_STATUSES, true))
+        ) {
+            throw ValidationException::withMessages([
+                'employee_status' => 'Cannot enroll employee in payroll while employment status is inactive (T, W, X, Y, Z) or unset.',
+            ]);
+        }
+
+        $latestRate = $employee->basicRates()->latest('rate_id')->first();
+        if (!$latestRate) {
+            throw ValidationException::withMessages([
+                'employee_status' => 'Employee has no basic rate record yet. Please add a rate first.',
+            ]);
+        }
+
+        $oldStatus = $employee->basicRates()->where('employee_status', 1)->exists() ? 1 : 0;
+
+        DB::transaction(function () use ($employee, $latestRate, $oldStatus, $newStatus) {
+            EmployeeBasicRate::where('emp_id', $employee->emp_id)
+                ->update(['employee_status' => 0]);
+
+            if ($newStatus === 1) {
+                $latestRate->update(['employee_status' => 1]);
+            }
+
+            if ($oldStatus !== $newStatus) {
+                $name = trim(($employee->first_name ?? '') . ' ' . ($employee->last_name ?? ''));
+                $label = $newStatus === 1 ? 'Enrolled' : 'Unenrolled';
+
+                AuditLog::record(
+                    action: 'updated',
+                    model: 'EmployeeBasicRate',
+                    modelId: $latestRate->rate_id,
+                    description: "Employee '{$name}' payroll status changed to {$label}",
+                    oldValues: ['employee_status' => $oldStatus],
+                    newValues: ['employee_status' => $newStatus],
+                );
+            }
+        });
+
+        PayrollDashboardService::invalidatePendingEmployeesCache();
+
+        return response()->json([
+            'success' => true,
+            'employee_status' => $newStatus,
+            'message' => $newStatus === 1
+                ? 'Employee enrolled in payroll.'
+                : 'Employee unenrolled from payroll.',
+        ]);
+    }
+
     public function clients(Request $request)
     {
         $search = trim((string) $request->input('q', ''));
@@ -181,12 +245,20 @@ class EmployeeMasterController extends Controller
             $validated['profile_photo'] = $request->file('profile_photo')->store('employee-profile', 'public');
         }
 
+        $statusCode = strtoupper(trim((string) ($validated['employment_status'] ?? '')));
+        $rate['employee_status'] = ($statusCode === '' || !in_array($statusCode, self::INACTIVE_EMPLOYMENT_STATUSES, true))
+            ? 1
+            : 0;
+        $rate['effective_date'] = $rate['effective_date'] ?? now()->toDateString();
+
         $employee = DB::transaction(function () use ($validated, $rate) {
             $employee = EmployeeMaster::create($validated);
             $rate['emp_id'] = $employee->emp_id;
             EmployeeBasicRate::create($rate);
             return $employee;
         });
+
+        PayrollDashboardService::invalidatePendingEmployeesCache();
 
         $employee->load(['client', 'basicRates']);
         return response()->json(['message' => 'Employee created successfully.', 'data' => $this->formatEmployee($employee)], 201);
@@ -232,6 +304,7 @@ class EmployeeMasterController extends Controller
         $data['hourly_rate'] = $rate?->hourly_rate;
         $data['daily_rate'] = $rate?->daily_rate;
         $data['monthly_rate'] = $rate?->monthly_rate;
+        $data['employee_status'] = $employee->basicRates()->where('employee_status', 1)->exists() ? 1 : 0;
         $data['effective_date'] = $rate?->effective_date?->format('Y-m-d');
         $data['end_date'] = $rate?->end_date?->format('Y-m-d');
 
@@ -242,8 +315,9 @@ class EmployeeMasterController extends Controller
             'working_days_per_year' => $config->working_days_per_year,
         ] : null;
 
-        $data['profile_photo_url'] = $employee->profile_photo
-            ? asset('storage/' . ltrim($employee->profile_photo, '/'))
+        $photoPath = $employee->profile_photo ? ltrim($employee->profile_photo, '/') : '';
+        $data['profile_photo_url'] = ($photoPath !== '' && Storage::disk('public')->exists($photoPath))
+            ? asset('storage/' . $photoPath)
             : null;
         $data['client_name'] = $employee->client?->client_name;
         $data['status'] = $employee->status ?? 'active';
