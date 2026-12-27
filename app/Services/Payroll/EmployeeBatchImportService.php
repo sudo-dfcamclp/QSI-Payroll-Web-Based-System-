@@ -2,8 +2,10 @@
 
 namespace App\Services\Payroll;
 
-use App\Models\EmployeeMaster;
+use App\Models\AuditLog;
 use App\Models\ClientMaster;
+use App\Services\Dashboard\PayrollDashboardService;
+use Illuminate\Support\Facades\DB;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
@@ -96,7 +98,6 @@ class EmployeeBatchImportService
             '• Gender: Male, Female',
             '• Civil Status: Single, Married, Widowed, Divorced',
             '• Rate Basis: Daily, Monthly, Hourly',
-            '• Department: Ladies Accessories, Mens Wear, Electronics',
         ];
 
         $row = 4;
@@ -276,12 +277,6 @@ class EmployeeBatchImportService
             $referenceSheet->setCellValue('D' . ($i + 2), $label);
         }
 
-        // Column E: Department
-        $referenceSheet->setCellValue('E1', 'Department');
-        foreach (['Ladies Accessories', 'Mens Wear', 'Electronics'] as $i => $label) {
-            $referenceSheet->setCellValue('E' . ($i + 2), $label);
-        }
-
         // Hide the reference sheet
         $referenceSheet->setSheetState(Worksheet::SHEETSTATE_HIDDEN);
 
@@ -310,7 +305,6 @@ class EmployeeBatchImportService
         $genderCol           = $colLetter('gender');
         $civilStatusCol      = $colLetter('civil_status');
         $rateBasisCol        = $colLetter('rate_basis');
-        $departmentCol       = $colLetter('department');
 
         // I-apply ang validation sa data range
         $sheet->setDataValidation(
@@ -337,12 +331,6 @@ class EmployeeBatchImportService
                 'Please select "Daily", "Monthly", or "Hourly".')
         );
 
-        $sheet->setDataValidation(
-            "{$departmentCol}{$dataStartRow}:{$departmentCol}{$lastDataRow}",
-            $makeValidation('Reference!$E$2:$E$4', 'Invalid Department',
-                'Please select a valid department.')
-        );
-
         $sheet->freezePane("A{$dataStartRow}");
 
         $this->applyPageSetup($sheet);
@@ -365,5 +353,128 @@ class EmployeeBatchImportService
     public function getAvailableColumns(): array
     {
         return $this->columnConfig;
+    }
+
+    /**
+     * Optimized 2-stage batch import inside a single transaction:
+     *   Stage 1: Insert employees into employee_master (collect generated emp_ids)
+     *   Stage 2: Chunked bulk INSERT into employee_basic_rate & employment_history
+     *
+     * Avoids N+1 Eloquent/Auditable queries during large imports.
+     */
+    public function importEmployees(array $validatedRows, ?int $entryBy = null): int
+    {
+        if (empty($validatedRows)) {
+            return 0;
+        }
+
+        $now = now();
+        $today = $now->format('Y-m-d');
+        $inactiveStatuses = ['T', 'W', 'X', 'Y', 'Z'];
+
+        $basicRateRows = [];
+        $historyRows = [];
+        $imported = 0;
+
+        DB::transaction(function () use (
+            $validatedRows,
+            $entryBy,
+            $now,
+            $today,
+            $inactiveStatuses,
+            &$basicRateRows,
+            &$historyRows,
+            &$imported
+        ) {
+            // Stage 1: Insert employees first
+            foreach ($validatedRows as $item) {
+                $payload = $item['payload'];
+                $record = $item['record'];
+                $clientName = (string) ($item['client_name'] ?? '');
+
+                $employeeRow = $payload;
+                if (array_key_exists('agency_fee', $employeeRow)) {
+                    $employeeRow['agency_fee'] = $this->toNullableNumber($employeeRow['agency_fee']);
+                }
+                $employeeRow['created_at'] = $now;
+                $employeeRow['updated_at'] = $now;
+
+                $empId = (int) DB::table('employee_master')->insertGetId($employeeRow);
+
+                // Queue basic rate for Stage 2 bulk insert
+                if (
+                    !empty($record['rate_basis']) ||
+                    !empty($record['daily_rate']) ||
+                    !empty($record['monthly_rate']) ||
+                    !empty($record['hourly_rate'])
+                ) {
+                    $empStatusCode = strtoupper(trim((string) ($payload['employment_status'] ?? '')));
+                    $isInactive = in_array($empStatusCode, $inactiveStatuses, true);
+
+                    $basicRateRows[] = [
+                        'emp_id'          => $empId,
+                        'rate_basis'      => $record['rate_basis'] ?? 'Daily',
+                        'daily_rate'      => $this->toNullableNumber($record['daily_rate'] ?? null),
+                        'monthly_rate'    => $this->toNullableNumber($record['monthly_rate'] ?? null),
+                        'hourly_rate'     => $this->toNullableNumber($record['hourly_rate'] ?? null),
+                        'effective_date'  => $today,
+                        'employee_status' => $isInactive ? 0 : 1,
+                    ];
+                }
+
+                // Queue employment history for Stage 2 bulk insert
+                if (!empty($payload['client_id'])) {
+                    $historyRows[] = [
+                        'emp_id'         => $empId,
+                        'client_id'      => (int) $payload['client_id'],
+                        'client_name'    => $clientName,
+                        'position'       => $payload['position'] ?? null,
+                        'start_contract' => $payload['start_contract'] ?? null,
+                        'end_contract'   => $payload['end_contract'] ?? null,
+                        'entry_by'       => $entryBy,
+                        'created_at'     => $now,
+                        'updated_at'     => $now,
+                    ];
+                }
+
+                $imported++;
+            }
+
+            // Stage 2: Bulk insert basic rates and employment history in chunks
+            foreach (array_chunk($basicRateRows, 500) as $chunk) {
+                DB::table('employee_basic_rate')->insert($chunk);
+            }
+
+            foreach (array_chunk($historyRows, 500) as $chunk) {
+                DB::table('employment_history')->insert($chunk);
+            }
+
+            // Single summary audit log for the batch instead of N per-row audit writes
+            AuditLog::record(
+                action: 'created',
+                model: 'EmployeeMaster',
+                modelId: null,
+                description: "Batch imported {$imported} employee(s) with employment history",
+                newValues: [
+                    'imported_count'           => $imported,
+                    'basic_rates_count'        => count($basicRateRows),
+                    'employment_history_count' => count($historyRows),
+                ],
+            );
+        });
+
+        PayrollDashboardService::invalidatePendingEmployeesCache();
+
+        return $imported;
+    }
+
+    private function toNullableNumber(mixed $value): ?float
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        $clean = str_replace([',', '₱', ' '], '', (string) $value);
+        return is_numeric($clean) ? round((float) $clean, 2) : null;
     }
 }

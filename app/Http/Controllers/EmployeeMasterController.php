@@ -5,8 +5,10 @@ use App\Models\AuditLog;
 use App\Models\ClientMaster;
 use App\Models\EmployeeBasicRate;
 use App\Models\EmployeeMaster;
+use App\Models\EmploymentHistory;
 use App\Services\Dashboard\PayrollDashboardService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -232,6 +234,54 @@ class EmployeeMasterController extends Controller
         return response()->json(['data' => $this->formatEmployee($employee)]);
     }
 
+    public function employmentHistory(Request $request, $emp_id)
+    {
+        EmployeeMaster::findOrFail($emp_id);
+
+        $perPage = max(1, min(10, (int) $request->input('per_page', 10)));
+
+        $histories = EmploymentHistory::query()
+            ->with([
+                'client:client_id,client_name',
+                'entryBy:user_id,username,email',
+            ])
+            ->where('emp_id', $emp_id)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate($perPage);
+
+        $histories->getCollection()->transform(function (EmploymentHistory $history) {
+            return [
+                'id'                   => $history->id,
+                'emp_id'               => $history->emp_id,
+                'client_id'            => $history->client_id,
+                'client_name'          => $history->client_name ?: ($history->client?->client_name ?? '—'),
+                'position'             => $history->position,
+                'start_contract'       => $history->start_contract?->format('Y-m-d'),
+                'end_contract'         => $history->end_contract?->format('Y-m-d'),
+                'entry_by'             => $history->entry_by,
+                'entry_by_name'        => $history->entryBy?->username
+                    ?? $history->entryBy?->email
+                    ?? ($history->entry_by ? "User #{$history->entry_by}" : '—'),
+                'created_at'           => $history->created_at?->toIso8601String(),
+                'created_at_formatted' => $history->created_at?->format('M d, Y h:i A'),
+            ];
+        });
+
+        return response()->json([
+            'success' => true,
+            'data'    => $histories->items(),
+            'pagination' => [
+                'current_page' => $histories->currentPage(),
+                'last_page'    => $histories->lastPage(),
+                'per_page'     => $histories->perPage(),
+                'total'        => $histories->total(),
+                'from'         => $histories->firstItem() ?? 0,
+                'to'           => $histories->lastItem() ?? 0,
+            ],
+        ]);
+    }
+
     public function store(Request $request)
     {
         $validated = $this->validateEmployee($request);
@@ -255,6 +305,20 @@ class EmployeeMasterController extends Controller
             $employee = EmployeeMaster::create($validated);
             $rate['emp_id'] = $employee->emp_id;
             EmployeeBasicRate::create($rate);
+
+            if ($employee->client_id) {
+                $clientName = ClientMaster::where('client_id', $employee->client_id)->value('client_name') ?? '';
+                EmploymentHistory::create([
+                    'emp_id'         => $employee->emp_id,
+                    'client_id'      => $employee->client_id,
+                    'client_name'    => $clientName,
+                    'position'       => $employee->position,
+                    'start_contract' => $employee->start_contract,
+                    'end_contract'   => $employee->end_contract,
+                    'entry_by'       => Auth::id(),
+                ]);
+            }
+
             return $employee;
         });
 
@@ -280,7 +344,12 @@ class EmployeeMasterController extends Controller
             $validated['profile_photo'] = $request->file('profile_photo')->store('employee-profile', 'public');
         }
 
-        DB::transaction(function () use ($employee, $validated, $rate) {
+        $previousClientId = $employee->client_id;
+        $previousPosition = $employee->position;
+        $previousStart = $employee->start_contract?->format('Y-m-d');
+        $previousEnd = $employee->end_contract?->format('Y-m-d');
+
+        DB::transaction(function () use ($employee, $validated, $rate, $previousClientId, $previousPosition, $previousStart, $previousEnd) {
             $employee->update($validated);
             $employeeRate = $employee->basicRates()->latest('rate_id')->first();
             if ($employeeRate) {
@@ -288,6 +357,26 @@ class EmployeeMasterController extends Controller
             } else {
                 $rate['emp_id'] = $employee->emp_id;
                 EmployeeBasicRate::create($rate);
+            }
+
+            $newStart = $employee->start_contract?->format('Y-m-d');
+            $newEnd = $employee->end_contract?->format('Y-m-d');
+            $historyChanged = (string) $previousClientId !== (string) $employee->client_id
+                || (string) $previousPosition !== (string) $employee->position
+                || (string) $previousStart !== (string) $newStart
+                || (string) $previousEnd !== (string) $newEnd;
+
+            if ($historyChanged && $employee->client_id) {
+                $clientName = ClientMaster::where('client_id', $employee->client_id)->value('client_name') ?? '';
+                EmploymentHistory::create([
+                    'emp_id'         => $employee->emp_id,
+                    'client_id'      => $employee->client_id,
+                    'client_name'    => $clientName,
+                    'position'       => $employee->position,
+                    'start_contract' => $employee->start_contract,
+                    'end_contract'   => $employee->end_contract,
+                    'entry_by'       => Auth::id(),
+                ]);
             }
         });
 
@@ -420,7 +509,7 @@ class EmployeeMasterController extends Controller
             'city' => ['nullable', 'string', 'max:150'],
             'town' => ['nullable', 'string', 'max:150'],
             'contact' => ['nullable', 'string', 'max:100'],
-            'phone' => ['nullable', 'string', 'max:100'],
+            'phone' => ['nullable', 'string', 'max:50'],
             'primary_education' => ['nullable', 'string', 'max:255'],
             'secondary_education' => ['nullable', 'string', 'max:255'],
             'college' => ['nullable', 'string', 'max:255'],

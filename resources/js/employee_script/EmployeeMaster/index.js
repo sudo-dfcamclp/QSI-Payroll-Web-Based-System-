@@ -3,9 +3,9 @@ import { state } from './state.js';
 import { escapeHtml, getEmployeeFullName, getEmployeeDisplayName } from './helpers.js';
 import { showListingView, showFormView, updateEmployeeListPagination, renderEmployeeList, loadEmployeeList, handleEmployeeListSearch, loadEmployeeFromList } from './list.js';
 import { closeEmployeeSortMenu, createEmployeeSortMenu } from './sort.js';
-import { getFields, getField, getFormDataObject, setFieldValue, populateForm, updateEmployeeHeader, clearForm, setFieldState, setSearchEnabled, setMode, updateButtons, updatePayrollSwitch, updateCounter, updateNavigationButtons, saveOriginalData, restoreOriginalData, hasChanges, confirmCancel } from './form.js';
+import { getFields, getField, getFormDataObject, setFieldValue, populateForm, updateEmployeeHeader, clearForm, setFieldState, setSearchEnabled, setMode, updateButtons, updatePayrollSwitch, updateCounter, updateNavigationButtons, saveOriginalData, restoreOriginalData, hasChanges, confirmCancel, clearEmploymentHistory, renderEmploymentHistory, renderEmploymentHistoryPagination } from './form.js';
 import { updateHighlightedResult, resetHighlightedResult, hideSearchResults, showSearchResults, renderSearchResults, searchEmployees, handleSearchInput, handleSearchFocus, handleSearchKeydown, handleListSearchKeydown } from './search.js';
-import { loadEmployee, navigateEmployee } from './employee.js';
+import { loadEmployee, navigateEmployee, loadEmploymentHistory } from './employee.js';
 import { getClientName, updateClientDisplay, clearClient, populateClient, renderClientResults, loadClients, showClientDropdown, hideClientDropdown, selectClient, handleClientSearchInput, handleClientInputFocus, handleClientInputKeydown } from './client.js';
 import { clearComputedRates, getPayrollConfig, formatRate, updateRateFieldState, calculateRates, handleRateBasisChange, handleDailyRateBlur, buildFormData } from './rates.js';
 import { saveEmployee, startAdd, startEdit, cancelAction, handleBackToList, setActiveSectionPill, initSectionNavigation, togglePayrollEnrollment } from './actions.js';
@@ -50,6 +50,8 @@ export async function init(panel) {
         hourlyRateField: panel.querySelector("[name='hourly_rate']"),
         dailyRateField: panel.querySelector("[name='daily_rate']"),
         monthlyRateField: panel.querySelector("[name='monthly_rate']"),
+        historyTableBody: panel.querySelector('#employeeHistoryTableBody'),
+        historyPagination: panel.querySelector('#employeeHistoryPagination'),
     };
 
     if (!dom.form) {
@@ -92,6 +94,9 @@ export async function init(panel) {
     ctx.restoreOriginalData = (...args) => restoreOriginalData(ctx, ...args);
     ctx.hasChanges = (...args) => hasChanges(ctx, ...args);
     ctx.confirmCancel = (...args) => confirmCancel(ctx, ...args);
+    ctx.clearEmploymentHistory = (...args) => clearEmploymentHistory(ctx, ...args);
+    ctx.renderEmploymentHistory = (...args) => renderEmploymentHistory(ctx, ...args);
+    ctx.renderEmploymentHistoryPagination = (...args) => renderEmploymentHistoryPagination(ctx, ...args);
     ctx.updateHighlightedResult = (...args) => updateHighlightedResult(ctx, ...args);
     ctx.resetHighlightedResult = (...args) => resetHighlightedResult(ctx, ...args);
     ctx.hideSearchResults = (...args) => hideSearchResults(ctx, ...args);
@@ -104,6 +109,7 @@ export async function init(panel) {
     ctx.handleListSearchKeydown = (...args) => handleListSearchKeydown(ctx, ...args);
     ctx.loadEmployee = (...args) => loadEmployee(ctx, ...args);
     ctx.navigateEmployee = (...args) => navigateEmployee(ctx, ...args);
+    ctx.loadEmploymentHistory = (...args) => loadEmploymentHistory(ctx, ...args);
     ctx.getClientName = (...args) => getClientName(ctx, ...args);
     ctx.updateClientDisplay = (...args) => updateClientDisplay(ctx, ...args);
     ctx.clearClient = (...args) => clearClient(ctx, ...args);

@@ -126,7 +126,7 @@
             <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Status</span><select name="employment_status" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition cursor-pointer"><option value="">Select Status</option><option value="A">A - Absorb by Client</option><option value="B">B - Project Based</option><option value="C">C - Contractual</option><option value="P">P - Probationary</option><option value="R">R - Regular</option><option value="T">T - Terminated</option><option value="W">W - AWOL</option><option value="X">X - Resigned</option><option value="Y">Y - Early EOC</option><option value="Z">Z - End of Contract</option></select></label>
             <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Position</span><input type="text" autocomplete="off" name="position" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
             <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Branch</span><input type="text" name="branch" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
-            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Department</span><select name="department" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition cursor-pointer"><option value="">Select Department</option><option value="Ladies Accessories">Ladies Accessories</option><option value="Mens Wear">Mens Wear</option><option value="Electronics">Electronics</option></select></label>
+            <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Department</span><input type="text" name="department" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
             <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Date Hired</span><input type="date" name="date_hired" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
             <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Date Probationary</span><input type="date" name="date_prob" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
             <label class="block min-w-0"><span class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">Date Regularized</span><input type="date" name="date_reg" class="w-full h-11 px-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-500 disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed transition"></label>
@@ -166,9 +166,27 @@
         <section id="emp-history" class="bg-white dark:bg-gray-700 rounded-2xl border border-gray-200 dark:border-gray-600 shadow-sm p-4 sm:p-6 scroll-mt-40">
             <h3 class="flex items-center gap-3 mb-5 text-base font-semibold text-gray-900 dark:text-gray-100"><span class="flex h-9 w-9 items-center justify-center rounded-lg bg-green-50 dark:bg-green-900/30 text-green-600 dark:text-green-400"><i class="fa-solid fa-clock-rotate-left"></i></span>Employment History</h3>
             <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-600">
-                <table class="w-full min-w-[800px] text-left text-sm text-gray-600 dark:text-gray-300"><thead class="bg-gray-50 dark:bg-gray-600 text-xs uppercase"><tr><th class="px-4 py-3 font-semibold">Agency</th><th class="px-4 py-3 font-semibold">ControlNo</th><th class="px-4 py-3 font-semibold">ClientName</th><th class="px-4 py-3 font-semibold">StartContract</th><th class="px-4 py-3 font-semibold">EndContract</th><th class="px-4 py-3 font-semibold">Actions</th></tr></thead>
-                <tbody class="divide-y divide-gray-200 dark:divide-gray-600"><tr><td colspan="6" class="px-4 py-10 text-center"><i class="fa-solid fa-inbox mb-2 block text-3xl text-gray-300"></i>No employment history records found.</td></tr></tbody></table>
+                <table class="w-full min-w-[800px] text-left text-sm text-gray-600 dark:text-gray-300">
+                    <thead class="bg-gray-50 dark:bg-gray-600 text-xs uppercase">
+                        <tr>
+                            <th class="px-4 py-3 font-semibold">Client Name</th>
+                            <th class="px-4 py-3 font-semibold">Position</th>
+                            <th class="px-4 py-3 font-semibold">Start Contract</th>
+                            <th class="px-4 py-3 font-semibold">End Contract</th>
+                            <th class="px-4 py-3 font-semibold">Entry By</th>
+                            <th class="px-4 py-3 font-semibold">Created At</th>
+                        </tr>
+                    </thead>
+                    <tbody id="employeeHistoryTableBody" class="divide-y divide-gray-200 dark:divide-gray-600">
+                        <tr>
+                            <td colspan="6" class="px-4 py-10 text-center">
+                                <i class="fa-solid fa-inbox mb-2 block text-3xl text-gray-300"></i>No employment history records found.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
+            <div id="employeeHistoryPagination" class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4"></div>
         </section>
         </form>
     </div>

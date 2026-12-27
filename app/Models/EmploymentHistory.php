@@ -19,11 +19,13 @@ class EmploymentHistory extends Model
         'position',
         'start_contract',
         'end_contract',
+        'entry_by',
     ];
 
     protected $casts = [
         'emp_id'         => 'integer',
         'client_id'      => 'integer',
+        'entry_by'       => 'integer',
         'start_contract' => 'date:Y-m-d',
         'end_contract'   => 'date:Y-m-d',
     ];
@@ -36,6 +38,11 @@ class EmploymentHistory extends Model
     public function client(): BelongsTo
     {
         return $this->belongsTo(ClientMaster::class, 'client_id', 'client_id');
+    }
+
+    public function entryBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'entry_by', 'user_id');
     }
 
     protected static function auditDescription(string $action, $model): string

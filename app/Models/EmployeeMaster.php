@@ -108,6 +108,15 @@ class EmployeeMaster extends Model
         );
     }
 
+    public function employmentHistories()
+    {
+        return $this->hasMany(
+            EmploymentHistory::class,
+            'emp_id',
+            'emp_id'
+        );
+    }
+
 
     protected static function auditDescription(string $action, $model): string
     {

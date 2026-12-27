@@ -146,6 +146,7 @@ export async function saveEmployee(ctx) {
         ctx.state.previousEmployeeId = null;
         ctx.setMode('view');
         ctx.saveOriginalData();
+        await ctx.loadEmploymentHistory(employee.emp_id, 1);
 
         if (isNew) {
             ctx.state.searchItems = [employee];

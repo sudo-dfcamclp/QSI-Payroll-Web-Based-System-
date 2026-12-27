@@ -142,6 +142,7 @@ export function clearForm(ctx) {
     }
     if (ctx.dom.employeeSubtitle) ctx.dom.employeeSubtitle.textContent = 'Employee: New Employee';
     ctx.clearComputedRates();
+    ctx.clearEmploymentHistory();
     ctx.updateRateFieldState();
     ctx.setFieldState(ctx.state.mode === 'edit' || ctx.state.mode === 'add');
     ctx.updateCounter();
@@ -415,4 +416,133 @@ export async function confirmCancel(ctx) {
         confirmButtonColor: '#dc2626'
     });
     return result.isConfirmed;
+}
+
+function formatHistoryDate(value) {
+    if (!value) return '—';
+    const raw = String(value).split('T')[0];
+    const [year, month, day] = raw.split('-');
+    if (!year || !month || !day) return raw;
+    return `${month}/${day}/${year}`;
+}
+
+export function clearEmploymentHistory(ctx) {
+    ctx.state.historyPage = 1;
+    ctx.state.historyLastPage = 1;
+    ctx.state.historyTotal = 0;
+
+    if (ctx.dom.historyTableBody) {
+        ctx.dom.historyTableBody.innerHTML = `
+            <tr>
+                <td colspan="6" class="px-4 py-10 text-center">
+                    <i class="fa-solid fa-inbox mb-2 block text-3xl text-gray-300"></i>No employment history records found.
+                </td>
+            </tr>
+        `;
+    }
+
+    if (ctx.dom.historyPagination) {
+        ctx.dom.historyPagination.innerHTML = '';
+    }
+}
+
+export function renderEmploymentHistory(ctx, histories = []) {
+    const tbody = ctx.dom.historyTableBody;
+    if (!tbody) return;
+
+    if (!Array.isArray(histories) || histories.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="6" class="px-4 py-10 text-center">
+                    <i class="fa-solid fa-inbox mb-2 block text-3xl text-gray-300"></i>No employment history records found.
+                </td>
+            </tr>
+        `;
+        return;
+    }
+
+    tbody.innerHTML = histories.map(item => `
+        <tr class="hover:bg-gray-50 dark:hover:bg-gray-600/40 transition-colors">
+            <td class="px-4 py-3 font-medium text-gray-800 dark:text-gray-100">${ctx.escapeHtml(item.client_name || '—')}</td>
+            <td class="px-4 py-3">${ctx.escapeHtml(item.position || '—')}</td>
+            <td class="px-4 py-3 tabular-nums">${ctx.escapeHtml(formatHistoryDate(item.start_contract))}</td>
+            <td class="px-4 py-3 tabular-nums">${ctx.escapeHtml(formatHistoryDate(item.end_contract))}</td>
+            <td class="px-4 py-3">${ctx.escapeHtml(item.entry_by_name || '—')}</td>
+            <td class="px-4 py-3 whitespace-nowrap tabular-nums">${ctx.escapeHtml(item.created_at_formatted || '—')}</td>
+        </tr>
+    `).join('');
+}
+
+export function renderEmploymentHistoryPagination(ctx, pagination = {}) {
+    const container = ctx.dom.historyPagination;
+    if (!container) return;
+
+    const currentPage = Number(pagination.current_page || 1);
+    const lastPage = Number(pagination.last_page || 1);
+    const total = Number(pagination.total || 0);
+    const from = Number(pagination.from || 0);
+    const to = Number(pagination.to || 0);
+
+    ctx.state.historyPage = currentPage;
+    ctx.state.historyLastPage = lastPage;
+    ctx.state.historyTotal = total;
+
+    if (total <= 0) {
+        container.innerHTML = '';
+        return;
+    }
+
+    const pages = [];
+    if (lastPage <= 7) {
+        for (let page = 1; page <= lastPage; page++) pages.push(page);
+    } else {
+        pages.push(1);
+        if (currentPage > 4) pages.push('...');
+        const startPage = Math.max(2, currentPage - 2);
+        const endPage = Math.min(lastPage - 1, currentPage + 2);
+        for (let page = startPage; page <= endPage; page++) pages.push(page);
+        if (currentPage < lastPage - 3) pages.push('...');
+        pages.push(lastPage);
+    }
+
+    container.innerHTML = `
+        <div class="text-xs text-gray-500 dark:text-gray-400">
+            Showing <span class="font-semibold text-gray-700 dark:text-gray-200">${from}</span>
+            to <span class="font-semibold text-gray-700 dark:text-gray-200">${to}</span>
+            of <span class="font-semibold text-gray-700 dark:text-gray-200">${total}</span>
+            records
+        </div>
+        <div class="flex items-center gap-1">
+            <button type="button" class="history-pagination-button inline-flex items-center justify-center w-8 h-8 border border-gray-300 dark:border-gray-500 rounded-lg text-gray-600 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors ${currentPage <= 1 ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}" data-page="${currentPage - 1}" ${currentPage <= 1 ? 'disabled' : ''} aria-label="Previous history page">
+                <i class="fa-solid fa-chevron-left text-xs"></i>
+            </button>
+            ${pages.map(page => {
+                if (page === '...') {
+                    return '<span class="inline-flex items-center justify-center w-8 h-8 text-xs text-gray-400 dark:text-gray-500">...</span>';
+                }
+                const isActive = page === currentPage;
+                return `
+                    <button type="button" class="history-pagination-button inline-flex items-center justify-center w-8 h-8 rounded-lg text-xs font-medium transition-colors ${isActive ? 'bg-green-600 text-white cursor-default' : 'border border-gray-300 dark:border-gray-500 text-gray-600 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer'}" data-page="${page}" ${isActive ? 'disabled' : ''} aria-label="Go to history page ${page}">
+                        ${page}
+                    </button>
+                `;
+            }).join('')}
+            <button type="button" class="history-pagination-button inline-flex items-center justify-center w-8 h-8 border border-gray-300 dark:border-gray-500 rounded-lg text-gray-600 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors ${currentPage >= lastPage ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}" data-page="${currentPage + 1}" ${currentPage >= lastPage ? 'disabled' : ''} aria-label="Next history page">
+                <i class="fa-solid fa-chevron-right text-xs"></i>
+            </button>
+        </div>
+    `;
+
+    container.querySelectorAll('.history-pagination-button').forEach(button => {
+        button.addEventListener('click', event => {
+            event.preventDefault();
+            const targetPage = Number(button.dataset.page);
+            if (!targetPage || targetPage < 1 || targetPage > lastPage || targetPage === currentPage) {
+                return;
+            }
+            if (ctx.state.currentEmployeeId) {
+                ctx.loadEmploymentHistory(ctx.state.currentEmployeeId, targetPage);
+            }
+        });
+    });
 }

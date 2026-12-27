@@ -17,5 +17,8 @@ export const state = {
     employeeListTotal: 0,
     employeeSort: 'name',
     employeeSortDirection: 'asc',
-    employeeStatus: 'active'
+    employeeStatus: 'active',
+    historyPage: 1,
+    historyLastPage: 1,
+    historyTotal: 0
 };

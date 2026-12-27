@@ -12,5 +12,6 @@ export const API = {
     store: `${APP_URL}/api/employee-master`,
     show: (employeeId) => `${APP_URL}/api/employee-master/${encodeURIComponent(employeeId)}`,
     update: (employeeId) => `${APP_URL}/api/employee-master/${encodeURIComponent(employeeId)}`,
-    payrollEnrollment: (employeeId) => `${APP_URL}/api/employee-master/${encodeURIComponent(employeeId)}/payroll-enrollment`
+    payrollEnrollment: (employeeId) => `${APP_URL}/api/employee-master/${encodeURIComponent(employeeId)}/payroll-enrollment`,
+    employmentHistory: (employeeId) => `${APP_URL}/api/employee-master/${encodeURIComponent(employeeId)}/employment-history`
 };

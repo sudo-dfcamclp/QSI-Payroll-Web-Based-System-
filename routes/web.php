@@ -87,6 +87,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/api/employee-master/{emp_id}', [EmployeeMasterController::class, 'show'])
         ->name('api.employee-master.show');
 
+    // Employee employment history (paginated, max 10)
+    Route::get('/api/employee-master/{emp_id}/employment-history', [EmployeeMasterController::class, 'employmentHistory'])
+        ->name('api.employee-master.employment-history');
+
     // Create employee
     Route::middleware('permission:employee-master.create')
         ->post('/api/employee-master', [EmployeeMasterController::class, 'store'])

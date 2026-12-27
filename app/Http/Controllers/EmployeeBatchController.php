@@ -7,7 +7,7 @@ use App\Models\ClientMaster;
 use App\Services\Payroll\EmployeeBatchImportService;
 use App\Services\Payroll\EmployeeBatchExportService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -69,14 +69,6 @@ class EmployeeBatchController extends Controller
         'm'       => 'Monthly',
         'hourly'  => 'Hourly',
         'h'       => 'Hourly',
-    ];
-
-    private const DEPARTMENT_MAP = [
-        'ladies accessories' => 'Ladies Accessories',
-        'ladies'             => 'Ladies Accessories',
-        'mens wear'          => 'Mens Wear',
-        'mens'               => 'Mens Wear',
-        'electronics'        => 'Electronics',
     ];
 
     // =========================================================
@@ -235,7 +227,7 @@ class EmployeeBatchController extends Controller
     // =========================================================
     // POST /api/employee-batch/import — REFUSE IF ANY INVALID
     // =========================================================
-    public function import(Request $request)
+    public function import(Request $request, EmployeeBatchImportService $importService)
     {
         $validator = Validator::make($request->all(), [
             'file' => ['required', 'file', 'mimes:xlsx,xls,csv', 'max:10240'],
@@ -365,6 +357,47 @@ class EmployeeBatchController extends Controller
             ];
 
             // =========================================================
+            // ✅ PHASE 1: PRELOAD CLIENTS & EXISTING EMPLOYEE NUMS (2 queries total)
+            // =========================================================
+            $fileClientIds = [];
+            $fileEmployeeNums = [];
+
+            foreach ($rows as $rowIndex => $row) {
+                if ($rowIndex <= $headerRowIndex) continue;
+                if (empty(array_filter(array_values($row), fn($v) => $v !== null && $v !== ''))) continue;
+
+                foreach ($columnIndexToKey as $colIdx => $key) {
+                    if ($key === 'client_id') {
+                        $val = trim((string) ($row[$colLetters[$colIdx]] ?? ''));
+                        if ($val !== '' && ctype_digit($val)) {
+                            $fileClientIds[(int) $val] = (int) $val;
+                        }
+                    } elseif ($key === 'employee_num') {
+                        $val = trim((string) ($row[$colLetters[$colIdx]] ?? ''));
+                        if ($val !== '') {
+                            $fileEmployeeNums[$val] = $val;
+                        }
+                    }
+                }
+            }
+
+            $clientsById = !empty($fileClientIds)
+                ? ClientMaster::whereIn('client_id', array_values($fileClientIds))
+                    ->get(['client_id', 'client_name', 'status'])
+                    ->keyBy('client_id')
+                : collect();
+
+            $existingEmployeeNums = !empty($fileEmployeeNums)
+                ? EmployeeMaster::whereIn('employee_num', array_values($fileEmployeeNums))
+                    ->pluck('employee_num')
+                    ->map(fn($v) => trim((string) $v))
+                    ->flip()
+                    ->all()
+                : [];
+
+            $seenEmployeeNumsInFile = [];
+
+            // =========================================================
             // ✅ PHASE 1: VALIDATE ALL ROWS — walang DB write
             // =========================================================
             $validatedRows = [];
@@ -450,14 +483,12 @@ class EmployeeBatchController extends Controller
                 }
                 $record['branch'] = $branchValue !== '' ? $branchValue : null;
 
-                $record['department'] = $this->normalizeEnum(
-                    $record['department'] ?? null,
-                    self::DEPARTMENT_MAP,
-                    'Department',
-                    $rowIndex + 1,
-                    $errors,
-                    $hasEnumError
-                );
+                $departmentValue = isset($record['department']) ? trim((string) $record['department']) : '';
+                if ($departmentValue !== '' && mb_strlen($departmentValue) > 150) {
+                    $errors[] = 'Row ' . ($rowIndex + 1) . ': Department must not exceed 150 characters.';
+                    $hasEnumError = true;
+                }
+                $record['department'] = $departmentValue !== '' ? $departmentValue : null;
 
                 if ($hasEnumError) {
                     continue;
@@ -477,8 +508,8 @@ class EmployeeBatchController extends Controller
                     continue;
                 }
 
-                // Client must exist AND be active
-                $client = ClientMaster::find($clientId);
+                // Client must exist AND be active (from preloaded map)
+                $client = ctype_digit($clientId) ? $clientsById->get((int) $clientId) : null;
                 if (!$client) {
                     $errors[] = "Row " . ($rowIndex + 1) . ": Client ID {$clientId} not found.";
                     continue;
@@ -488,16 +519,33 @@ class EmployeeBatchController extends Controller
                     continue;
                 }
 
-                // Duplicate check
+                // Duplicate check (DB + within uploaded file)
                 $employeeNum = isset($record['employee_num']) ? trim((string) $record['employee_num']) : '';
-                if ($employeeNum !== '' && EmployeeMaster::where('employee_num', $employeeNum)->exists()) {
-                    $errors[] = "Row " . ($rowIndex + 1) . ": Employee #{$employeeNum} already exists.";
+                if ($employeeNum !== '') {
+                    if (!ctype_digit($employeeNum)) {
+                        $errors[] = "Row " . ($rowIndex + 1) . ": Employee Number '{$employeeNum}' must be numeric.";
+                        continue;
+                    }
+                    if (isset($existingEmployeeNums[$employeeNum])) {
+                        $errors[] = "Row " . ($rowIndex + 1) . ": Employee #{$employeeNum} already exists.";
+                        continue;
+                    }
+                    if (isset($seenEmployeeNumsInFile[$employeeNum])) {
+                        $errors[] = "Row " . ($rowIndex + 1) . ": Duplicate Employee #{$employeeNum} in file.";
+                        continue;
+                    }
+                    $seenEmployeeNumsInFile[$employeeNum] = true;
+                }
+
+                $phoneVal = isset($record['phone']) ? trim((string) $record['phone']) : '';
+                if ($phoneVal !== '' && mb_strlen($phoneVal) > 50) {
+                    $errors[] = "Row " . ($rowIndex + 1) . ": Phone must not exceed 50 characters.";
                     continue;
                 }
 
                 $payload = [
-                    'client_id'         => $clientId,
-                    'employee_num'      => $employeeNum ?: null,
+                    'client_id'         => (int) $clientId,
+                    'employee_num'      => $employeeNum !== '' ? (int) $employeeNum : null,
                     'last_name'         => $lastName,
                     'first_name'        => $firstName,
                     'middle_name'       => $record['middle_name'] ?? null,
@@ -516,7 +564,7 @@ class EmployeeBatchController extends Controller
                     'city'              => $record['city'] ?? null,
                     'town'              => $record['town'] ?? null,
                     'contact'           => $record['contact'] ?? null,
-                    'phone'             => $record['phone'] ?? null,
+                    'phone'             => $phoneVal !== '' ? $phoneVal : null,
                     'sss_no'            => $record['sss_no'] ?? null,
                     'philhealth_no'     => $record['philhealth_no'] ?? null,
                     'pagibig_no'        => $record['pagibig_no'] ?? null,
@@ -538,9 +586,10 @@ class EmployeeBatchController extends Controller
                 $payload = array_filter($payload, fn($v) => $v !== null && $v !== '');
 
                 $validatedRows[] = [
-                    'rowIndex' => $rowIndex,
-                    'payload'  => $payload,
-                    'record'   => $record,
+                    'rowIndex'    => $rowIndex,
+                    'payload'     => $payload,
+                    'record'      => $record,
+                    'client_name' => $client->client_name,
                 ];
             }
 
@@ -558,7 +607,7 @@ class EmployeeBatchController extends Controller
             }
 
             // =========================================================
-            // ✅ PHASE 3: ALL VALID — SAVE EVERYTHING IN TRANSACTION
+            // ✅ PHASE 3: ALL VALID — 2-STAGE BATCH IMPORT (Employees -> Basic Rates & History)
             // =========================================================
             if (empty($validatedRows)) {
                 return response()->json([
@@ -567,38 +616,8 @@ class EmployeeBatchController extends Controller
                 ], 422);
             }
 
-            $imported = 0;
-
-            DB::beginTransaction();
-
             try {
-                foreach ($validatedRows as $item) {
-                    $employee = EmployeeMaster::create($item['payload']);
-                    $record = $item['record'];
-
-                    if (
-                        !empty($record['rate_basis']) ||
-                        !empty($record['daily_rate']) ||
-                        !empty($record['monthly_rate']) ||
-                        !empty($record['hourly_rate'])
-                    ) {
-                        $empStatusCode = strtoupper(trim((string) ($employee->employment_status ?? '')));
-                        $isInactiveStatus = in_array($empStatusCode, ['T', 'W', 'X', 'Y', 'Z'], true);
-
-                        $employee->basicRates()->create([
-                            'rate_basis'      => $record['rate_basis'] ?? 'Daily',
-                            'daily_rate'      => $record['daily_rate'] ?? null,
-                            'monthly_rate'    => $record['monthly_rate'] ?? null,
-                            'hourly_rate'     => $record['hourly_rate'] ?? null,
-                            'effective_date'  => now()->format('Y-m-d'),
-                            'employee_status' => $isInactiveStatus ? 0 : 1,
-                        ]);
-                    }
-
-                    $imported++;
-                }
-
-                DB::commit();
+                $imported = $importService->importEmployees($validatedRows, Auth::id());
 
                 return response()->json([
                     'success'  => true,
@@ -607,9 +626,7 @@ class EmployeeBatchController extends Controller
                     'skipped'  => 0,
                     'errors'   => [],
                 ]);
-
             } catch (Throwable $e) {
-                DB::rollBack();
                 report($e);
                 return response()->json([
                     'success'  => false,
@@ -621,7 +638,6 @@ class EmployeeBatchController extends Controller
             }
 
         } catch (Throwable $e) {
-            DB::rollBack();
             report($e);
             return response()->json(['success' => false, 'message' => 'Import failed: ' . $e->getMessage()], 500);
         }
