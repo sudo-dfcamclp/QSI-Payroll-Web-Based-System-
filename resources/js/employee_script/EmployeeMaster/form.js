@@ -78,7 +78,7 @@ export function populateForm(ctx, employee) {
         'sss_no','philhealth_no','pagibig_no','tin_no',
         'employment_status','remarks','position','branch','department','date_hired','date_resigned',
         'start_contract','end_contract','rate_basis','month_no','hourly_rate','daily_rate','monthly_rate',
-        'date_reg','date_prob','insurance_no','agency_fee','agency','account_no','expanded_tax','allowance','with_ecol'
+        'date_reg','date_prob','insurance_no','agency_fee','account_no','expanded_tax','allowance'
     ];
 
     fields.forEach(name => ctx.setFieldValue(name, employee[name]));

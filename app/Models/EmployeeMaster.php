@@ -68,11 +68,9 @@ class EmployeeMaster extends Model
         'date_prob',
         'insurance_no',
         'agency_fee',
-        'agency',
         'account_no',
         'expanded_tax',
         'allowance',
-        'with_ecol',
         'profile_photo',
         'status',
     ];
@@ -90,7 +88,6 @@ class EmployeeMaster extends Model
         'agency_fee' => 'decimal:2',
         'expanded_tax' => 'decimal:2',
         'allowance' => 'decimal:2',
-        'with_ecol' => 'boolean',
     ];
 
     public function client()

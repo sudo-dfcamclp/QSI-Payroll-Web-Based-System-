@@ -435,7 +435,6 @@ class EmployeeMasterController extends Controller
             'employment_status' => ['nullable', 'string', 'max:10', Rule::in(array_keys(self::EMPLOYMENT_STATUSES))],
             'remarks' => ['nullable', 'string'],
             'position' => ['nullable', 'string', 'max:150'],
-            'company' => ['nullable', 'string', 'max:255'],
             'branch' => ['nullable', 'string', 'max:150'],
             'department' => ['nullable', 'string', 'max:150'],
             'date_hired' => ['nullable', 'date'],
@@ -447,11 +446,9 @@ class EmployeeMasterController extends Controller
             'date_prob' => ['nullable', 'date'],
             'insurance_no' => ['nullable', 'string', 'max:100'],
             'agency_fee' => ['nullable', 'numeric'],
-            'agency' => ['nullable', 'string', 'max:255'],
             'account_no' => ['nullable', 'string', 'max:100'],
             'expanded_tax' => ['nullable', 'numeric'],
             'allowance' => ['nullable', 'numeric'],
-            'with_ecol' => ['nullable', 'boolean'],
             'profile_photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
     }

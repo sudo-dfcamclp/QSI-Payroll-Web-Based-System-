@@ -71,25 +71,12 @@ class EmployeeBatchController extends Controller
         'h'       => 'Hourly',
     ];
 
-    private const BRANCH_MAP = [
-        'main branch'  => 'Main Branch',
-        'main'         => 'Main Branch',
-        'north branch' => 'North Branch',
-        'north'        => 'North Branch',
-    ];
-
     private const DEPARTMENT_MAP = [
         'ladies accessories' => 'Ladies Accessories',
         'ladies'             => 'Ladies Accessories',
         'mens wear'          => 'Mens Wear',
         'mens'               => 'Mens Wear',
         'electronics'        => 'Electronics',
-    ];
-
-    private const AGENCY_MAP = [
-        'qsi'  => 'SPAI',
-        'spai' => 'SPAI',
-        'none' => 'None',
     ];
 
     // =========================================================
@@ -312,7 +299,6 @@ class EmployeeBatchController extends Controller
                 'monthly rate'       => 'monthly_rate',
                 'hourly rate'        => 'hourly_rate',
                 'account number'     => 'account_no',
-                'agency'             => 'agency',
                 'agency fee'         => 'agency_fee',
                 'remarks'            => 'remarks',
             ];
@@ -457,28 +443,17 @@ class EmployeeBatchController extends Controller
                     $hasEnumError
                 );
 
-                $record['branch'] = $this->normalizeEnum(
-                    $record['branch'] ?? null,
-                    self::BRANCH_MAP,
-                    'Branch',
-                    $rowIndex + 1,
-                    $errors,
-                    $hasEnumError
-                );
+                $branchValue = isset($record['branch']) ? trim((string) $record['branch']) : '';
+                if ($branchValue !== '' && mb_strlen($branchValue) > 150) {
+                    $errors[] = 'Row ' . ($rowIndex + 1) . ': Branch must not exceed 150 characters.';
+                    $hasEnumError = true;
+                }
+                $record['branch'] = $branchValue !== '' ? $branchValue : null;
 
                 $record['department'] = $this->normalizeEnum(
                     $record['department'] ?? null,
                     self::DEPARTMENT_MAP,
                     'Department',
-                    $rowIndex + 1,
-                    $errors,
-                    $hasEnumError
-                );
-
-                $record['agency'] = $this->normalizeEnum(
-                    $record['agency'] ?? null,
-                    self::AGENCY_MAP,
-                    'Agency',
                     $rowIndex + 1,
                     $errors,
                     $hasEnumError
@@ -555,7 +530,6 @@ class EmployeeBatchController extends Controller
                     'date_hired'        => $record['date_hired'] ?? null,
                     'rate_basis'        => $record['rate_basis'] ?? null,
                     'account_no'        => $record['account_no'] ?? null,
-                    'agency'            => $record['agency'] ?? null,
                     'agency_fee'        => $record['agency_fee'] ?? null,
                     'remarks'           => $record['remarks'] ?? null,
                     'status'            => 'active',
@@ -608,13 +582,16 @@ class EmployeeBatchController extends Controller
                         !empty($record['monthly_rate']) ||
                         !empty($record['hourly_rate'])
                     ) {
+                        $empStatusCode = strtoupper(trim((string) ($employee->employment_status ?? '')));
+                        $isInactiveStatus = in_array($empStatusCode, ['T', 'W', 'X', 'Y', 'Z'], true);
+
                         $employee->basicRates()->create([
                             'rate_basis'      => $record['rate_basis'] ?? 'Daily',
                             'daily_rate'      => $record['daily_rate'] ?? null,
                             'monthly_rate'    => $record['monthly_rate'] ?? null,
                             'hourly_rate'     => $record['hourly_rate'] ?? null,
                             'effective_date'  => now()->format('Y-m-d'),
-                            'employee_status' => 1,
+                            'employee_status' => $isInactiveStatus ? 0 : 1,
                         ]);
                     }
 

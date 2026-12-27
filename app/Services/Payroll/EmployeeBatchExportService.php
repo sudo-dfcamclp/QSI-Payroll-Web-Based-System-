@@ -79,12 +79,10 @@ class EmployeeBatchExportService
 
         'insurance_no' => ['label' => 'Insurance Number', 'type' => 'text', 'width' => 20],
         'agency_fee' => ['label' => 'Agency Fee', 'type' => 'number', 'width' => 15],
-        'agency' => ['label' => 'Agency', 'type' => 'text', 'width' => 25],
         'account_no' => ['label' => 'Account Number', 'type' => 'text', 'width' => 22],
 
         'expanded_tax' => ['label' => 'Expanded Tax', 'type' => 'number', 'width' => 15],
         'allowance' => ['label' => 'Allowance', 'type' => 'number', 'width' => 15],
-        'with_ecol' => ['label' => 'With ECOLA', 'type' => 'boolean', 'width' => 15],
 
         'profile_photo' => ['label' => 'Profile Photo', 'type' => 'text', 'width' => 30],
         'status' => ['label' => 'Status', 'type' => 'text', 'width' => 15],

@@ -58,7 +58,6 @@ class EmployeeBatchImportService
         'monthly_rate'       => ['label' => 'Monthly Rate',        'type' => 'number', 'width' => 15, 'required' => false],
         'hourly_rate'        => ['label' => 'Hourly Rate',         'type' => 'number', 'width' => 15, 'required' => false],
         'account_no'         => ['label' => 'Account Number',      'type' => 'text',   'width' => 22, 'required' => false],
-        'agency'             => ['label' => 'Agency',              'type' => 'text',   'width' => 25, 'required' => false],
         'agency_fee'         => ['label' => 'Agency Fee',          'type' => 'number', 'width' => 15, 'required' => false],
         'remarks'            => ['label' => 'Remarks',             'type' => 'text',   'width' => 35, 'required' => false],
     ];
@@ -97,9 +96,7 @@ class EmployeeBatchImportService
             '• Gender: Male, Female',
             '• Civil Status: Single, Married, Widowed, Divorced',
             '• Rate Basis: Daily, Monthly, Hourly',
-            '• Branch: Main Branch, North Branch',
             '• Department: Ladies Accessories, Mens Wear, Electronics',
-            '• Agency: QSI, None',
         ];
 
         $row = 4;
@@ -279,22 +276,10 @@ class EmployeeBatchImportService
             $referenceSheet->setCellValue('D' . ($i + 2), $label);
         }
 
-        // Column E: Branch
-        $referenceSheet->setCellValue('E1', 'Branch');
-        foreach (['Main Branch', 'North Branch'] as $i => $label) {
-            $referenceSheet->setCellValue('E' . ($i + 2), $label);
-        }
-
-        // Column F: Department
-        $referenceSheet->setCellValue('F1', 'Department');
+        // Column E: Department
+        $referenceSheet->setCellValue('E1', 'Department');
         foreach (['Ladies Accessories', 'Mens Wear', 'Electronics'] as $i => $label) {
-            $referenceSheet->setCellValue('F' . ($i + 2), $label);
-        }
-
-        // Column G: Agency
-        $referenceSheet->setCellValue('G1', 'Agency');
-        foreach (['QSI', 'None'] as $i => $label) {
-            $referenceSheet->setCellValue('G' . ($i + 2), $label);
+            $referenceSheet->setCellValue('E' . ($i + 2), $label);
         }
 
         // Hide the reference sheet
@@ -325,9 +310,7 @@ class EmployeeBatchImportService
         $genderCol           = $colLetter('gender');
         $civilStatusCol      = $colLetter('civil_status');
         $rateBasisCol        = $colLetter('rate_basis');
-        $branchCol           = $colLetter('branch');
         $departmentCol       = $colLetter('department');
-        $agencyCol           = $colLetter('agency');
 
         // I-apply ang validation sa data range
         $sheet->setDataValidation(
@@ -355,21 +338,9 @@ class EmployeeBatchImportService
         );
 
         $sheet->setDataValidation(
-            "{$branchCol}{$dataStartRow}:{$branchCol}{$lastDataRow}",
-            $makeValidation('Reference!$E$2:$E$3', 'Invalid Branch',
-                'Please select a valid branch.')
-        );
-
-        $sheet->setDataValidation(
             "{$departmentCol}{$dataStartRow}:{$departmentCol}{$lastDataRow}",
-            $makeValidation('Reference!$F$2:$F$4', 'Invalid Department',
+            $makeValidation('Reference!$E$2:$E$4', 'Invalid Department',
                 'Please select a valid department.')
-        );
-
-        $sheet->setDataValidation(
-            "{$agencyCol}{$dataStartRow}:{$agencyCol}{$lastDataRow}",
-            $makeValidation('Reference!$G$2:$G$3', 'Invalid Agency',
-                'Please select "QSI" or "None".')
         );
 
         $sheet->freezePane("A{$dataStartRow}");
