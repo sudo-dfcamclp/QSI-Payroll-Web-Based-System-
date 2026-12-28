@@ -258,7 +258,7 @@ function fetchAndCacheDeductionTypes() {
 
     const requestVersion = deductionTypesCacheVersion;
 
-    deductionTypesRequest = (async () => {
+    const requestPromise = (async () => {
         const response = await fetchJson(API.types);
         if (!response.success) {
             throw new Error(response.message || 'Unable to load deduction types.');
@@ -274,10 +274,13 @@ function fetchAndCacheDeductionTypes() {
 
         return types;
     })().finally(() => {
-        deductionTypesRequest = null;
+        if (deductionTypesRequest === requestPromise) {
+            deductionTypesRequest = null;
+        }
     });
 
-    return deductionTypesRequest;
+    deductionTypesRequest = requestPromise;
+    return requestPromise;
 }
 
 export function invalidateDeductionTypesCache({ preload = false } = {}) {

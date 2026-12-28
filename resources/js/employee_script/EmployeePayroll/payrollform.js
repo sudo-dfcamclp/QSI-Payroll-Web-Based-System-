@@ -9,6 +9,7 @@ import { createReportHandlers } from './report-handlers.js';
 import { createPreviewRenderer } from './preview-renderer.js';
 import { createInputHandlers } from './input-handlers.js';
 import { createActionButtons } from './action-buttons.js';
+import permissionManager from '../../components/permission-manager.js';
 
 export function initializePayrollForm(ctx, options = {}) {
     const panel = ctx.panel;
@@ -200,6 +201,9 @@ export function initializePayrollForm(ctx, options = {}) {
     formHelpers.activatePayrollTab(savedState?.activeTab === 'done' ? doneTab : pendingTab);
     refreshActionButtons();
     employeeList.loadEmployees();
+    if (permissionManager.can('employee-payroll.update')) {
+        otherDeductionManager?.preloadDeductionTypes();
+    }
     formHelpers.clampAllNumberInputs(panel);
     formHelpers.syncPayrollGroups(panel, { autoOpen: true });
 }
