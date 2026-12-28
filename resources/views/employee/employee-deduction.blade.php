@@ -199,25 +199,28 @@
                         </div>
                         </div>
 
-                    <!-- RIGHT BOTTOM BOX (Payment Details) -->
-                    <div class="bg-white dark:bg-gray-700 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-600 p-5 flex-1 flex flex-col">
-                        <div class="flex items-center gap-3 border-b border-gray-100 dark:border-gray-600 pb-4 mb-4">
-                            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-green-50 text-green-600 dark:bg-green-900/30 dark:text-green-400">
-                                <i class="fa-solid fa-receipt text-lg"></i>
+                    <!-- RIGHT BOTTOM BOX (Payment History) -->
+                    <div id="paymentHistoryContainer" class="bg-white dark:bg-gray-700 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-600 p-5 flex-1 flex flex-col">
+                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-gray-100 dark:border-gray-600 pb-4 mb-4">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-green-50 text-green-600 dark:bg-green-900/30 dark:text-green-400">
+                                    <i class="fa-solid fa-receipt text-lg"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <h3 class="font-semibold text-gray-900 dark:text-white">Payment History</h3>
+                                    <p id="paymentHistorySubtitle" class="text-xs text-gray-500 dark:text-gray-400 truncate">Select a deduction to view payment history</p>
+                                </div>
                             </div>
-                            <div>
-                                <h3 class="font-semibold text-gray-900 dark:text-white">Payment Details</h3>
-                                <p class="text-xs text-gray-500 dark:text-gray-400">Payment history for the selected deduction</p>
-                            </div>
+                            <div id="paymentHistorySummary" class="hidden items-center gap-2 shrink-0"></div>
                         </div>
                         <div class="w-full min-w-0 max-h-[300px] overflow-auto">
-                                <table class="w-full min-w-[650px] text-left text-sm">
+                            <table class="w-full min-w-[650px] text-left text-sm">
                                 <thead class="sticky top-0 z-10 bg-gray-50 dark:bg-gray-800 text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
                                     <tr>
                                         <th class="px-3 py-3 text-right font-semibold">Amount</th>
                                         <th class="px-3 py-3 font-semibold">Start Date</th>
                                         <th class="px-3 py-3 font-semibold">End Date</th>
-                                        <th class="px-3 py-3 font-semibold">Enter By</th>
+                                        <th class="px-3 py-3 font-semibold">Entry By</th>
                                         <th class="px-3 py-3 font-semibold">Created At</th>
                                     </tr>
                                 </thead>
@@ -230,6 +233,7 @@
                                 </tbody>
                             </table>
                         </div>
+                        <div id="paymentDetailsPagination" class="mt-3"></div>
                     </div>
 
                 </div>

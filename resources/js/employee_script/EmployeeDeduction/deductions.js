@@ -7,6 +7,10 @@ import {
 } from './helpers.js';
 
 import { API } from './config.js';
+import {
+    loadPaymentHistory,
+    resetPaymentDetails,
+} from './payment-history.js';
 
 import Swal from 'sweetalert2';
 import permissionManager from '../../components/permission-manager.js';
@@ -96,6 +100,9 @@ export async function loadDeductions(panel, empId) {
     const tbody = panel.querySelector('#deductionHeaderTableBody');
 
     if (!tbody) return;
+
+    // Clear previous employee's payment history until a deduction row is selected
+    resetPaymentDetails(panel);
 
     tbody.innerHTML = `
         <tr>
@@ -247,6 +254,43 @@ function initDeductionStatusEvents(panel) {
 
         updateDeductionStatus(panel, checkbox);
     });
+
+    tbody.addEventListener('click', event => {
+        // Ignore clicks on the Stop Deduction checkbox or its cell
+        if (
+            event.target.closest('.deduction-status-checkbox') ||
+            event.target.closest('.deduction-stop-cell')
+        ) {
+            return;
+        }
+
+        const row = event.target.closest('.deduction-row');
+        if (!row) return;
+
+        const deductionId = row.dataset.deductionId;
+        const deductionTitle = row.dataset.deductionTitle || '';
+
+        if (!deductionId) return;
+
+        highlightSelectedDeductionRow(panel, deductionId);
+        loadPaymentHistory(panel, deductionId, deductionTitle, 1);
+    });
+}
+
+function highlightSelectedDeductionRow(panel, deductionId) {
+    const tbody = panel.querySelector('#deductionHeaderTableBody');
+    if (!tbody) return;
+
+    tbody.querySelectorAll('.deduction-row').forEach(row => {
+        const isSelected = String(row.dataset.deductionId) === String(deductionId);
+
+        row.classList.toggle('bg-green-50', isSelected);
+        row.classList.toggle('dark:bg-green-900/30', isSelected);
+        row.classList.toggle('ring-1', isSelected);
+        row.classList.toggle('ring-inset', isSelected);
+        row.classList.toggle('ring-green-500/40', isSelected);
+        row.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+    });
 }
 
 // ---------------------------------------------------------
@@ -283,6 +327,10 @@ export function renderDeductions(panel) {
     // -----------------------------------------------------
 
     if (!data.length) {
+        if (state.selectedDeductionId) {
+            resetPaymentDetails(panel);
+        }
+
         tbody.innerHTML = `
             <tr>
                 <td colspan="9"
@@ -335,6 +383,14 @@ export function renderDeductions(panel) {
         return 0;
     });
 
+    // If the previously selected deduction is no longer visible (e.g. filtered out), clear payment history
+    if (
+        state.selectedDeductionId &&
+        !data.some(d => String(d.id) === String(state.selectedDeductionId))
+    ) {
+        resetPaymentDetails(panel);
+    }
+
     // -----------------------------------------------------
     // TABLE ROWS
     // -----------------------------------------------------
@@ -346,13 +402,23 @@ export function renderDeductions(panel) {
 
         const isPaid = balance <= 0;
 
+        const isSelected = String(d.id) === String(state.selectedDeductionId);
+        const typeTitle = d.deduction_type?.title ?? 'Unknown';
+
         return `
-            <tr class="border-b border-gray-100 dark:border-gray-600
+            <tr class="deduction-row border-b border-gray-100 dark:border-gray-600
                        hover:bg-gray-50 dark:hover:bg-gray-600/40
-                       transition-colors">
+                       transition-colors cursor-pointer ${
+                           isSelected
+                               ? 'bg-green-50 dark:bg-green-900/30 ring-1 ring-inset ring-green-500/40'
+                               : ''
+                       }"
+                data-deduction-id="${escapeHtml(d.id)}"
+                data-deduction-title="${escapeHtml(typeTitle)}"
+                aria-selected="${isSelected ? 'true' : 'false'}">
 
                 <!-- Stop Deduction -->
-                <td class="px-3 py-3 text-center whitespace-nowrap">
+                <td class="deduction-stop-cell px-3 py-3 text-center whitespace-nowrap">
                     <input
                         type="checkbox"
                         class="deduction-status-checkbox w-4 h-4
@@ -446,6 +512,8 @@ export function resetDeductionGrids(panel) {
     state.deductionSortId = null;
     state.deductionSort = 'start_date';
     state.deductionSortDirection = 'desc';
+
+    resetPaymentDetails(panel);
 
     setHtml(
         panel,

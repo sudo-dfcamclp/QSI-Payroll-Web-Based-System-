@@ -523,17 +523,28 @@ class EmployeeDeductionController extends Controller
     public function payments(Request $request)
     {
         $validated = $request->validate([
-            'employee_deduction_id' => ['required', 'integer'],
+            'employee_deduction_id' => ['required', 'integer', 'exists:employee_deductions,id'],
+            'page'                  => ['nullable', 'integer', 'min:1'],
+            'per_page'              => ['nullable', 'integer', 'min:1', 'max:50'],
         ]);
 
         try {
-            $payments = EmployeePayrollDeduction::query()
+            $deductionId = (int) $validated['employee_deduction_id'];
+            $page        = max(1, (int) ($validated['page'] ?? 1));
+            $perPage     = max(1, min(50, (int) ($validated['per_page'] ?? 10)));
+
+            $baseQuery = EmployeePayrollDeduction::query()
                 ->from('employee_payroll_deductions as epd')
                 ->leftJoin('employee_payroll as ep', 'ep.payroll_id', '=', 'epd.employee_payroll_id')
                 ->leftJoin('payroll_period as pp', 'pp.period_id', '=', 'ep.period_id')
                 ->leftJoin('deduction_types as dt', 'dt.id', '=', 'epd.deduction_type_id')
                 ->leftJoin('users as u', 'u.user_id', '=', 'ep.entry_by')
-                ->where('epd.employee_deduction_id', $validated['employee_deduction_id'])
+                ->where('epd.employee_deduction_id', $deductionId);
+
+            $total     = (clone $baseQuery)->count();
+            $totalPaid = round((float) (clone $baseQuery)->sum('epd.amount'), 2);
+
+            $payments = (clone $baseQuery)
                 ->select([
                     'epd.id',
                     'epd.employee_payroll_id',
@@ -549,12 +560,40 @@ class EmployeeDeductionController extends Controller
                 ])
                 ->orderByDesc('pp.start_date')
                 ->orderByDesc('epd.id')
-                ->get();
+                ->skip(($page - 1) * $perPage)
+                ->take($perPage)
+                ->get()
+                ->map(fn ($row) => [
+                    'id'                   => (int) $row->id,
+                    'employee_payroll_id'  => (int) $row->employee_payroll_id,
+                    'employee_deduction_id'=> (int) $row->employee_deduction_id,
+                    'deduction_type_id'    => (int) $row->deduction_type_id,
+                    'deduction_type_title' => $row->deduction_type_title ?? 'Other Deduction',
+                    'amount'               => round((float) $row->amount, 2),
+                    'start_date'           => $row->start_date ? substr((string) $row->start_date, 0, 10) : null,
+                    'end_date'             => $row->end_date ? substr((string) $row->end_date, 0, 10) : null,
+                    'entry_by'             => $row->entry_by ? (int) $row->entry_by : null,
+                    'entry_by_name'        => $row->entry_by_name ?: ($row->entry_by ? "User #{$row->entry_by}" : '—'),
+                    'created_at'           => $row->created_at?->toIso8601String(),
+                ]);
+
+            $lastPage = $total > 0 ? (int) ceil($total / $perPage) : 1;
+            $from     = $total > 0 ? (($page - 1) * $perPage) + 1 : 0;
+            $to       = $total > 0 ? min($page * $perPage, $total) : 0;
 
             return response()->json([
-                'success' => true,
-                'data'    => $payments,
-                'count'   => $payments->count(),
+                'success'    => true,
+                'data'       => $payments,
+                'count'      => $total,
+                'total_paid' => $totalPaid,
+                'meta'       => [
+                    'current_page' => $page,
+                    'last_page'    => $lastPage,
+                    'per_page'     => $perPage,
+                    'total'        => $total,
+                    'from'         => $from,
+                    'to'           => $to,
+                ],
             ]);
         } catch (Throwable $e) {
             report($e);

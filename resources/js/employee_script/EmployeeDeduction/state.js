@@ -33,4 +33,8 @@ export const state = {
 
     // Fresh data from API; do not restore from LocalStorage
     currentDeductions: [],
+    selectedDeductionId: null,
+    selectedDeductionTitle: '',
+    paymentHistoryPage: 1,
+    paymentHistoryController: null,
 };
