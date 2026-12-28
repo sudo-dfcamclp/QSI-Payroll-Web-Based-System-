@@ -42,7 +42,7 @@ class DeductionTypes extends Model
 
     public function payments(): HasMany
     {
-        return $this->hasMany(EmployeeDeductionPayment::class, 'deduction_type_id', 'id');
+        return $this->hasMany(EmployeePayrollDeduction::class, 'deduction_type_id', 'id');
     }
 
     /**

@@ -215,7 +215,7 @@ class AdminDashboardService
 
     /**
      * This Month Deductions — per deduction type (SSS Calamity, SSS Loan, Pag-IBIG Calamity, Pag-IBIG Loan, etc.)
-     * Base sa employee_deduction_payments (snapshot) na na-create sa kasalukuyang buwan.
+     * Base sa employee_payroll_deductions (source of truth) na na-create sa kasalukuyang buwan.
      *
      *  - total_employees : bilang ng DISTINCT emp_id na may deduction this month
      *  - total_amount    : kabuuang amount ng lahat ng deductions this month
@@ -236,22 +236,24 @@ class AdminDashboardService
             $monthStart = now()->startOfMonth();
             $monthEnd   = now()->endOfMonth();
 
-            $edp = 'employee_deduction_payments';
+            $epd = 'employee_payroll_deductions';
+            $ep  = 'employee_payroll';
             $dt  = 'deduction_types';
             $em  = 'employee_master';
             $cm  = 'client_master';
 
             // ✅ Group by deduction type — count employees + total amount
-            $rows = DB::table("$edp as edp")
-                ->leftJoin("$dt as dt", 'dt.id', '=', 'edp.deduction_type_id')
-                ->whereBetween('edp.created_at', [$monthStart, $monthEnd])
-                ->groupBy('edp.deduction_type_id', 'dt.title')
+            $rows = DB::table("$epd as epd")
+                ->join("$ep as ep", 'ep.payroll_id', '=', 'epd.employee_payroll_id')
+                ->leftJoin("$dt as dt", 'dt.id', '=', 'epd.deduction_type_id')
+                ->whereBetween('epd.created_at', [$monthStart, $monthEnd])
+                ->groupBy('epd.deduction_type_id', 'dt.title')
                 ->selectRaw('
-                    edp.deduction_type_id,
+                    epd.deduction_type_id,
                     COALESCE(dt.title, "Other Deduction") as deduction_type_title,
-                    COUNT(DISTINCT edp.emp_id) as employee_count,
+                    COUNT(DISTINCT ep.emp_id) as employee_count,
                     COUNT(*) as payment_count,
-                    SUM(edp.amount) as total_amount
+                    SUM(epd.amount) as total_amount
                 ')
                 ->orderByDesc('total_amount')
                 ->get();
@@ -263,27 +265,28 @@ class AdminDashboardService
             // ✅ Per deduction type — list ng employees + client + amount
             $breakdown = [];
             foreach ($rows as $row) {
-                $employees = DB::table("$edp as edp")
-                    ->leftJoin("$em as em", 'em.emp_id', '=', 'edp.emp_id')
+                $employees = DB::table("$epd as epd")
+                    ->join("$ep as ep", 'ep.payroll_id', '=', 'epd.employee_payroll_id')
+                    ->leftJoin("$em as em", 'em.emp_id', '=', 'ep.emp_id')
                     ->leftJoin("$cm as c", 'c.client_id', '=', 'em.client_id')
                     ->leftJoin("$cm as c2", function ($join) {
                         $join->whereRaw('em.client_id IS NULL')
                             ->on('c2.legacy_client_id', '=', 'em.legacy_client_id');
                     })
-                    ->whereBetween('edp.created_at', [$monthStart, $monthEnd])
-                    ->where('edp.deduction_type_id', $row->deduction_type_id)
+                    ->whereBetween('epd.created_at', [$monthStart, $monthEnd])
+                    ->where('epd.deduction_type_id', $row->deduction_type_id)
                     ->groupBy(
-                        'edp.emp_id',
+                        'ep.emp_id',
                         'em.first_name',
                         'em.last_name',
                         DB::raw('COALESCE(c.client_name, c2.client_name)')
                     )
                     ->selectRaw('
-                        edp.emp_id,
+                        ep.emp_id,
                         em.first_name,
                         em.last_name,
                         COALESCE(c.client_name, c2.client_name) as client_name,
-                        SUM(edp.amount) as total_deducted
+                        SUM(epd.amount) as total_deducted
                     ')
                     ->orderByDesc('total_deducted')
                     ->get()

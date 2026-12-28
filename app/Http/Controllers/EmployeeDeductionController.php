@@ -6,8 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\ClientMaster;
 use App\Models\DeductionTypes;
 use App\Models\EmployeeDeductions;
-use App\Models\EmployeeDeductionPayment;
 use App\Models\EmployeeMaster;
+use App\Models\EmployeePayrollDeduction;
 use App\Services\Payroll\LoanAmortService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -518,7 +518,7 @@ class EmployeeDeductionController extends Controller
     }
 
     // =========================================================
-    // 6. Payment history
+    // 6. Payment history (source of truth: employee_payroll_deductions)
     // =========================================================
     public function payments(Request $request)
     {
@@ -527,9 +527,28 @@ class EmployeeDeductionController extends Controller
         ]);
 
         try {
-            $payments = EmployeeDeductionPayment::with('deductionType')
-                ->where('employee_deduction_id', $validated['employee_deduction_id'])
-                ->orderByDesc('start_date')
+            $payments = EmployeePayrollDeduction::query()
+                ->from('employee_payroll_deductions as epd')
+                ->leftJoin('employee_payroll as ep', 'ep.payroll_id', '=', 'epd.employee_payroll_id')
+                ->leftJoin('payroll_period as pp', 'pp.period_id', '=', 'ep.period_id')
+                ->leftJoin('deduction_types as dt', 'dt.id', '=', 'epd.deduction_type_id')
+                ->leftJoin('users as u', 'u.user_id', '=', 'ep.entry_by')
+                ->where('epd.employee_deduction_id', $validated['employee_deduction_id'])
+                ->select([
+                    'epd.id',
+                    'epd.employee_payroll_id',
+                    'epd.employee_deduction_id',
+                    'epd.deduction_type_id',
+                    'dt.title as deduction_type_title',
+                    'epd.amount',
+                    'pp.start_date',
+                    'pp.end_date',
+                    'ep.entry_by',
+                    DB::raw('COALESCE(u.username, u.email) as entry_by_name'),
+                    'epd.created_at',
+                ])
+                ->orderByDesc('pp.start_date')
+                ->orderByDesc('epd.id')
                 ->get();
 
             return response()->json([

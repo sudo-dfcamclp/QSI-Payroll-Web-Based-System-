@@ -64,8 +64,7 @@ class EmployeeDeductions extends Model
 
     public function payments(): HasMany
     {
-        return $this->hasMany(EmployeeDeductionPayment::class, 'emp_id', 'emp_id')
-            ->where('deduction_type_id', $this->deduction_type_id);
+        return $this->hasMany(EmployeePayrollDeduction::class, 'employee_deduction_id', 'id');
     }
 
     /**
