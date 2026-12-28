@@ -365,6 +365,7 @@ class EmployeeDeductionController extends Controller
             'client_id'           => ['required', 'integer'],
             'deduction_type_id'   => ['required', 'integer', Rule::exists('deduction_types', 'id')->whereNull('deleted_at')],
             'payment'             => ['nullable', 'numeric', 'min:0'],
+            'is_manual_payment'   => ['nullable', 'boolean'],
             'loan_amort'          => ['nullable', 'numeric', 'min:0.01'],
             'repayment_frequency' => ['nullable', 'integer', Rule::in(array_keys(LoanAmortService::FREQUENCIES))],
             'total_amount'        => ['required', 'numeric', 'min:0'],
@@ -373,25 +374,43 @@ class EmployeeDeductionController extends Controller
         ]);
 
         $type = DeductionTypes::findOrFail($validated['deduction_type_id']);
+        $isManualPayment = (bool) ($validated['is_manual_payment'] ?? false);
 
         if ($type->is_mandatory_loan) {
-            $errors = [];
+            if ($isManualPayment) {
+                if (!isset($validated['payment'])) {
+                    throw ValidationException::withMessages([
+                        'payment' => 'Partial Payment is required when manual override is enabled.',
+                    ]);
+                }
 
-            if (!isset($validated['loan_amort'])) {
-                $errors['loan_amort'] = 'Loan Amort is required.';
+                $loanAmort = isset($validated['loan_amort']) ? round((float) $validated['loan_amort'], 2) : null;
+                $frequency = isset($validated['repayment_frequency']) ? (int) $validated['repayment_frequency'] : null;
+                $payment   = $loanAmortService->resolvePayment(
+                    $loanAmort,
+                    $frequency,
+                    true,
+                    (float) $validated['payment']
+                );
+            } else {
+                $errors = [];
+
+                if (!isset($validated['loan_amort'])) {
+                    $errors['loan_amort'] = 'Loan Amort is required.';
+                }
+
+                if (!isset($validated['repayment_frequency'])) {
+                    $errors['repayment_frequency'] = 'Repayment Frequency is required.';
+                }
+
+                if ($errors) {
+                    throw ValidationException::withMessages($errors);
+                }
+
+                $loanAmort = round((float) $validated['loan_amort'], 2);
+                $frequency = (int) $validated['repayment_frequency'];
+                $payment   = $loanAmortService->resolvePayment($loanAmort, $frequency, false);
             }
-
-            if (!isset($validated['repayment_frequency'])) {
-                $errors['repayment_frequency'] = 'Repayment Frequency is required.';
-            }
-
-            if ($errors) {
-                throw ValidationException::withMessages($errors);
-            }
-
-            $loanAmort = round((float) $validated['loan_amort'], 2);
-            $frequency = (int) $validated['repayment_frequency'];
-            $payment   = $loanAmortService->computePayment($loanAmort, $frequency);
         } else {
             if (!isset($validated['payment'])) {
                 throw ValidationException::withMessages([

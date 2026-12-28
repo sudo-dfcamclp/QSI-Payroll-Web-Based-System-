@@ -46,4 +46,32 @@ class LoanAmortService
 
         return $perCutoffCents / 100;
     }
+
+    /**
+     * Resolve the partial payment per cutoff.
+     *
+     * - When $isManualPayment is true, respects and returns the user-entered
+     *   manual partial payment instead of running the amortization formula.
+     * - When false (default), runs the standard computePayment() calculation.
+     */
+    public function resolvePayment(
+        ?float $loanAmort,
+        ?int $frequency,
+        bool $isManualPayment = false,
+        ?float $manualPayment = null
+    ): float {
+        if ($isManualPayment) {
+            if ($manualPayment === null || !is_finite($manualPayment) || $manualPayment < 0) {
+                throw new InvalidArgumentException('Partial payment must be a valid non-negative amount.');
+            }
+
+            return round($manualPayment, 2);
+        }
+
+        if ($loanAmort === null || $frequency === null) {
+            throw new InvalidArgumentException('Loan amort and repayment frequency are required.');
+        }
+
+        return $this->computePayment($loanAmort, $frequency);
+    }
 }

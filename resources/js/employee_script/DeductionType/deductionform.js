@@ -7,6 +7,10 @@ function isDark() {
     return document.documentElement.classList.contains('dark');
 }
 
+function notifyDeductionTypesUpdated() {
+    window.dispatchEvent(new CustomEvent('deduction-types:updated'));
+}
+
 export function createDeductionTypeForm({ panel, get }) {
     const listContainer = get('deductionTypeList');
     const addButton = get('btnAddDeductionType');
@@ -222,6 +226,7 @@ export function createDeductionTypeForm({ panel, get }) {
                 background: dark ? '#1f2937' : '#ffffff',
                 color: dark ? '#f3f4f6' : '#1f2937',
             });
+            notifyDeductionTypesUpdated();
             loadList(); // Refresh list
         }
     }
@@ -283,6 +288,7 @@ export function createDeductionTypeForm({ panel, get }) {
                 color: dark ? '#f3f4f6' : '#1f2937',
             });
             
+            notifyDeductionTypesUpdated();
             loadList(); // Refresh list
         } catch (error) {
             Swal.fire({
@@ -398,6 +404,7 @@ export function createDeductionTypeForm({ panel, get }) {
                 background: dark ? '#1f2937' : '#ffffff',
                 color: dark ? '#f3f4f6' : '#1f2937',
             });
+            notifyDeductionTypesUpdated();
             loadList(); // Refresh list
         }
     }

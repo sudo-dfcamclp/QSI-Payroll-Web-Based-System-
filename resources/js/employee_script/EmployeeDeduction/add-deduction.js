@@ -44,6 +44,7 @@ function swalFormTheme() {
             const popup = Swal.getPopup();
             if (!popup) return;
             popup.querySelectorAll('input, select').forEach(el => {
+                if (el.type === 'checkbox') return;
                 el.style.backgroundColor = '#111827';
                 el.style.borderColor = '#374151';
                 el.style.color = '#e5e7eb';
@@ -97,8 +98,29 @@ function isMandatoryLoanSelected(typeSelect) {
     return option?.dataset?.mandatory === '1';
 }
 
-function renderLoanAmortPreview(popup, mandatory) {
+function applyManualPaymentFieldStyle(input, unlocked) {
+    if (!input) return;
+
+    const dark = isDarkMode();
+    input.disabled = !unlocked;
+    input.readOnly = !unlocked;
+
+    if (unlocked) {
+        input.style.backgroundColor = dark ? '#111827' : '#ffffff';
+        input.style.color = dark ? '#e5e7eb' : '#111827';
+        input.style.cursor = 'text';
+        input.style.opacity = '1';
+    } else {
+        input.style.backgroundColor = dark ? '#1f2937' : '#f3f4f6';
+        input.style.color = dark ? '#9ca3af' : '#6b7280';
+        input.style.cursor = 'not-allowed';
+        input.style.opacity = '0.85';
+    }
+}
+
+function renderLoanAmortPreview(popup, mandatory, isManual) {
     const preview = popup.querySelector('#swalPaymentPreview');
+    const manualInput = popup.querySelector('#swalComputedPartialPayment');
     if (!preview) return;
 
     preview.hidden = !mandatory;
@@ -121,8 +143,24 @@ function renderLoanAmortPreview(popup, mandatory) {
 
     const amort = Number(popup.querySelector('#swalPartialPayment').value);
     const frequency = Number(popup.querySelector('#swalRepaymentFrequency').value);
+    const hasValidAuto = Number.isFinite(amort) && amort > 0 && frequency > 0;
 
-    if (!Number.isFinite(amort) || amort <= 0 || !frequency) {
+    if (!isManual && manualInput) {
+        manualInput.value = hasValidAuto ? computePerCutoff(amort, frequency).toFixed(2) : '';
+    }
+
+    if (isManual) {
+        preview.innerHTML = `
+            <div style="${boxStyle}">
+                <span style="color:${strongColor};font-weight:600">
+                    Manual override active — your entered Partial Payment will be saved as-is.
+                </span>
+            </div>
+        `;
+        return;
+    }
+
+    if (!hasValidAuto) {
         preview.innerHTML = `
             <div style="${boxStyle}">
                 <span style="color:${mutedColor}">
@@ -157,34 +195,122 @@ function setupLoanAmortFields() {
     const frequencySelect = popup.querySelector('#swalRepaymentFrequency');
     const amountLabel = popup.querySelector('#swalPaymentLabel');
     const amountInput = popup.querySelector('#swalPartialPayment');
+    const computedPaymentWrap = popup.querySelector('#swalComputedPartialPaymentWrap');
+    const computedPaymentInput = popup.querySelector('#swalComputedPartialPayment');
+    const manualToggle = popup.querySelector('#swalManualPaymentToggle');
 
-    const update = () => {
+    const update = (focusManual = false) => {
         const mandatory = isMandatoryLoanSelected(typeSelect);
 
         frequencyWrap.hidden = !mandatory;
+        if (computedPaymentWrap) computedPaymentWrap.hidden = !mandatory;
+
         amountLabel.textContent = mandatory ? 'Loan Amort' : 'Partial Payment';
         amountInput.placeholder = mandatory ? 'Enter loan amort' : 'Enter partial payment';
 
-        if (!mandatory) frequencySelect.value = '';
+        if (!mandatory) {
+            frequencySelect.value = '';
+            if (manualToggle) manualToggle.checked = false;
+            if (computedPaymentInput) computedPaymentInput.value = '';
+        }
 
-        renderLoanAmortPreview(popup, mandatory);
+        const isManual = mandatory && Boolean(manualToggle?.checked);
+        applyManualPaymentFieldStyle(computedPaymentInput, isManual);
+
+        renderLoanAmortPreview(popup, mandatory, isManual);
+
+        if (focusManual && isManual && computedPaymentInput) {
+            computedPaymentInput.focus();
+            computedPaymentInput.select();
+        }
     };
 
-    typeSelect.addEventListener('change', update);
-    amountInput.addEventListener('input', update);
-    frequencySelect.addEventListener('change', update);
+    typeSelect.addEventListener('change', () => update(false));
+    amountInput.addEventListener('input', () => update(false));
+    frequencySelect.addEventListener('change', () => update(false));
+    manualToggle?.addEventListener('change', () => update(true));
 
-    update();
+    update(false);
 }
 
 // ---------------------------------------------------------
-// DEDUCTION TYPES
+// DEDUCTION TYPES (PRELOAD + MEMORY CACHE)
 // ---------------------------------------------------------
 
+const DEDUCTION_TYPES_CACHE_TTL_MS = 5 * 60 * 1000;
+
+let cachedDeductionTypes = null;
+let cachedDeductionTypesAt = 0;
+let deductionTypesRequest = null;
+let deductionTypesCacheVersion = 0;
+let cacheSyncBound = false;
+let isOpeningAddDeduction = false;
+
+function isTypesCacheFresh() {
+    return (
+        Array.isArray(cachedDeductionTypes) &&
+        Date.now() - cachedDeductionTypesAt < DEDUCTION_TYPES_CACHE_TTL_MS
+    );
+}
+
+function fetchAndCacheDeductionTypes() {
+    if (deductionTypesRequest) return deductionTypesRequest;
+
+    const requestVersion = deductionTypesCacheVersion;
+
+    deductionTypesRequest = (async () => {
+        const response = await fetchJson(API.types);
+        if (!response.success) {
+            throw new Error(response.message || 'Unable to load deduction types.');
+        }
+
+        const types = response.data || [];
+
+        // Only commit if cache was not invalidated while request was in flight
+        if (requestVersion === deductionTypesCacheVersion) {
+            cachedDeductionTypes = types;
+            cachedDeductionTypesAt = Date.now();
+        }
+
+        return types;
+    })().finally(() => {
+        deductionTypesRequest = null;
+    });
+
+    return deductionTypesRequest;
+}
+
+export function invalidateDeductionTypesCache({ preload = false } = {}) {
+    deductionTypesCacheVersion += 1;
+    cachedDeductionTypes = null;
+    cachedDeductionTypesAt = 0;
+    deductionTypesRequest = null;
+
+    if (preload) {
+        preloadDeductionTypes();
+    }
+}
+
+function preloadDeductionTypes() {
+    if (isTypesCacheFresh() || deductionTypesRequest) return;
+    fetchAndCacheDeductionTypes().catch(() => {
+        // Silent preload failure — openAddDeduction will retry and surface errors if needed
+    });
+}
+
+function bindDeductionTypesCacheSync() {
+    if (cacheSyncBound) return;
+    cacheSyncBound = true;
+    window.addEventListener('deduction-types:updated', () => {
+        invalidateDeductionTypesCache({ preload: true });
+    });
+}
+
 async function loadDeductionTypes() {
-    const response = await fetchJson(API.types);
-    if (!response.success) throw new Error(response.message || 'Unable to load deduction types.');
-    return response.data || [];
+    if (isTypesCacheFresh()) {
+        return cachedDeductionTypes;
+    }
+    return fetchAndCacheDeductionTypes();
 }
 
 function renderDeductionTypeOptions(types) {
@@ -205,7 +331,7 @@ function renderFrequencyOptions() {
 // ADD DEDUCTION
 // ---------------------------------------------------------
 
-async function openAddDeduction(panel) {
+async function openAddDeduction(panel, triggerButton = null) {
     // 🆕 Permission guard
     if (!permissionManager.can('employee-deduction.create')) {
         await Swal.fire({
@@ -226,6 +352,13 @@ async function openAddDeduction(panel) {
         return;
     }
 
+    const originalButtonHtml = triggerButton ? triggerButton.innerHTML : null;
+    const needsFetch = !isTypesCacheFresh();
+
+    if (needsFetch && triggerButton) {
+        triggerButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Loading...';
+    }
+
     let types = [];
     try {
         types = await loadDeductionTypes();
@@ -233,6 +366,10 @@ async function openAddDeduction(panel) {
         console.error('Failed to load deduction types:', error);
         await Swal.fire({ icon: 'error', title: 'Unable to Load Deduction Types', text: error.message || 'Something went wrong while loading deduction types.', confirmButtonColor: '#dc2626', ...swalTheme() });
         return;
+    } finally {
+        if (needsFetch && triggerButton && originalButtonHtml !== null) {
+            triggerButton.innerHTML = originalButtonHtml;
+        }
     }
 
     if (!types.length) {
@@ -273,6 +410,16 @@ async function openAddDeduction(panel) {
                 <div>
                     <label id="swalPaymentLabel" for="swalPartialPayment" class="block text-sm font-medium text-gray-700 mb-1">Partial Payment</label>
                     <input id="swalPartialPayment" type="number" min="0" step="0.01" placeholder="Enter partial payment" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
+                </div>
+
+                <!-- Partial Payment (auto-computed by default for mandatory loans; unlockable via checkbox) -->
+                <div id="swalComputedPartialPaymentWrap" hidden>
+                    <label for="swalComputedPartialPayment" class="block text-sm font-medium text-gray-700 mb-1">Partial Payment</label>
+                    <input id="swalComputedPartialPayment" type="number" min="0" step="0.01" placeholder="Auto-computed from Loan Amort" readonly disabled class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
+                    <label for="swalManualPaymentToggle" class="inline-flex items-center gap-2 mt-2 text-xs font-medium text-gray-600 cursor-pointer select-none">
+                        <input id="swalManualPaymentToggle" type="checkbox" class="h-4 w-4 rounded accent-green-600 cursor-pointer">
+                        <span>Set Partial Payment Manually</span>
+                    </label>
                     <div id="swalPaymentPreview" hidden></div>
                 </div>
 
@@ -309,18 +456,32 @@ async function openAddDeduction(panel) {
             const typeSelect = popup.querySelector('#swalDeductionType');
             const deductionTypeId = typeSelect.value;
             const mandatory = isMandatoryLoanSelected(typeSelect);
+            const isManualPayment = mandatory && Boolean(popup.querySelector('#swalManualPaymentToggle')?.checked);
             const totalAmount = popup.querySelector('#swalTotalAmount').value;
             const amountValue = popup.querySelector('#swalPartialPayment').value;
+            const manualPaymentValue = popup.querySelector('#swalComputedPartialPayment')?.value ?? '';
             const frequency = popup.querySelector('#swalRepaymentFrequency').value;
             const startDate = popup.querySelector('#swalStartDate').value;
             const endDate = popup.querySelector('#swalEndDate').value;
 
             if (!deductionTypeId) { Swal.showValidationMessage('Please select a deduction type.'); return false; }
-            if (mandatory && !frequency) { Swal.showValidationMessage('Please select a repayment frequency.'); return false; }
+            if (mandatory && !isManualPayment && !frequency) { Swal.showValidationMessage('Please select a repayment frequency.'); return false; }
             if (totalAmount === '' || !Number.isFinite(Number(totalAmount)) || Number(totalAmount) < 0) { Swal.showValidationMessage('Please enter a valid total amount.'); return false; }
 
             if (mandatory) {
-                if (amountValue === '' || !Number.isFinite(Number(amountValue)) || Number(amountValue) <= 0) { Swal.showValidationMessage('Please enter a valid loan amort.'); return false; }
+                if (isManualPayment) {
+                    if (manualPaymentValue === '' || !Number.isFinite(Number(manualPaymentValue)) || Number(manualPaymentValue) < 0) {
+                        Swal.showValidationMessage('Please enter a valid manual partial payment.');
+                        return false;
+                    }
+                    if (amountValue !== '' && (!Number.isFinite(Number(amountValue)) || Number(amountValue) <= 0)) {
+                        Swal.showValidationMessage('Please enter a valid loan amort.');
+                        return false;
+                    }
+                } else if (amountValue === '' || !Number.isFinite(Number(amountValue)) || Number(amountValue) <= 0) {
+                    Swal.showValidationMessage('Please enter a valid loan amort.');
+                    return false;
+                }
             } else if (amountValue === '' || !Number.isFinite(Number(amountValue)) || Number(amountValue) < 0) {
                 Swal.showValidationMessage('Please enter a valid partial payment.');
                 return false;
@@ -336,12 +497,19 @@ async function openAddDeduction(panel) {
                 total_amount: Number(totalAmount),
                 start_date: startDate,
                 end_date: endDate || null,
+                is_manual_payment: isManualPayment,
             };
 
             if (mandatory) {
-                // Server ang magco-compute ng payment (loan_amort ÷ frequency).
-                payload.loan_amort = Number(amountValue);
-                payload.repayment_frequency = Number(frequency);
+                if (isManualPayment) {
+                    payload.payment = Number(manualPaymentValue);
+                    if (amountValue !== '') payload.loan_amort = Number(amountValue);
+                    if (frequency !== '') payload.repayment_frequency = Number(frequency);
+                } else {
+                    // Server ang magco-compute ng payment (loan_amort ÷ frequency).
+                    payload.loan_amort = Number(amountValue);
+                    payload.repayment_frequency = Number(frequency);
+                }
             } else {
                 payload.payment = Number(amountValue);
             }
@@ -388,7 +556,25 @@ export function initAddDeduction(panel) {
     if (!panel) return;
     const button = panel.querySelector('#btnAddDeduction');
     if (!button) { console.error('Add Deduction button not found.'); return; }
+
+    bindDeductionTypesCacheSync();
+    preloadDeductionTypes();
+
     if (button.dataset.addDeductionInitialized === 'true') return;
     button.dataset.addDeductionInitialized = 'true';
-    button.addEventListener('click', () => { openAddDeduction(panel); });
+
+    button.addEventListener('click', async () => {
+        if (isOpeningAddDeduction) return;
+        isOpeningAddDeduction = true;
+        button.disabled = true;
+        button.classList.add('opacity-70', 'pointer-events-none');
+
+        try {
+            await openAddDeduction(panel, button);
+        } finally {
+            isOpeningAddDeduction = false;
+            button.disabled = false;
+            button.classList.remove('opacity-70', 'pointer-events-none');
+        }
+    });
 }
