@@ -19,6 +19,9 @@ use Illuminate\Support\Collection;
  */
 class CutoffEmployeeService
 {
+    public function __construct(
+        private EmployeeEligibilityService $eligibility
+    ) {}
     /**
      * @return array{
      *     pending: Collection,
@@ -98,27 +101,15 @@ class CutoffEmployeeService
         };
 
         /*
-         * Eligible employees query.
+         * Eligible employees query (delegated to EmployeeEligibilityService).
          */
-        $employeesQuery = EmployeeMaster::query()
-            ->where(function ($q) use ($client, $hasLegacy) {
-                $q->where('employee_master.client_id', $client->client_id);
-
-                if ($hasLegacy) {
-                    $q->orWhere(function ($legacy) use ($client) {
-                        $legacy->whereNull('employee_master.client_id')
-                            ->where('employee_master.legacy_client_id', $client->legacy_client_id);
-                    });
-                }
-            })
-            ->whereNotNull('employee_master.employment_status')
-            ->whereRaw(
-                "UPPER(TRIM(employee_master.employment_status))
-                    NOT IN ('T', 'W', 'X', 'Y', 'Z')"
-            )
-            ->whereHas('basicRates', function ($q) {
-                $q->where('employee_basic_rate.employee_status', 1);
-            });
+        $employeesQuery = $this->eligibility->applyEligibility(EmployeeMaster::query(), [
+            'client'                   => $client,
+            'include_legacy_client'    => true,
+            'active_employment_status' => true,
+            'payroll_enrolled'         => true,
+            'latest_rate_only'         => false,
+        ]);
 
         /*
          * Tokenized search sa database.
@@ -169,8 +160,7 @@ class CutoffEmployeeService
             ])
             ->with([
                 'basicRates' => function ($q) {
-                    $q->where('employee_basic_rate.employee_status', 1)
-                        ->orderByDesc('employee_basic_rate.effective_date');
+                    $this->eligibility->applyActiveBasicRateConstraint($q, 'effective_date');
                 },
             ])
             ->orderBy('employee_master.last_name')

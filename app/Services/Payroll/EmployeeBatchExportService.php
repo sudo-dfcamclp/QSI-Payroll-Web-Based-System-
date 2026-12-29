@@ -12,6 +12,10 @@ use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 
 class EmployeeBatchExportService
 {
+    public function __construct(
+        private EmployeeEligibilityService $eligibility
+    ) {}
+
     /**
      * Whitelisted export columns.
      * Ang key ang ginagamit ng Step 2 column selection.
@@ -202,9 +206,7 @@ class EmployeeBatchExportService
             ->with([
                 'client',
                 'basicRates' => function ($rateQuery) {
-                    $rateQuery
-                        ->where('employee_status', 1)
-                        ->orderByDesc('effective_date');
+                    $this->eligibility->applyActiveBasicRateConstraint($rateQuery, 'effective_date');
                 },
             ])
             ->whereIn('emp_id', $employeeIds)

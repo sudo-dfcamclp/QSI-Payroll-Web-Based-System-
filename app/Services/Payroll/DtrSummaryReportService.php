@@ -24,11 +24,12 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
  */
 class DtrSummaryReportService
 {
+    public function __construct(
+        private EmployeeEligibilityService $eligibility
+    ) {}
+
     /** Value ng EmployeeDeductions.status na ibig sabihin ay AKTIBO. Palitan kung iba sa DB mo. */
     private const DEDUCTION_ACTIVE_STATUS = 1;
-
-    /** Value ng EmployeeBasicRate.employee_status na ibig sabihin ay kasali sa payroll. */
-    private const RATE_PAYROLL_ENABLED = 1;
 
     private const HEADER_ROW = 6;   // 6-7 ang header
     private const DATA_START = 8;
@@ -46,10 +47,13 @@ class DtrSummaryReportService
         $periodEnd   = $period->end_date->toDateString();
 
         // ---------- Empleyado ----------
-        $employees = EmployeeMaster::query()
+        $employeeQuery = EmployeeMaster::query()
             ->where('client_id', $clientId)
-            ->when(!empty($statuses), fn ($q) => $q->whereIn('employment_status', $statuses))
-            ->whereHas('basicRates', fn ($q) => $q->where('employee_status', self::RATE_PAYROLL_ENABLED))
+            ->when(!empty($statuses), fn ($q) => $q->whereIn('employment_status', $statuses));
+
+        $this->eligibility->applyPayrollEnrolled($employeeQuery);
+
+        $employees = $employeeQuery
             ->with('basicRates')
             ->get()
             ->sortBy(fn ($e) => mb_strtolower(

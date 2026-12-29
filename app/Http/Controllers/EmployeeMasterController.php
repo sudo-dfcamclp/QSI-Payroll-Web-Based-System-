@@ -7,6 +7,7 @@ use App\Models\EmployeeBasicRate;
 use App\Models\EmployeeMaster;
 use App\Models\EmploymentHistory;
 use App\Services\Dashboard\PayrollDashboardService;
+use App\Services\Payroll\EmployeeEligibilityService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -16,32 +17,13 @@ use Illuminate\Validation\ValidationException;
 
 class EmployeeMasterController extends Controller
 {
-    private const EMPLOYMENT_STATUSES = [
-        'A' => 'A - Absorb by Client',
-        'B' => 'B - Project Based',
-        'C' => 'C - Contractual',
-        'P' => 'P - Probationary',
-        'R' => 'R - Regular',
-        'T' => 'T - Terminated',
-        'W' => 'W - AWOL',
-        'X' => 'X - Resigned',
-        'Y' => 'Y - Early EOC',
-        'Z' => 'Z - End of Contract',
-    ];
-
-    private const INACTIVE_EMPLOYMENT_STATUSES = ['T', 'W', 'X', 'Y', 'Z'];
+    public function __construct(
+        private EmployeeEligibilityService $eligibility
+    ) {}
 
     public function employmentStatuses()
     {
-        $data = [];
-        foreach (self::EMPLOYMENT_STATUSES as $code => $label) {
-            $data[] = [
-                'code' => $code,
-                'label' => $label,
-                'is_active' => !in_array($code, self::INACTIVE_EMPLOYMENT_STATUSES, true),
-            ];
-        }
-        return response()->json(['data' => $data]);
+        return response()->json(['data' => $this->eligibility->employmentStatusOptions()]);
     }
 
     public function search(Request $request)
@@ -152,10 +134,9 @@ class EmployeeMasterController extends Controller
         $employee = EmployeeMaster::findOrFail($emp_id);
         $newStatus = (int) $validated['employee_status'];
 
-        $employmentStatus = strtoupper(trim((string) ($employee->employment_status ?? '')));
         if (
-            $newStatus === 1
-            && ($employmentStatus === '' || in_array($employmentStatus, self::INACTIVE_EMPLOYMENT_STATUSES, true))
+            $newStatus === EmployeeEligibilityService::ACTIVE_EMPLOYEE_STATUS
+            && $this->eligibility->isInactiveEmploymentStatus($employee->employment_status, treatEmptyAsInactive: true)
         ) {
             throw ValidationException::withMessages([
                 'employee_status' => 'Cannot enroll employee in payroll while employment status is inactive (T, W, X, Y, Z) or unset.',
@@ -169,14 +150,18 @@ class EmployeeMasterController extends Controller
             ]);
         }
 
-        $oldStatus = $employee->basicRates()->where('employee_status', 1)->exists() ? 1 : 0;
+        $oldStatus = $employee->basicRates()
+            ->where('employee_status', EmployeeEligibilityService::ACTIVE_EMPLOYEE_STATUS)
+            ->exists()
+            ? EmployeeEligibilityService::ACTIVE_EMPLOYEE_STATUS
+            : EmployeeEligibilityService::INACTIVE_EMPLOYEE_STATUS;
 
         DB::transaction(function () use ($employee, $latestRate, $oldStatus, $newStatus) {
             EmployeeBasicRate::where('emp_id', $employee->emp_id)
-                ->update(['employee_status' => 0]);
+                ->update(['employee_status' => EmployeeEligibilityService::INACTIVE_EMPLOYEE_STATUS]);
 
-            if ($newStatus === 1) {
-                $latestRate->update(['employee_status' => 1]);
+            if ($newStatus === EmployeeEligibilityService::ACTIVE_EMPLOYEE_STATUS) {
+                $latestRate->update(['employee_status' => EmployeeEligibilityService::ACTIVE_EMPLOYEE_STATUS]);
             }
 
             if ($oldStatus !== $newStatus) {
@@ -295,10 +280,7 @@ class EmployeeMasterController extends Controller
             $validated['profile_photo'] = $request->file('profile_photo')->store('employee-profile', 'public');
         }
 
-        $statusCode = strtoupper(trim((string) ($validated['employment_status'] ?? '')));
-        $rate['employee_status'] = ($statusCode === '' || !in_array($statusCode, self::INACTIVE_EMPLOYMENT_STATUSES, true))
-            ? 1
-            : 0;
+        $rate['employee_status'] = $this->eligibility->defaultEmployeeStatusFor($validated['employment_status'] ?? null);
         $rate['effective_date'] = $rate['effective_date'] ?? now()->toDateString();
 
         $employee = DB::transaction(function () use ($validated, $rate) {
@@ -393,7 +375,11 @@ class EmployeeMasterController extends Controller
         $data['hourly_rate'] = $rate?->hourly_rate;
         $data['daily_rate'] = $rate?->daily_rate;
         $data['monthly_rate'] = $rate?->monthly_rate;
-        $data['employee_status'] = $employee->basicRates()->where('employee_status', 1)->exists() ? 1 : 0;
+        $data['employee_status'] = $employee->basicRates()
+            ->where('employee_status', EmployeeEligibilityService::ACTIVE_EMPLOYEE_STATUS)
+            ->exists()
+            ? EmployeeEligibilityService::ACTIVE_EMPLOYEE_STATUS
+            : EmployeeEligibilityService::INACTIVE_EMPLOYEE_STATUS;
         $data['effective_date'] = $rate?->effective_date?->format('Y-m-d');
         $data['end_date'] = $rate?->end_date?->format('Y-m-d');
 
@@ -411,8 +397,7 @@ class EmployeeMasterController extends Controller
         $data['client_name'] = $employee->client?->client_name;
         $data['status'] = $employee->status ?? 'active';
 
-        $statusCode = strtoupper(trim((string) ($employee->employment_status ?? '')));
-        $data['employment_status_label'] = self::EMPLOYMENT_STATUSES[$statusCode] ?? $statusCode;
+        $data['employment_status_label'] = $this->eligibility->employmentStatusLabel($employee->employment_status);
 
         return $data;
     }
@@ -521,7 +506,7 @@ class EmployeeMasterController extends Controller
             'philhealth_no' => ['nullable', 'string', 'max:50'],
             'pagibig_no' => ['nullable', 'string', 'max:50'],
             'tin_no' => ['nullable', 'string', 'max:50'],
-            'employment_status' => ['nullable', 'string', 'max:10', Rule::in(array_keys(self::EMPLOYMENT_STATUSES))],
+            'employment_status' => ['nullable', 'string', 'max:10', Rule::in(array_keys(EmployeeEligibilityService::EMPLOYMENT_STATUSES))],
             'remarks' => ['nullable', 'string'],
             'position' => ['nullable', 'string', 'max:150'],
             'branch' => ['nullable', 'string', 'max:150'],

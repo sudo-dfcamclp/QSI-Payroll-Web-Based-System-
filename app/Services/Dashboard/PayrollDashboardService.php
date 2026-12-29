@@ -7,6 +7,7 @@ use App\Models\ClientMaster;
 use App\Models\EmployeeMaster;
 use App\Models\EmployeePayroll;
 use App\Models\PayrollPeriod;
+use App\Services\Payroll\EmployeeEligibilityService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -14,6 +15,10 @@ use Throwable;
 
 class PayrollDashboardService
 {
+    public function __construct(
+        private EmployeeEligibilityService $eligibility
+    ) {}
+
     /** Cache key ng Pending Employees (i-forget ito kapag may nag-save/close/reopen ng payroll). */
     public const PENDING_EMPLOYEES_CACHE_KEY = 'dashboard.payroll.pending_employees';
     private const PENDING_EMPLOYEES_TTL = 60; // 1 minuto (mabilis mag-refresh)
@@ -205,19 +210,13 @@ class PayrollDashboardService
     {
         try {
             $em = (new EmployeeMaster)->getTable();
-            $br = 'employee_basic_rate';
 
-            $eligible = function () use ($em, $br) {
-                return DB::table("$em as em")
-                    ->whereNotNull('em.employment_status')
-                    ->whereRaw("UPPER(TRIM(em.employment_status)) NOT IN ('T','W','X','Y','Z')")
-                    ->whereExists(function ($q) use ($br) {
-                        $q->select(DB::raw(1))
-                            ->from("$br as br")
-                            ->whereColumn('br.emp_id', 'em.emp_id')
-                            ->where('br.employee_status', 1);
-                    });
-            };
+            $eligible = fn () => $this->eligibility->applyEligibility(DB::table("$em as em"), [
+                'table'                    => 'em',
+                'active_employment_status' => true,
+                'payroll_enrolled'         => true,
+                'latest_rate_only'         => false,
+            ]);
 
             $byClient = $eligible()
                 ->whereNotNull('em.client_id')
@@ -383,16 +382,12 @@ class PayrollDashboardService
 
             $em = (new EmployeeMaster)->getTable();
 
-            $eligible = function () use ($em) {
-                return DB::table("$em as em")
-                    ->whereNotNull('em.employment_status')
-                    ->whereRaw("UPPER(TRIM(em.employment_status)) NOT IN ('T','W','X','Y','Z')")
-                    ->whereIn('em.emp_id', function ($q) {
-                        $q->select('emp_id')
-                            ->from('employee_basic_rate')
-                            ->where('employee_status', 1);
-                    });
-            };
+            $eligible = fn () => $this->eligibility->applyEligibility(DB::table("$em as em"), [
+                'table'                    => 'em',
+                'active_employment_status' => true,
+                'payroll_enrolled'         => true,
+                'latest_rate_only'         => false,
+            ]);
 
             $cols = ['em.emp_id', 'em.client_id', 'em.legacy_client_id', 'em.employee_num'];
 

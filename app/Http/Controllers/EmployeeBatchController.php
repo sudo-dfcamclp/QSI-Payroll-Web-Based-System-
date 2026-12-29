@@ -6,6 +6,7 @@ use App\Models\EmployeeMaster;
 use App\Models\ClientMaster;
 use App\Services\Payroll\EmployeeBatchImportService;
 use App\Services\Payroll\EmployeeBatchExportService;
+use App\Services\Payroll\EmployeeEligibilityService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
@@ -15,6 +16,9 @@ use Throwable;
 
 class EmployeeBatchController extends Controller
 {
+    public function __construct(
+        private EmployeeEligibilityService $eligibility
+    ) {}
     // =========================================================
     // ✅ Dropdown normalization maps — accepts codes, labels, short forms
     // =========================================================
@@ -100,13 +104,19 @@ class EmployeeBatchController extends Controller
         try {
             $query = EmployeeMaster::query()
                 ->with(['client:client_id,client_name', 'basicRates' => function ($q) {
-                    $q->where('employee_status', 1)->latest('effective_date')->limit(1);
-                }])
-                ->where('status', 'active')
-                ->whereNotIn('employment_status', ['T', 'W', 'X', 'Y', 'Z'])
-                ->whereHas('client', function ($q) {
-                    $q->where('status', 'active');
-                });
+                    $this->eligibility->applyActiveBasicRateConstraint($q, 'effective_date')->limit(1);
+                }]);
+
+            $this->eligibility->applyEligibility($query, [
+                'active_record'            => true,
+                'active_employment_status' => true,
+                'active_client'            => true,
+                'payroll_enrolled'         => false,
+                'client'                   => ($request->filled('client_id') && $request->client_id !== 'all')
+                    ? $request->client_id
+                    : null,
+                'include_legacy_client'    => false,
+            ]);
 
             if ($request->filled('search')) {
                 $search = trim($request->search);
@@ -115,10 +125,6 @@ class EmployeeBatchController extends Controller
                       ->orWhere('last_name', 'like', "%{$search}%")
                       ->orWhere('employee_num', 'like', "%{$search}%");
                 });
-            }
-
-            if ($request->filled('client_id') && $request->client_id !== 'all') {
-                $query->where('client_id', $request->client_id);
             }
 
             $page = max(1, (int) $request->input('page', 1));
@@ -172,13 +178,12 @@ class EmployeeBatchController extends Controller
             $perPage = 20;
 
             $query = EmployeeMaster::with(['client:client_id,client_name', 'basicRates' => function ($q) {
-                $q->where('employee_status', 1)->latest('effective_date')->limit(1);
+                $this->eligibility->applyActiveBasicRateConstraint($q, 'effective_date')->limit(1);
             }])
-            ->whereIn('emp_id', $ids)
-            ->whereHas('client', function ($q) {
-                $q->where('status', 'active');
-            })
-            ->orderBy('last_name')->orderBy('first_name');
+            ->whereIn('emp_id', $ids);
+
+            $this->eligibility->applyActiveClientScope($query)
+                ->orderBy('last_name')->orderBy('first_name');
 
             $total = $query->count();
             $employees = $query->skip(($page - 1) * $perPage)->take($perPage)->get();

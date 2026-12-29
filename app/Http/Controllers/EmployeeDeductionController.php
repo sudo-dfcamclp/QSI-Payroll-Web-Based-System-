@@ -8,6 +8,7 @@ use App\Models\DeductionTypes;
 use App\Models\EmployeeDeductions;
 use App\Models\EmployeeMaster;
 use App\Models\EmployeePayrollDeduction;
+use App\Services\Payroll\EmployeeEligibilityService;
 use App\Services\Payroll\LoanAmortService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,9 +18,11 @@ use Throwable;
 
 class EmployeeDeductionController extends Controller
 {
-    private const EXCLUDED_EMPLOYMENT_STATUSES = ['T', 'W', 'X', 'Y', 'Z'];
-    private const ACTIVE_EMPLOYEE_STATUS = 1;
     private const PER_PAGE = 15;
+
+    public function __construct(
+        private EmployeeEligibilityService $eligibility
+    ) {}
 
     // =========================================================
     // 0. Client list
@@ -121,20 +124,15 @@ class EmployeeDeductionController extends Controller
                     'employee_master.employment_status',
                     'employee_master.status',
                     'employee_master.client_id',
-                ])
-                ->where('employee_master.client_id', $client_id)
-                ->whereNotIn('employee_master.employment_status', self::EXCLUDED_EMPLOYMENT_STATUSES)
-                ->whereExists(function ($sub) {
-                    $sub->select(DB::raw(1))
-                        ->from('employee_basic_rate')
-                        ->whereColumn('employee_basic_rate.emp_id', 'employee_master.emp_id')
-                        ->where('employee_basic_rate.employee_status', self::ACTIVE_EMPLOYEE_STATUS)
-                        ->whereRaw('employee_basic_rate.rate_id = (
-                            SELECT MAX(rate_id)
-                            FROM employee_basic_rate AS ebr2
-                            WHERE ebr2.emp_id = employee_basic_rate.emp_id
-                        )');
-                });
+                ]);
+
+            $this->eligibility->applyEligibility($query, [
+                'client'                   => $client_id,
+                'include_legacy_client'    => false,
+                'active_employment_status' => true,
+                'payroll_enrolled'         => true,
+                'latest_rate_only'         => true,
+            ]);
 
             if ($search !== '') {
                 $query->where(function ($q) use ($search) {
@@ -227,20 +225,15 @@ class EmployeeDeductionController extends Controller
                     'employee_master.status',
                     'employee_master.client_id',
                 ])
-                ->with(['client:client_id,client_name'])
-                ->whereNotIn('employee_master.employment_status', self::EXCLUDED_EMPLOYMENT_STATUSES)
-                ->whereExists(function ($sub) {
-                    $sub->select(DB::raw(1))
-                        ->from('employee_basic_rate')
-                        ->whereColumn('employee_basic_rate.emp_id', 'employee_master.emp_id')
-                        ->where('employee_basic_rate.employee_status', self::ACTIVE_EMPLOYEE_STATUS)
-                        ->whereRaw('employee_basic_rate.rate_id = (
-                            SELECT MAX(rate_id)
-                            FROM employee_basic_rate AS ebr2
-                            WHERE ebr2.emp_id = employee_basic_rate.emp_id
-                        )');
-                })
-                ->where(function ($q) use ($search) {
+                ->with(['client:client_id,client_name']);
+
+            $this->eligibility->applyEligibility($query, [
+                'active_employment_status' => true,
+                'payroll_enrolled'         => true,
+                'latest_rate_only'         => true,
+            ]);
+
+            $query->where(function ($q) use ($search) {
                     $q->where('employee_master.first_name', 'like', "%{$search}%")
                       ->orWhere('employee_master.last_name', 'like', "%{$search}%")
                       ->orWhere('employee_master.middle_name', 'like', "%{$search}%")

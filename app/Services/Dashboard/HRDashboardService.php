@@ -4,6 +4,7 @@ namespace App\Services\Dashboard;
 
 use App\Models\AuditLog;
 use App\Models\EmployeeMaster;
+use App\Services\Payroll\EmployeeEligibilityService;
 use App\Services\Payroll\EndContractService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -11,6 +12,10 @@ use Throwable;
 
 class HRDashboardService
 {
+    public function __construct(
+        private EmployeeEligibilityService $eligibility
+    ) {}
+
     /** Ilang araw bago ma-expire ang contract para ituring na "expiring". */
     private const CONTRACT_EXPIRY_DAYS = 30;
 
@@ -37,15 +42,12 @@ class HRDashboardService
     {
         $em = (new EmployeeMaster)->getTable();
 
-        return DB::table("$em as em")
-            ->whereNotNull('em.employment_status')
-            ->whereRaw("UPPER(TRIM(em.employment_status)) NOT IN ('T','W','X','Y','Z')")
-            ->whereExists(function ($q) {
-                $q->select(DB::raw(1))
-                    ->from('employee_basic_rate as br')
-                    ->whereColumn('br.emp_id', 'em.emp_id')
-                    ->where('br.employee_status', 1);
-            });
+        return $this->eligibility->applyEligibility(DB::table("$em as em"), [
+            'table'                    => 'em',
+            'active_employment_status' => true,
+            'payroll_enrolled'         => true,
+            'latest_rate_only'         => false,
+        ]);
     }
 
     /**

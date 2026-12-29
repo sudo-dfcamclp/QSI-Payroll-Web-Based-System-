@@ -17,6 +17,10 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 class EmployeeBatchImportService
 {
+    public function __construct(
+        private EmployeeEligibilityService $eligibility
+    ) {}
+
     /**
      * Importable columns — order nito ang magiging column order sa template.
      * Ang `required` = true ay may asterisk sa header.
@@ -370,7 +374,6 @@ class EmployeeBatchImportService
 
         $now = now();
         $today = $now->format('Y-m-d');
-        $inactiveStatuses = ['T', 'W', 'X', 'Y', 'Z'];
 
         $basicRateRows = [];
         $historyRows = [];
@@ -381,7 +384,6 @@ class EmployeeBatchImportService
             $entryBy,
             $now,
             $today,
-            $inactiveStatuses,
             &$basicRateRows,
             &$historyRows,
             &$imported
@@ -408,9 +410,6 @@ class EmployeeBatchImportService
                     !empty($record['monthly_rate']) ||
                     !empty($record['hourly_rate'])
                 ) {
-                    $empStatusCode = strtoupper(trim((string) ($payload['employment_status'] ?? '')));
-                    $isInactive = in_array($empStatusCode, $inactiveStatuses, true);
-
                     $basicRateRows[] = [
                         'emp_id'          => $empId,
                         'rate_basis'      => $record['rate_basis'] ?? 'Daily',
@@ -418,7 +417,7 @@ class EmployeeBatchImportService
                         'monthly_rate'    => $this->toNullableNumber($record['monthly_rate'] ?? null),
                         'hourly_rate'     => $this->toNullableNumber($record['hourly_rate'] ?? null),
                         'effective_date'  => $today,
-                        'employee_status' => $isInactive ? 0 : 1,
+                        'employee_status' => $this->eligibility->defaultEmployeeStatusFor($payload['employment_status'] ?? null),
                     ];
                 }
 
