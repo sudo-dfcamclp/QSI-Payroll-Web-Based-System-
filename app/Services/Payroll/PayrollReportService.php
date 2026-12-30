@@ -309,27 +309,37 @@ class PayrollReportService
         // Kasama pa rin sila sa file at sa mga formula; naka-hide lang sa Excel.
         $this->hideEmptyColumns($sheet, $dataStartRow, $lastDataRow);
 
-        // Signatories
+        // Signatories — place all 5 on visible columns starting from B and F,
+        // with 3 visible blank columns between Checked by, Verified by, Noted by, and Approved by.
         $sigRow = $totalRow + 4;
+        $visibleAfterF = $this->getVisibleColumnsAfter($sheet, 'F');
+
+        // Ensure at least 12 visible columns after F (indices 3, 7, 11 => 3-cell gap each).
+        $extraColIndex = count($this->columnConfig);
+        while (count($visibleAfterF) < 12) {
+            $extraColIndex++;
+            $visibleAfterF[] = $this->getColumnLetter($extraColIndex);
+        }
+
         $signatories = [
-            'B'                          => 'Prepared by:',
-            'F'                          => 'Checked by: _______________',
-            $this->letterOf('gross_pay') => 'Verified by: _______________',
-            $totalDedCol                 => 'Approved by: _______________',
-            $this->letterOf('net_pay')   => 'Noted by: _______________',
+            'B'                => 'Prepared by:',
+            'F'                => 'Checked by:',
+            $visibleAfterF[3]  => 'Verified by:',
+            $visibleAfterF[7]  => 'Noted by:',
+            $visibleAfterF[11] => 'Approved by:',
         ];
 
         foreach ($signatories as $col => $text) {
             $sheet->setCellValue("{$col}{$sigRow}", $text);
             $sheet->getStyle("{$col}{$sigRow}")->getFont()->setName('Arial')->setSize(8)->setBold(true);
-            $sheet->getStyle("{$col}" . ($sigRow + 1))->getFont()->setName('Arial')->setSize(8);
-            $sheet->setCellValue("{$col}" . ($sigRow + 1), '_________________________');
+            $sheet->getStyle("{$col}{$sigRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
         }
 
+        $printLastCol = $this->getColumnLetter(max(count($this->columnConfig), $extraColIndex));
         $sheet->getPageSetup()->setOrientation(\PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::ORIENTATION_LANDSCAPE);
         $sheet->getPageSetup()->setFitToWidth(1);
         $sheet->getPageSetup()->setFitToHeight(0);
-        $sheet->getPageSetup()->setPrintArea("A1:{$lastColLetter}" . ($sigRow + 2));
+        $sheet->getPageSetup()->setPrintArea("A1:{$printLastCol}" . ($sigRow + 2));
         // ✅ Ipakita ang gridlines (cell lines) sa buong sheet, kasama ang walang laman na area
         $sheet->setShowGridlines(true);
 
@@ -481,6 +491,34 @@ class PayrollReportService
                 $sheet->getColumnDimension($colLetter)->setVisible(false);
             }
         }
+    }
+
+    /**
+     * Collect all visible column letters strictly after $afterColLetter (in report order).
+     *
+     * @return array<int, string>
+     */
+    private function getVisibleColumnsAfter($sheet, string $afterColLetter): array
+    {
+        $visible = [];
+        $passed = false;
+
+        foreach ($this->columnConfig as $index => $config) {
+            $colLetter = $this->getColumnLetter($index + 1);
+
+            if (!$passed) {
+                if ($colLetter === $afterColLetter) {
+                    $passed = true;
+                }
+                continue;
+            }
+
+            if ($sheet->getColumnDimension($colLetter)->getVisible()) {
+                $visible[] = $colLetter;
+            }
+        }
+
+        return $visible;
     }
 
     private function extractValue($payroll, $emp, string $key, int $rowNum, string $lastCol): mixed
